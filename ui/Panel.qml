@@ -47,8 +47,6 @@ Panel {
   Core.App { id: appStores; backendDir: root.pluginDir + "core/backend/"; panelOpen: root.opened }
   readonly property var app: appStores
 
-  readonly property bool documentsEnabled: true
-
   // The stores announce what the panel still has to do itself: reload the
   // sections a project change invalidates, and put the focus where the new
   // state belongs.
@@ -57,13 +55,6 @@ Panel {
     function onSelected(project) {
       root.focusForView()
     }
-  }
-
-  // A different category means a different list: the cursor reset is App's, the
-  // scroll is the panel's.
-  Connections {
-    target: appStores.docs
-    function onCategoryToggled() { Qt.callLater(root.scrollToTop) }
   }
 
   // The memories store asks for the navigation and focus work it does not do
@@ -117,15 +108,13 @@ Panel {
     }
   }
 
-  // The dialog picks one of the project's Markdown documents, so the documents
-  // listing has to exist by the time the list is drawn. The store never reaches
-  // for another store: the panel does the fetching when the dialog opens, once
-  // -- a listing already in hand is reused.
+  // The dialog picks one of the project's Markdown documents, so each time it
+  // opens the documents are listed afresh -- unless a listing is already on its
+  // way. The store never reaches for another store: the panel does the fetching.
   Connections {
     target: appStores.milestones
     function onDialogOpenChanged() {
-      if (!appStores.milestones.dialogOpen) return
-      if (appStores.docs.docs.length > 0 || appStores.docs.docsLoading) return
+      if (!appStores.milestones.dialogOpen || appStores.docs.docsLoading) return
       appStores.docs.fetchDocs()
     }
   }
@@ -159,7 +148,6 @@ Panel {
     id: navi
     app: appStores
     flick: panelFlick
-    documentsEnabled: root.documentsEnabled
     actions: ({
       focusForView: root.focusForView,
       scrollToTop: root.scrollToTop,
@@ -197,7 +185,7 @@ Panel {
     : appStores.runControl.resumeRunId !== "" ? resumeDialog.focusItem
     : (appStores.nav.viewMode === "memory" && appStores.memories.memoryEditing) ? memoryNoteScreen.editorItem
     : appStores.nav.dropdownOpen ? sidebar.filterItem
-    : (appStores.nav.viewMode === "entry" || appStores.nav.viewMode === "document" || appStores.nav.viewMode === "memory" || appStores.nav.viewMode === "issue" || appStores.nav.viewMode === "run" || appStores.nav.viewMode === "graph" || (!appStores.projects.selectedProject && appStores.nav.viewMode !== "runs")) ? keyCatcher
+    : (appStores.nav.viewMode === "entry" || appStores.nav.viewMode === "memory" || appStores.nav.viewMode === "issue" || appStores.nav.viewMode === "run" || appStores.nav.viewMode === "graph" || (!appStores.projects.selectedProject && appStores.nav.viewMode !== "runs")) ? keyCatcher
     : searchField
 
   function focusForView() {
@@ -442,8 +430,7 @@ Panel {
         dropdownQuery: appStores.nav.dropdownQuery
         dropdownCursor: appStores.nav.dropdownCursor
         canDelete: !!appStores.projects.selectedProject && !appStores.deleter.deleting && !appStores.deleter.deleteTarget
-        documentsEnabled: root.documentsEnabled
-        runsAttention: Runs.attention(appStores.runs.runs).length
+            runsAttention: Runs.attention(appStores.runs.runs).length
         theme: panelTheme
         onDropdownToggled: navi.toggleDropdown()
         onProjectChosen: function(project) { navi.chooseProject(project) }
@@ -608,10 +595,10 @@ Panel {
           id: searchField
           objectName: "searchField"
           // The Runs list searches with or without a project; the other lists need one.
-          visible: appStores.nav.viewMode === "runs" || (!!appStores.projects.selectedProject && (appStores.nav.viewMode === "board" || appStores.nav.viewMode === "documents" || appStores.nav.viewMode === "memories" || appStores.nav.viewMode === "issues"))
+          visible: appStores.nav.viewMode === "runs" || (!!appStores.projects.selectedProject && (appStores.nav.viewMode === "board" || appStores.nav.viewMode === "memories" || appStores.nav.viewMode === "issues"))
           width: parent.width
           foreground: root.foreground
-          placeholderText: appStores.nav.viewMode === "documents" ? "Search documents…" : appStores.nav.viewMode === "memories" ? "Search memories…" : appStores.nav.viewMode === "issues" ? "Search issues…" : appStores.nav.viewMode === "runs" ? "Search runs…" : "Search cards…"
+          placeholderText: appStores.nav.viewMode === "memories" ? "Search memories…" : appStores.nav.viewMode === "issues" ? "Search issues…" : appStores.nav.viewMode === "runs" ? "Search runs…" : "Search cards…"
           text: appStores.nav.searchQuery
           Keys.forwardTo: [globalKeys]
 
@@ -621,14 +608,6 @@ Panel {
           }
 
           Keys.onPressed: function(event) { sc.handleSearchKey(event) }
-        }
-
-        // The Documents filters and the open document's path/type picker are
-        // toolbar furniture, not content: they stay put while the body scrolls.
-        DocumentsToolbar {
-          width: parent.width
-          app: appStores
-          theme: panelTheme
         }
 
         UI.ThemedText {
@@ -711,21 +690,6 @@ Panel {
 
           MemoryNoteScreen {
             id: memoryNoteScreen
-            width: parent.width
-            app: appStores
-            navigator: navi
-            theme: panelTheme
-          }
-
-          DocumentsScreen {
-            width: parent.width
-            app: appStores
-            navigator: navi
-            theme: panelTheme
-            onRevealRequested: function(item) { root.scrollItemIntoView(item) }
-          }
-
-          DocumentScreen {
             width: parent.width
             app: appStores
             navigator: navi

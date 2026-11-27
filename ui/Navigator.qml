@@ -3,7 +3,7 @@ import "../core/domain/board.js" as Board
 import "../core/domain/runs.js" as Runs
 
 // The ui-side navigation controller: where the panel is, what the cursor is on,
-// and the return-stack bookkeeping around an open card, document or memory note.
+// and the return-stack bookkeeping around an open card or memory note.
 // The stores hold the state; this file combines them with the scroll position
 // and the focus. Everything that needs an Item is handed in -- `flick` (the
 // Flickable, null in tests that do not need it) and `actions`
@@ -15,12 +15,10 @@ QtObject {
   property var app: null
   property Item flick: null
   property var actions: null
-  property bool documentsEnabled: true
 
   function currentList() {
     if (navi.app.nav.viewMode === "board") return navi.app.board.boardCards
     if (navi.app.nav.viewMode === "entry") return navi.app.board.detailLinkList
-    if (navi.app.nav.viewMode === "documents") return navi.app.docs.filteredDocs
     if (navi.app.nav.viewMode === "memories") return navi.app.memories.filteredMemories
     if (navi.app.nav.viewMode === "issues") return navi.app.extras.filteredIssues
     if (navi.app.nav.viewMode === "issue") return navi.app.extras.detailLinkList
@@ -45,15 +43,13 @@ QtObject {
     if (!navi.app.projects.selectedProject && mode !== "runs" && mode !== "run")
       return [{ label: "Project Manager", clickable: false }]
     var section = { label: navi.app.nav.sectionTitle,
-                    clickable: mode === "entry" || mode === "document" || mode === "memory" || mode === "issue" || mode === "run" }
+                    clickable: mode === "entry" || mode === "memory" || mode === "issue" || mode === "run" }
     if (mode === "run")
       return [section, { label: Runs.shortId({ id: navi.app.runs.selectedRunId }), clickable: false }]
     if (mode === "issue") {
       var issue = navi.app.extras.selectedIssue
       return [section, { label: issue ? issue.title : navi.app.extras.selectedIssueId, clickable: false }]
     }
-    if (mode === "document")
-      return [section, { label: navi.documentTitle(navi.app.docs.selectedDocPath), clickable: false }]
     if (mode === "memory") {
       var entry = navi.app.memories.selectedMemoryEntry
       return [section, { label: entry && entry.name ? entry.name : navi.app.memories.selectedMemory, clickable: false }]
@@ -68,14 +64,6 @@ QtObject {
       return trail
     }
     return [section]
-  }
-
-  // The listing's title for an open document, or its file name when it has none.
-  function documentTitle(path) {
-    var docs = navi.app.docs.docs
-    for (var i = 0; i < docs.length; i++)
-      if (docs[i].path === path && docs[i].title) return docs[i].title
-    return String(path || "").split("/").pop()
   }
 
   // A click on a crumb: the section goes back the way "‹ Back" did, an ancestor
@@ -100,7 +88,7 @@ QtObject {
     if (list.length === 0) return
     navi.app.nav.moveCursor(delta, list.length)
     // Reaching the first row of a list shows whatever sits above it in the
-    // scrolling content (e.g. the Documents type badges).
+    // scrolling content (e.g. the Memories type chips).
     if (navi.app.nav.cursorIndex === 0 && navi.app.nav.viewMode !== "entry") Qt.callLater(navi.actions.scrollToTop)
   }
 
@@ -111,8 +99,7 @@ QtObject {
   function activateCursor() {
     var list = navi.currentList()
     if (navi.app.nav.cursorIndex < 0 || navi.app.nav.cursorIndex >= list.length) return
-    if (navi.app.nav.viewMode === "documents") navi.openDoc(list[navi.app.nav.cursorIndex].path)
-    else if (navi.app.nav.viewMode === "memories") navi.openMemory(list[navi.app.nav.cursorIndex].file)
+    if (navi.app.nav.viewMode === "memories") navi.openMemory(list[navi.app.nav.cursorIndex].file)
     else if (navi.app.nav.viewMode === "issues") navi.openIssue(list[navi.app.nav.cursorIndex].id)
     else if (navi.app.nav.viewMode === "issue") navi.openIssueLink(list[navi.app.nav.cursorIndex].id)
     else if (navi.app.nav.viewMode === "entry") navi.openBlocker(list[navi.app.nav.cursorIndex].id)
@@ -173,22 +160,12 @@ QtObject {
   function showSection(name) {
     if ((!navi.app.projects.selectedProject && name !== "runs") || navi.app.deleter.deleteTarget || navi.app.memories.memoryDeleteOpen || navi.app.memories.newMemoryOpen || navi.app.milestones.dialogOpen || navi.app.board.archiveOpen) return
     if (navi.app.memories.memoryEditing && navi.app.memories.memoryDraft !== navi.app.memories.memoryText) return
-    if (name === "documents" && !navi.documentsEnabled) return
-    var wasSection = navi.app.nav.section
     if (navi.app.nav.dropdownOpen) navi.app.nav.dropdownOpen = false
     navi.resetSearch()
     navi.app.nav.scrollOnCursor = false
-    navi.app.nav.viewMode = name === "documents" ? "documents" : name === "graph" ? "graph"
+    navi.app.nav.viewMode = name === "graph" ? "graph"
       : name === "memories" ? "memories" : name === "issues" ? "issues" : name === "runs" ? "runs" : "board"
     navi.app.memories.memoryEditing = false
-    // Only here: `brd doc list` syncs every backup as it lists -- it WRITES --
-    // so it follows the section being ENTERED and nothing else. Ctrl+3 pressed
-    // again inside the Documents section refreshes the read-only listing and
-    // leaves brd's backups alone.
-    if (name === "documents") {
-      navi.app.docs.fetchDocs()
-      if (wasSection !== "documents") navi.app.docs.fetchRegisteredDocs()
-    }
     if (name === "memories") navi.app.memories.fetchMemories()
     if (name === "graph" && navi.app.graph.graphCursor === "" && navi.app.graph.currentNodes.length > 0) navi.app.graph.graphCursor = navi.app.graph.currentNodes[0].id
     Qt.callLater(navi.actions.scrollToTop)
@@ -225,26 +202,6 @@ QtObject {
     navi.actions.focusForView()
   }
 
-  function openDoc(path) {
-    if (!navi.app.docs.openDoc(path)) return
-    navi.app.nav.pushReturn(navi.flick ? navi.flick.contentY : 0)
-    navi.app.nav.viewMode = "document"
-    navi.app.nav.scrollOnCursor = false
-    navi.app.nav.cursorIndex = 0
-    Qt.callLater(navi.actions.scrollToTop)
-    navi.actions.focusForView()
-  }
-
-  function restoreDocumentsList() {
-    navi.app.docs.restoreDocumentsList()
-    var back = navi.app.nav.popReturn()
-    navi.app.nav.viewMode = "documents"
-    navi.app.nav.scrollOnCursor = false
-    navi.app.nav.cursorIndex = back.cursor
-    Qt.callLater(function() { if (navi.flick) navi.actions.scrollBy(back.scrollY - navi.flick.contentY) })
-    navi.actions.focusForView()
-  }
-
   // ---- Memories: the notes themselves live in MemoriesStore; what stays here
   // is the navigation and focus work around them.
   function openMemory(file) {
@@ -269,7 +226,7 @@ QtObject {
   }
 
   // ---- Issues: the issues themselves live in ExtrasStore; the navigation and
-  // focus work around them is here, like the cards and the documents.
+  // focus work around them is here, like the cards.
   function openIssue(id) {
     var from = navi.app.nav.viewMode
     if (!navi.app.extras.openIssue(id)) return
@@ -419,7 +376,6 @@ QtObject {
     }
     if (navi.app.nav.viewMode === "memory") { if (navi.app.memories.memoryEditing) navi.app.memories.memoryEscape(); else navi.restoreMemoriesList(); return }
     if (navi.app.nav.viewMode === "entry") { navi.restoreListView(); return }
-    if (navi.app.nav.viewMode === "document") { navi.restoreDocumentsList(); return }
     if (navi.app.nav.viewMode === "run") {
       if (navi.app.nav.runReturnMode === "entry") navi.restoreCardFromRun()
       else navi.restoreRunsList()

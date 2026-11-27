@@ -3,10 +3,10 @@
 An [Omarchy](https://omarchy.org/) shell plugin for working across your
 [`brd`](https://github.com/paulomtts/brd) projects, right from the bar. Pick a
 project in the sidebar, then browse its kanban **Board**, its milestone
-**Graph**, its Markdown **Documents** (with typed badges you can assign), the
+**Graph**, the
 **Memories** Claude Code keeps for it, which you can read, edit, create and
 delete, its brd **Issues**, and the **Runs** the `am` orchestrator makes on every registered project (watched, and paused, resumed, cancelled or started from the panel). Cards and issues are read-only; the plugin's
-writes are limited to a document's frontmatter `tag:`, a project's Claude memory
+writes are limited to a project's Claude memory
 notes, the **New milestone** run (a coding agent writes cards to brd on your
 behalf) and removing a whole project from brd (each described below, each with a
 backup or snapshot).
@@ -29,10 +29,10 @@ until it is next saved, and existing snapshots and backups are left in their
   also after a shell restart. It is stored in
   `~/.local/state/omarchy-project-manager/state.json` (`$XDG_STATE_HOME` is respected). If
   that project is no longer registered, the first one is shown.
-- **Sections** - **Board** (**Ctrl+1**), **Graph** (**Ctrl+2**), **Documents**
-  (**Ctrl+3**), **Memories** (**Ctrl+4**), **Issues** (**Ctrl+5**) and **Runs** (**Ctrl+6**), also
+- **Sections** - **Board** (**Ctrl+1**), **Graph** (**Ctrl+2**), **Memories** (**Ctrl+4**), **Issues** (**Ctrl+5**) and **Runs** (**Ctrl+6**), also
   reachable from the sidebar with the mouse, where each one carries its own
-  icon. The digits follow the order the sidebar lists the sections in.
+  icon. The digits follow the order the sidebar lists the sections in;
+  **Ctrl+3** is unused.
 - **Board** - top-level cards in three status sections (Todo / In Progress /
   Done), each showing a done/total progress badge for its subtasks. A card
   reporting as blocked (derived status) appears in Todo, flagged in orange, and
@@ -82,7 +82,7 @@ until it is next saved, and existing snapshots and backups are left in their
   non-alphanumeric character turned into `-`; if that folder is missing, a
   project whose session transcripts record this path is used). Each note shows
   its name, description and a type badge (User, Feedback, Project, Reference,
-  Other) that filters like the Documents badges; search matches name,
+  Other) that you can click to filter; search matches name,
   description and file name. Open a note to read it, then **Edit** (Ctrl+E) to
   change its raw text (Ctrl+S saves, Escape leaves a clean editor and never
   discards unsaved changes), **Delete** (type `delete`), or **＋ New** (Ctrl+N)
@@ -93,8 +93,10 @@ until it is next saved, and existing snapshots and backups are left in their
   A project that was renamed since Claude Code stored its memory will show none,
   because Claude Code keys memory by path; nothing is lost on disk.
 - **New milestone** - in the Board list, **＋ New milestone** opens a modal that
-  builds one from a spec. Pick one of the project's Markdown documents (the
-  Specs ones lead the list; search by title or path) and your default coding
+  builds one from a spec. Pick one of the project's Markdown documents (every
+  `.md` file under `docs/`, at most 500; the Specs ones lead the list, going by
+  a `tag: spec` line in the file's frontmatter or by the `docs/specs` and
+  `docs/superpowers/specs` folders; search by title or path) and your default coding
   agent reads it and builds the milestone, story and subtask cards with `brd`,
   unattended. The agent is whatever `omarchy-default-agent` reports; the
   dialog names it and says how it will run, and refuses to start when no
@@ -153,33 +155,6 @@ until it is next saved, and existing snapshots and backups are left in their
   panel never opens, closes or comments on an issue.
 - **Runs** (Ctrl+6) - the runs the `am` orchestrator has made on every project `brd` has registered, reachable from the sidebar with or without a project open (Run detail too). The plugin asks `am` for each registered project's runs on its own (`am runs --repo-dir <project>`) and lists them grouped by project, each group under a header with the project's name and its live, parked and needs-attention counts; each project lists its non-terminal runs plus its 10 newest terminal ones, and runs of a repository `brd` has not registered never appear. After each project's runs a **Show older** button fetches that project's next older page of up to 10 runs matching the current chips (never under **Live**); it shows while `am` is present and, for that project, its page is loading, failed or said there are more, or, with no page yet, its list holds 10 terminal runs. It reads `Loading older runs…` while the page is in flight; a failed page's reason shows under it in the urgent colour, the button stays clickable and the runs already loaded stay. Older runs are fetched only on that click, one `am runs` for the project plus one `am status` per run on the page, and never raise a toast; the loaded pages are dropped when the panel closes or when the statuses the chips ask for, or the age, change, and are kept when the project chip changes. A project that cannot be read (its folder is gone, `am` timed out or refused) shows why under its header and keeps the runs it had; the other projects are unaffected. A project whose board cannot be read for titles says `titles unavailable`, dimmed, in its header, and its runs keep their ids; nothing else says so (no toast, banner or error text), and that board is not asked again until **Refresh titles**, the next opening of the panel, or a change to the registered projects. With no project registered the list says `No projects registered.` A project chip row - **All projects**, **This project** while a project is open, and one chip per other project with runs, each with its run count - narrows the list to one project, shown flat; the chosen project survives a section or project switch, goes back to All projects when the panel closes, and is never saved. The panel watches the runs and can start a run on any registered project (see **Dispatch** below); a run of any registered project can also be paused, resumed, cancelled, closed or relaunched from the panel, which acts on the run's own repository whatever project is open. On the row under the cursor, only the buttons its state allows show: a running run **Cancel** and **Pause**, a parked one **Close** and **Resume**, an escalated or dead one **Close** and **Relaunch** (a run in Integrate drops Pause, Cancel and Close). No button is ever shown disabled, except that while a request is pending its button reads `<Word> requested…` until the run acts on it. **Close** asks first, in a dialog (`Close "<title>"?`, **Keep** / **Close**): the run is recorded as cancelled, nothing is deleted and no branch is touched; only the dialog's **Close** closes it, and **Keep** or Escape dismisses it. **Relaunch** on a row opens the dispatch dialog prefilled with the run's branch prefix and base, as Run detail's does; it needs the run's project open and its card still on the board, and says why otherwise. Run detail and a card's RUNS rows show the same buttons without **Relaunch** (Run detail keeps its own under **Why it stopped**). Each row shows the run's id dimmed (the first 8 characters of its milestone id, else the last 8 of the run id), its title -- the title of the run's milestone, story or card on that project's own board, else the kind and the id's last 8 characters (`milestone …<8>`) -- a badge naming its level (MILESTONE, STORY or SUBTASK), a RUNNING or ESCALATED badge for those two states, and on the right done/total subtasks, current phase (`parked` for a parked run) and age; a dead run says `dead - lease lost <age> ago` there instead, and an escalated one says why on a second line. **Needs attention** (escalated or dead), **Live** (running), **Parked**, **Finished** (done, escalated or cancelled) and **All** chips carry their counts within the chosen project, clicking the active one shows All again, and the search box matches a run's id, title, current phase and state. Under **Finished** a state row offers **All finished**, **Done**, **Escalated** and **Cancelled**, and under **Finished** and **All** an age row offers **Today** (since local midnight), **7 days** (the last 7×24 hours) and **All time** (the default); neither row hides a run that is not finished, and closing the panel sets them back to All finished and All time. A run's age is its start time (`started_at`), since `am` records no end time; the age a row shows is likewise time since the start, except a dead run's, which is time since its last heartbeat. The footer reads `am <version> · schema <N> · watching` (or `not watching`), the version and schema shown once the watch's hello is known. Enter or a click opens **Run detail**: the run's title with its short id dimmed, state, milestone, branch prefix, base and lease; the story > subtask > phase > attempt tree, each card named by its title on the run's own project's board, else the last 8 characters of its id (`…<8>`), plus the orchestrator's own Integrate / Bases / Base rows; and an output pane. The tree also lists a row for each step `am` runs itself (`verify`, `docs_commit`, ...) once it has started, and the pane shows one attempt or one step. While that attempt or step is running, its output streams live (`⟳ live`) and follows the bottom, with **Jump ↓** when scrolled up; it reads `⟳ live · waiting for output` until the first text arrives -- agent harnesses and `verify` write their output when a step or command ends, so it arrives in bursts -- and ends with an `— ended: <status> —` line (the label reads `‼ ended · <status>` for a failed gate, an invalid schema or a harness error). Live output has no **Refresh**, and it runs only while the panel is open on Run detail. A finished attempt or step shows its `am logs` snapshot -- the last 200 lines of stdout, then the last 200 lines of stderr -- labelled `snapshot <age> ago` and `· last 200 lines` when it was cut; **Refresh** fetches it again, and a failed fetch says why and keeps the last text. `am logs --follow` streams stdout only, so a step's stderr is only in its snapshot, which the pane shows once a followed step ends. A step that writes no log says `This step records no output`. With an `am` whose `am logs` has no `--follow`, the pane says `This am cannot stream output (am logs --follow is missing)` and shows the snapshot, with **Refresh**. For an escalated, parked, dead or cancelled run, a **Why it stopped** block shows a headline, the detail, a dead run's last heartbeat, `am`'s own note from the card's comments, the parked cards, **Open card** and **Relaunch**. `am`'s note is shown only for runs of the open project; for another project, **Open card** and **Relaunch** are disabled until that project is opened. The output pane opens on the attempt that failed, or on a step's newest output. **Resume** of a milestone run with no saved verify commands opens a Resume dialog; its commands, or **run without any verification**, are saved for the project and reused by later resumes and dispatches. A cancelled run and an escalated card run cannot be resumed: **Relaunch** opens the dispatch dialog prefilled with the run's branch prefix and base, and nothing starts until **Start run**. Relaunch is also offered after `am` refuses a resume as not resumable or as checkpoint-mismatched. Run detail's bottom area has **Output** and **Events** tabs; a bare `e` (no modifier) toggles them, and every run selection starts on Output. **Events** is the run's timeline, newest at the bottom: each row shows the time, a state glyph, a label (the title or a short card id, then the phase, or `phase.attempt` for an attempt), the status, an attempt's duration and a phase's detail. It holds at most 500 rows; the tab's count includes the events not held, shown as `… N earlier events` above the list. **All**, **Phases** and **Failures** chips filter the list. It updates live while the panel is open; the list scrolls on its own and follows new rows while it is at its bottom, and **Jump ↓** returns it there. Clicking an attempt row opens that attempt's output. Cost and tokens are not shown, because `am` no longer journals them, and subtasks of a project that is not open show a short card id. A failed fetch shows `Events unreadable.` with **Details**, and the pane keeps its rows. Run state is its own channel, never brd's status: a glyph in a ring -- running ⟳, parked ⏸, escalated ‼, dead ✖, cancelled ⊘, done ✔ -- never colour alone. The same marks appear on **Board** cards, **Graph** nodes (a story node's pips are ringed for the subtasks a run is working on now) and in a card's RUNS section. A finished run speaking for a card, or run data with no good snapshot for 30 s, is drawn dimmed, and merged, canceled and archived cards get no live mark. The toolbar's run indicator (`⟳N ⏸N ‼N`, counted over every registered project; a click opens the Runs list on All projects with that chip) and the sidebar's Runs row, which shows `‼N` while N runs are escalated or dead, count every registered project, whatever the Runs list's filters. While the panel is open, a run of any registered project that newly escalates or dies gets a toast naming the run and its project, with **Open** and **Dismiss**. **Desktop notifications** (captioned "From the background, panel open or closed"), under the Runs list, is one switch for the whole viewer: with it on, a background service the shell runs once raises one desktop notification for each run of a registered project that escalates or dies, panel open or closed, on one monitor or several; the panel's toasts appear only while it is open. Alerts are not replayed: a run that escalates or dies while the shell is down or restarting is not notified. While a run is started, the service reads `am runs` for its project once a minute; otherwise it only follows `am`'s event stream. **Refresh titles**, beside the switch, reads every project's run titles again. Requirements and failure modes are under Install.
 - **Dispatch** - the panel starts `am` runs at four levels: a subtask (`am run --card`), a story (`--story`), a milestone (`--milestone`) or the whole board (`--board`). Four entry points open the dispatch dialog, and none of them starts anything. A card's **▶ Dispatch** in card detail and a bare `d` on the board list's cursor card (while the search is empty) or on the open card open it on that card of the open project, at the form. The Runs toolbar's **▶ Start run**, shown on the Runs list with or without a project open, and a bare `d` on the Runs list (while the search is empty) open it at a project step: every registered project, the open one first and marked `open`, then by name. A project whose folder is gone, that has no `.brd` marker, or whose board could not be read is shown disabled with the reason and cannot be picked. Picking a project reads that project's own board and lists its targets: **Whole board**, then each milestone and story that can be dispatched and each `todo` subtask, in tree order, filterable by title or id, with `Reading the board…` while it loads; **Back**, or Backspace in the empty filter, returns to the project step. Picking a target opens the form, whose **Back** returns to the target step. **▶ Start run** is disabled, and the Runs `d` does nothing, while `am` is missing (`am is not installed or not on PATH`) or no project is registered (`No projects registered`); the card entry points are disabled while `am` is missing. A run started from Runs starts on the picked project, never the open one: the open project does not change, the prefix and the remembered settings are the picked project's, and the dialog stays open across a project switch. The dialog names the target (a story reads `Story "<title>" (milestone "<title>")`) and has Base, Prefix, Verify (or `run without any verification`) and Parallel. A milestone, a story or the whole board gets an `am` dry-run preview before **Start run**; a story's reads `N subtasks · rooted on <branch>`. A subtask has no preview, and its Start takes two clicks. A done, merged, canceled or archived card is refused with `The card is <status>`. A story whose blocker stories are not finished is refused by `am`, from the preview or from Start, and the dialog offers **Dispatch the milestone instead**; any other `am` refusal is shown verbatim. The prefix defaults to the branch prefix of the newest run of the target's milestone in the Runs list, else the last prefix used for that milestone from the panel, else the last prefix used at all, else a stem of the milestone's title, and it can be edited. After a successful start the panel shows the Runs list and opens the new run once `am` lists it, and it remembers the verify commands, the parallelism and the prefix for the project. Starting runs needs an `am` with `am run --story` (see Install).
-- **Documents** - lists every `.md` file under `docs/` (at most 500; a note says
-  when the list was cut off). Each document has one type: Architecture, Specs,
-  Standards, Audits, or Other. Set it with a `tag:` line in the file's YAML
-  frontmatter (`tag: spec`, `standard`, `audit`, `architecture`; case and
-  singular/plural do not matter); without one the folder decides
-  (`docs/architecture`, `docs/specs` and `docs/superpowers/specs`,
-  `docs/standards`, `docs/audits`), and anything else is Other. Badges in the
-  fixed toolbar show counts; click one to filter, click it again to clear. An
-  open document keeps its path and its type picker in that toolbar too, so only
-  the document body scrolls. The filter
-  combines with the search box, and each row carries its badge. The frontmatter
-  block is not shown when a document is opened.
-  A file that brd has registered also carries a **brd** badge, in the warning
-  colour when brd's copy is out of step with the file on disk, and brd's own
-  tags on a separate line - **brd tags are not the document type the picker
-  edits**; the two are never merged. An open document's header says
-  "Registered in brd", plus brd's state for it when its backup no longer matches
-  the file. A registration whose file is gone is still listed, dimmed, as
-  "missing on disk" so its backup stays discoverable; opening it shows "This
-  document is not on disk." instead of a body. Opening the Documents section
-  runs `brd doc list`, which syncs (writes) brd's backups - the one thing in the
-  panel that is not a pure read of brd besides New milestone and Archive finished.
-  Documents over 1 MB (1048576 bytes) are not displayed. A document is
-  rendered as Markdown and reloads live when the file changes; links are not
-  clickable, and a document that references remote images may cause them to be
-  fetched when it is displayed. With none
-  found the list says "No Markdown documents found in this project."
 - **Status colors** - done is green, in progress is blue, blocked is orange;
   todo follows the theme's dim color.
 - **Live refresh** - watches the selected project's `brd` database file
@@ -189,19 +164,19 @@ until it is next saved, and existing snapshots and backups are left in their
 - **Breadcrumbs** - the toolbar always leads with the trail to where you are:
   `Board`, or `Board › Milestone › Story › Subtask` inside a card (`Graph ›` …
   when the card was opened from the graph, `Issues ›` when it was opened from an
-  issue), `Documents › <title>`, `Memories › <note>` and
+  issue), `Memories › <note>` and
   `Issues › <issue title>` and `Runs › …<last 8 characters of the run id>`. Click the section crumb to go back the way the old
   "Back" did, or an ancestor crumb to open that card; the last crumb is where
   you are.
 - **Keyboard navigation** - Up/Down moves the highlight (the panel scrolls to
-  keep it visible) through Board cards, documents, issues or runs and, inside a card
+  keep it visible) through Board cards, memory notes, issues or runs and, inside a card
   or an issue, its links (a card's parent/blocked-by/children, an issue's
   blocked cards/references/referenced-by); Enter or Right-at-end opens the
-  highlighted item. A card, document or issue without links scrolls with
-  Up/Down. Tab switches bar panels. Left goes Back from a card, document or
-  issue.
+  highlighted item. A card or issue without links scrolls with
+  Up/Down. Tab switches bar panels. Left goes Back from a card, memory note,
+  issue or run.
 - **Escape** closes the project dropdown first; otherwise, from a card,
-  document or issue, goes Back; from a section list, closes the panel. If you have
+  memory note, issue or run, goes Back; from a section list, closes the panel. If you have
   typed a search, Escape clears it first. Going Back restores the list
   highlight and scroll position you left.
 - **Delete a project** - click **Delete project...** in the sidebar footer,
@@ -221,13 +196,11 @@ until it is next saved, and existing snapshots and backups are left in their
 
 The plugin runs `brd` (`brd projects`, `brd tree`, `brd issue list` - an older
 brd without issues simply shows none - plus one `brd export` with each board
-refresh, for the issue bodies, comments and refs, and `brd doc list` when the
-Documents section opens, which is the only one of these that writes: it syncs
-brd's document backups. A brd too old for `export` or `doc list` simply shows no
-comments, no issue details and no brd badges), plus small helpers in its
+refresh, for the issue bodies, comments and refs. A brd too old for `export` simply
+shows no comments and no issue details), plus small helpers in its
 `core/backend/<domain>/` folders: `projects/resolve-db-path.py`,
 `projects/viewer-state.py` (remembers the last project),
-`documents/list-docs.py` (lists a project's documents),
+`documents/list-docs.py` (lists a project's documents for the New-milestone dialog),
 `projects/snapshot-and-forget.py` (the delete flow), and the New-milestone
 helper `milestones/run-setup-milestone.py` (the unattended agent run, plus
 `--describe` for which agent the dialog will use), which builds its prompt from
@@ -243,8 +216,8 @@ cd omarchy-project-manager
 ./install.sh --with-brd   # ...and installs the brd CLI first if it is missing
 ```
 
-The plugin reads from `brd` (`brd doc list`, which syncs brd's own document
-backups, and the New-milestone agent are the only things that write), and the
+The plugin reads from `brd` (the New-milestone agent, Archive finished and
+Delete project are the only things that write), and the
 two are separate projects, so installing `brd` is optional: without `--with-brd` (or `--no-brd`) you are
 asked when it is missing, and a non-interactive run skips it. `--with-brd` uses
 `uv tool install` (or `pipx`) on `git+https://github.com/paulomtts/brd.git`, so

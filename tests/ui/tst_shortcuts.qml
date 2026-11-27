@@ -94,16 +94,22 @@ TestCase {
 
   // ---- Ctrl chords
 
-  // The digits follow the sidebar's order: Board, Graph, Documents, Memories,
-  // Issues.
+  // The digits follow the sidebar's order: Board, Graph, Memories, Issues.
+  // Ctrl+3 is unused, so the other chords keep their numbers.
   function test_the_ctrl_digits_follow_the_order_of_the_sidebar_sections() {
     var s = make(); if (!s) return
-    var wanted = ["board", "graph", "documents", "memories", "issues"]
-    var digits = [Qt.Key_1, Qt.Key_2, Qt.Key_3, Qt.Key_4, Qt.Key_5]
+    var wanted = ["board", "graph", "memories", "issues"]
+    var digits = [Qt.Key_1, Qt.Key_2, Qt.Key_4, Qt.Key_5]
     for (var i = 0; i < digits.length; i++) {
       compare(s.handleGlobalKey(ctrl(digits[i])), true, wanted[i])
       compare(s.app.nav.section, wanted[i])
     }
+  }
+
+  function test_ctrl_3_is_not_handled() {
+    var s = make(); if (!s) return
+    compare(s.handleGlobalKey(ctrl(Qt.Key_3)), false)
+    compare(s.app.nav.viewMode, "board")
   }
 
   function test_ctrl_n_opens_the_new_memory_dialog_only_in_the_memories_list() {
@@ -320,10 +326,10 @@ TestCase {
     return s
   }
 
-  function test_ctrl_6_opens_the_runs_section_after_the_first_five() {
+  function test_ctrl_6_opens_the_runs_section_after_the_others() {
     var s = make(); if (!s) return
-    var wanted = ["board", "graph", "documents", "memories", "issues", "runs"]
-    var digits = [Qt.Key_1, Qt.Key_2, Qt.Key_3, Qt.Key_4, Qt.Key_5, Qt.Key_6]
+    var wanted = ["board", "graph", "memories", "issues", "runs"]
+    var digits = [Qt.Key_1, Qt.Key_2, Qt.Key_4, Qt.Key_5, Qt.Key_6]
     for (var i = 0; i < digits.length; i++) {
       compare(s.handleGlobalKey(ctrl(digits[i])), true, wanted[i])
       compare(s.app.nav.section, wanted[i])
@@ -343,7 +349,7 @@ TestCase {
     var s = make(); if (!s) return
     s.app.runs.snapshotRunner.cancel()
     s.app.projects.selectedProject = null
-    var digits = [Qt.Key_1, Qt.Key_2, Qt.Key_3, Qt.Key_4, Qt.Key_5]
+    var digits = [Qt.Key_1, Qt.Key_2, Qt.Key_4, Qt.Key_5]
     for (var i = 0; i < digits.length; i++) {
       compare(s.handleGlobalKey(ctrl(digits[i])), true, "Ctrl+" + (i + 1) + " is still handled")
       compare(s.app.nav.viewMode, "board", "Ctrl+" + (i + 1))
@@ -790,7 +796,7 @@ TestCase {
       { tag: "shift" }, { tag: "ctrl" }, { tag: "search-text" }, { tag: "no-project" }, { tag: "am-missing" },
       { tag: "am-missing-on-story" },
       { tag: "dropdown" }, { tag: "modal" }, { tag: "dispatch-open" }, { tag: "graph" },
-      { tag: "documents" }, { tag: "empty-board" }, { tag: "cursor-past-the-end" }, { tag: "other-letter" }
+      { tag: "memories" }, { tag: "empty-board" }, { tag: "cursor-past-the-end" }, { tag: "other-letter" }
     ]
   }
 
@@ -812,7 +818,7 @@ TestCase {
     case "modal": s.app.runControl.cancelRunId = "run-0000000000a1"; break
     case "dispatch-open": s.app.runDispatch.dispatchState = "ready"; break
     case "graph": s.navigator.showSection("graph"); break
-    case "documents": s.navigator.showSection("documents"); break
+    case "memories": s.navigator.showSection("memories"); break
     case "empty-board": s.app.board.applyTreeData([]); break
     case "cursor-past-the-end": s.app.nav.cursorIndex = 5; break
     case "other-letter": e = plain(Qt.Key_E); break

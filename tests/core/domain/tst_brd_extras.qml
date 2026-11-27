@@ -229,48 +229,4 @@ TestCase {
     compare(Extras.relativeTime("", now), "")
     compare(Extras.relativeTime(undefined, now), "")
   }
-
-  // `brd doc list` -- note source_path is relative to the project root. The
-  // second row is a defensive shape: a brd that stops sending some field must
-  // not leave the listing with undefined in it.
-  property string docListLine: JSON.stringify({ ok: true, data: [
-    { id: "d1", kind: "document", title: "Design", source_path: "docs/a.md", source_state: "ok",
-      tags: ["design", "brd"], created_at: "2026-09-20T10:00:00+00:00", updated_at: "2026-09-24T10:00:00+00:00" },
-    { id: "d2", kind: "document", title: "Gone", source_path: "notes/b.md", source_state: "missing", tags: [] }] })
-
-  function test_the_document_listing_is_parsed() {
-    var result = Extras.parseDocList(docListLine, 0)
-    compare(result.ok, true)
-    compare(result.registered.length, 2)
-    compare(result.registered[0].sourcePath, "docs/a.md")
-    compare(result.registered[0].sourceState, "ok")
-    compare(result.registered[0].tags.join(","), "design,brd")
-    compare(result.registered[1].sourceState, "missing")
-    compare(result.registered[1].tags.length, 0)
-  }
-
-  function test_a_failed_document_listing_is_empty_and_never_throws() {
-    var bad = Extras.parseDocList('{"ok": false, "error": {"type": "X", "message": "nope"}}', 2)
-    compare(bad.ok, false)
-    compare(bad.registered.length, 0)
-    compare(Extras.parseDocList("garbage", 0).registered.length, 0)
-    compare(Extras.parseDocList("", 1).registered.length, 0)
-  }
-
-  // A registered source_path is joined onto the project root to open the file,
-  // so a path that escapes the project (absolute, or with a `..` segment) is
-  // dropped: it is not a document of this project and must never be opened.
-  function test_a_source_path_that_escapes_the_project_is_dropped() {
-    var line = JSON.stringify({ ok: true, data: [
-      { id: "d1", title: "Fine", source_path: "docs/a.md", source_state: "ok", tags: [] },
-      { id: "d2", title: "Escape", source_path: "../../etc/passwd", source_state: "ok", tags: [] },
-      { id: "d3", title: "Absolute", source_path: "/etc/passwd", source_state: "ok", tags: [] },
-      { id: "d4", title: "Hidden", source_path: "docs/../../etc/passwd", source_state: "ok", tags: [] },
-      { id: "d5", title: "Backslash", source_path: "docs\\..\\..\\etc\\passwd", source_state: "ok", tags: [] },
-      { id: "d6", title: "Dotted", source_path: "docs/..hidden.md", source_state: "ok", tags: [] }] })
-    var result = Extras.parseDocList(line, 0)
-    compare(result.ok, true)
-    compare(result.registered.map(function(d) { return d.id }).join(","), "d1,d6",
-            "only the paths that stay inside the project survive")
-  }
 }

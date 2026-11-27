@@ -2,14 +2,11 @@
 .import "results.js" as Results
 .import "taxonomy.js" as Taxonomy
 .import "text.js" as Text
-.import "documents.js" as Documents
 .import "compat.js" as Compat
 
-// The three read-only brd views' data, parsed from `brd export` (comments,
-// refs, issues) and `brd doc list` (registered documents). Pure: no Qt, no I/O.
-// The export's `documents[]` carry every registered file's full content; they
-// are dropped here and never indexed -- the Documents screen asks
-// `brd doc list` for the metadata it needs instead.
+// The data of the read-only brd views (issues, comments, refs), parsed from
+// `brd export`. Pure: no Qt, no I/O. The export's `documents[]` carry every
+// registered file's full content; they are dropped here and never indexed.
 
 // The issue status set; the hues match the board's blocked/done colours so an
 // issue chip never reads as something new.
@@ -221,26 +218,4 @@ function relativeTime(iso, nowMs) {
   if (seconds < 86400) return Math.floor(seconds / 3600) + "h ago"
   if (seconds < 7 * 86400) return Math.floor(seconds / 86400) + "d ago"
   return text.slice(0, 10)
-}
-
-// `brd doc list`'s last stdout line plus its exit code. source_path is
-// relative to the project root -- that is what the listing is matched on.
-function parseDocList(stdout, exitCode) {
-  var result = Results.parseJsonLine(stdout, exitCode, "Could not list brd's documents.")
-  if (!result.ok) return { ok: false, registered: [], error: result.error }
-  var rows = Compat.isArray(result.data.data) ? result.data.data : []
-  return {
-    ok: true,
-    // A source_path is joined onto the project root to open the file, so one
-    // that leaves the project (absolute, or with a `..` segment) is not a
-    // document of this project: it is dropped rather than shown or opened.
-    registered: rows.filter(function(d) {
-      return d && d.source_path && Documents.isInsideProject(d.source_path)
-    }).map(function(d) {
-      return { id: str(d.id), title: str(d.title), sourcePath: String(d.source_path),
-               sourceState: str(d.source_state) !== "" ? str(d.source_state) : "ok",
-               tags: (d.tags || []).map(String), createdAt: str(d.created_at), updatedAt: str(d.updated_at) }
-    }),
-    error: ""
-  }
 }

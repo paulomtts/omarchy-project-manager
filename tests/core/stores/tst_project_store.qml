@@ -257,7 +257,7 @@ TestCase {
     var p = app.projects
     p.applyStoredState('{"last_project": null}', 0)
     p.applyProjectsList([pA, pB])
-    app.nav.viewMode = "documents"
+    app.nav.viewMode = "memories"
     app.nav.searchQuery = "spec"
     app.nav.cursorIndex = 3
     p.chooseProject(pB)

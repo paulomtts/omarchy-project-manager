@@ -54,8 +54,8 @@ TestCase {
   }
 
   function test_a_single_crumb_is_just_the_heading() {
-    var bc = make([{ label: "Documents", clickable: false }])
-    compare(String(H.find(bc, "projectHeading").text), "Documents")
+    var bc = make([{ label: "Memories", clickable: false }])
+    compare(String(H.find(bc, "projectHeading").text), "Memories")
     compare(H.find(bc, "crumbSeparator0").visible, false)
     verify(!H.find(bc, "crumb1"))
   }

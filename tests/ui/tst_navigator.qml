@@ -17,9 +17,6 @@ TestCase {
 
   property var pA: ({ root_path: "/home/u/a", name: "alpha" })
   property var pB: ({ root_path: "/home/u/b", name: "beta" })
-  property string docList: '{"ok": true, "docs": [' +
-    '{"path": "README.md", "title": "Readme", "size": 100},' +
-    '{"path": "docs/specs/Design Doc.md", "title": "Design", "size": 200}], "truncated": false}'
   property string memList: '{"ok": true, "found": true, "memory_dir": "/c/-home-u-a/memory", "notes": [' +
     '{"file": "user_role.md", "name": "Role", "description": "d", "type": "user", "size": 10, "indexed": true},' +
     '{"file": "feedback_a.md", "name": "Terse", "description": "d", "type": "feedback", "size": 10, "indexed": true}]}'
@@ -76,25 +73,6 @@ TestCase {
     compare(n.app.nav.cursorIndex, 1)
     wait(0)
     compare(tc.flick.contentY, 150)
-  }
-
-  function test_leaving_a_document_restores_the_list_cursor_and_the_scroll_position() {
-    var n = make(); if (!n) return
-    n.showSection("documents")
-    n.app.docs.applyDocsResult(docList, 0)
-    n.app.nav.cursorIndex = 1
-    tc.flick.contentY = 220
-    n.openDoc("docs/specs/Design Doc.md")
-    compare(n.app.nav.viewMode, "document")
-    compare(n.app.nav.cursorIndex, 0)
-    wait(0)
-    compare(tc.flick.contentY, 0)
-    n.restoreDocumentsList()
-    compare(n.app.nav.viewMode, "documents")
-    compare(n.app.nav.cursorIndex, 1)
-    compare(n.app.docs.selectedDocPath, "")
-    wait(0)
-    compare(tc.flick.contentY, 220)
   }
 
   function test_leaving_a_memory_note_restores_the_list_cursor_and_the_scroll_position() {

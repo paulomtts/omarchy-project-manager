@@ -73,12 +73,6 @@ QtObject {
   readonly property DocumentsStore docs: DocumentsStore {
     backendDir: app.backendDir
     project: app.projects.selectedProject
-    viewMode: app.nav.viewMode
-    searchQuery: app.nav.searchQuery
-    onCategoryToggled: {
-      app.nav.cursorIndex = 0
-      app.nav.scrollOnCursor = false
-    }
   }
 
   readonly property MemoriesStore memories: MemoriesStore {

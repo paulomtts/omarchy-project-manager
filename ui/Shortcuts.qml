@@ -21,14 +21,13 @@ QtObject {
   // Shortcuts that work wherever the caret is. Returns true when it handled the
   // key. Ignored while a modal is open (modalOpen) so a stray Ctrl+P cannot
   // move things underneath it. The digit chords follow the order the sidebar
-  // lists its sections in (Board, Graph, Documents, Memories, Issues, Runs) --
-  // renumbering one means renumbering the sidebar too.
+  // lists its sections in (Board, Graph, Memories, Issues, Runs); Ctrl+3 is
+  // unused, so the others keep their numbers.
   function handleGlobalKey(event) {
     if (!(event.modifiers & Qt.ControlModifier) || keys.modalOpen()) return false
     if (event.key === Qt.Key_P) { keys.navigator.toggleDropdown(); return true }
     if (event.key === Qt.Key_1) { keys.navigator.showSection("board"); return true }
     if (event.key === Qt.Key_2) { keys.navigator.showSection("graph"); return true }
-    if (event.key === Qt.Key_3) { keys.navigator.showSection("documents"); return true }
     if (event.key === Qt.Key_4) { keys.navigator.showSection("memories"); return true }
     if (event.key === Qt.Key_5) { keys.navigator.showSection("issues"); return true }
     if (event.key === Qt.Key_6) { keys.navigator.showSection("runs"); return true }
@@ -47,7 +46,7 @@ QtObject {
   // order; the Resume dialog after the cancel confirmation and before the
   // toasts.
   function closeRequested() {
-    keys.app.deleter.deleteTarget ? keys.app.deleter.cancelDelete() : keys.app.board.archiveOpen ? keys.app.board.cancelArchive() : keys.app.memories.memoryDeleteOpen ? keys.app.memories.cancelMemoryDelete() : keys.app.memories.newMemoryOpen ? keys.app.memories.cancelNewMemory() : keys.app.milestones.dialogOpen ? keys.app.milestones.cancelDialog() : (keys.app.runDispatch.dispatchState !== "idle" || keys.app.runDispatch.dispatchStep !== "") ? keys.app.runDispatch.closeDispatch() : keys.app.runControl.closeOpen ? keys.app.runControl.closeKeep() : keys.app.runControl.cancelOpen ? keys.app.runControl.closeCancel() : keys.app.runControl.resumeRunId !== "" ? keys.app.runControl.resumeClose() : keys.app.runAlerts.toasts.length > 0 ? keys.app.runAlerts.dismissAllToasts() : (keys.app.nav.dropdownOpen ? keys.navigator.closeDropdown() : ((keys.app.nav.viewMode === "entry" || keys.app.nav.viewMode === "document" || keys.app.nav.viewMode === "memory" || keys.app.nav.viewMode === "issue" || keys.app.nav.viewMode === "run") ? keys.navigator.goBack() : keys.actions.close()))
+    keys.app.deleter.deleteTarget ? keys.app.deleter.cancelDelete() : keys.app.board.archiveOpen ? keys.app.board.cancelArchive() : keys.app.memories.memoryDeleteOpen ? keys.app.memories.cancelMemoryDelete() : keys.app.memories.newMemoryOpen ? keys.app.memories.cancelNewMemory() : keys.app.milestones.dialogOpen ? keys.app.milestones.cancelDialog() : (keys.app.runDispatch.dispatchState !== "idle" || keys.app.runDispatch.dispatchStep !== "") ? keys.app.runDispatch.closeDispatch() : keys.app.runControl.closeOpen ? keys.app.runControl.closeKeep() : keys.app.runControl.cancelOpen ? keys.app.runControl.closeCancel() : keys.app.runControl.resumeRunId !== "" ? keys.app.runControl.resumeClose() : keys.app.runAlerts.toasts.length > 0 ? keys.app.runAlerts.dismissAllToasts() : (keys.app.nav.dropdownOpen ? keys.navigator.closeDropdown() : ((keys.app.nav.viewMode === "entry" || keys.app.nav.viewMode === "memory" || keys.app.nav.viewMode === "issue" || keys.app.nav.viewMode === "run") ? keys.navigator.goBack() : keys.actions.close()))
   }
 
   // A modal is open: the global shortcuts, the run keys and d do nothing under
@@ -132,8 +131,8 @@ QtObject {
       else if (dy !== 0) keys.navigator.moveGraph(dy < 0 ? "up" : "down")
       return
     }
-    if (dx < 0 && (keys.app.nav.viewMode === "entry" || keys.app.nav.viewMode === "document" || keys.app.nav.viewMode === "memory" || keys.app.nav.viewMode === "issue" || keys.app.nav.viewMode === "run")) { keys.navigator.goBack(); return }
-    if (keys.app.nav.viewMode !== "entry" && keys.app.nav.viewMode !== "document" && keys.app.nav.viewMode !== "memory" && keys.app.nav.viewMode !== "issue") return
+    if (dx < 0 && (keys.app.nav.viewMode === "entry" || keys.app.nav.viewMode === "memory" || keys.app.nav.viewMode === "issue" || keys.app.nav.viewMode === "run")) { keys.navigator.goBack(); return }
+    if (keys.app.nav.viewMode !== "entry" && keys.app.nav.viewMode !== "memory" && keys.app.nav.viewMode !== "issue") return
     if (dx > 0) { if (keys.app.nav.viewMode === "entry" || keys.app.nav.viewMode === "issue") keys.navigator.activateCursor(); return }
     if (dy === 0) return
     // Links are the cursor's targets; a card or an issue without any is just

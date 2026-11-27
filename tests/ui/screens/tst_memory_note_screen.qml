@@ -29,7 +29,7 @@ TestCase {
     var navC = Qt.createComponent("../../../ui/Navigator.qml")
     if (navC.status !== Component.Ready) { fail(navC.errorString()); return null }
     var flick = flickC.createObject(host)
-    var nav = navC.createObject(host, { app: app, flick: flick, documentsEnabled: true, actions: ({
+    var nav = navC.createObject(host, { app: app, flick: flick, actions: ({
       focusForView: function() {},
       scrollToTop: function() { flick.contentY = 0 },
       scrollBy: function(px) { flick.contentY = flick.contentY + px },

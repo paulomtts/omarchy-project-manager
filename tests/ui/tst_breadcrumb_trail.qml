@@ -14,9 +14,6 @@ TestCase {
   Component { id: flickC; Flickable { width: 200; height: 100; contentWidth: 200; contentHeight: 1000 } }
 
   property var pA: ({ root_path: "/home/u/a", name: "alpha" })
-  property string docList: '{"ok": true, "docs": [' +
-    '{"path": "docs/specs/Design Doc.md", "title": "Design", "size": 200, "category": "specs"},' +
-    '{"path": "docs/untitled.md", "size": 10}], "truncated": false}'
   property string memList: '{"ok": true, "found": true, "memory_dir": "/c/-home-u-a/memory", "notes": [' +
     '{"file": "user_role.md", "name": "Role", "description": "d", "type": "user", "size": 10, "indexed": true}]}'
   // i1 blocks "m1", the board's top-level card, so a link row of the issue
@@ -37,7 +34,7 @@ TestCase {
     var navC = Qt.createComponent("../../ui/Navigator.qml")
     if (navC.status !== Component.Ready) { fail(navC.errorString()); return null }
     var flick = createTemporaryObject(flickC, tc)
-    var n = navC.createObject(tc, { app: app, flick: flick, documentsEnabled: true, actions: ({
+    var n = navC.createObject(tc, { app: app, flick: flick, actions: ({
       focusForView: function() {},
       scrollToTop: function() { flick.contentY = 0 },
       scrollBy: function(px) { flick.contentY = flick.contentY + px },
@@ -74,8 +71,6 @@ TestCase {
     compare(labels(n), "Board")
     n.showSection("graph")
     compare(labels(n), "Graph")
-    n.showSection("documents")
-    compare(labels(n), "Documents")
     n.showSection("memories")
     compare(labels(n), "Memories")
     compare(clickable(n), "0")
@@ -101,18 +96,6 @@ TestCase {
     n.showSection("graph")
     n.openCard("s1")
     compare(labels(n), "Graph › Milestone One › Story One")
-  }
-
-  function test_an_open_document_shows_its_title_and_falls_back_to_the_file_name() {
-    var n = boarded(); if (!n) return
-    n.showSection("documents")
-    n.app.docs.applyDocsResult(docList, 0)
-    n.openDoc("docs/specs/Design Doc.md")
-    compare(labels(n), "Documents › Design")
-    compare(clickable(n), "10")
-    n.goBack()
-    n.openDoc("docs/untitled.md")
-    compare(labels(n), "Documents › untitled.md")
   }
 
   function test_an_open_note_shows_its_name() {

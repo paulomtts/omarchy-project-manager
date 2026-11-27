@@ -91,19 +91,20 @@ TestCase {
 
   function test_navigation_rows_emit_sections_and_respect_enabled() {
     var sb = make()
-    click(find(sb, "navDocuments"))
+    click(find(sb, "navGraph"))
     compare(sectionSpy.count, 1)
-    compare(sectionSpy.signalArguments[0][0], "documents")
+    compare(sectionSpy.signalArguments[0][0], "graph")
     click(find(sb, "navBoard"))
     compare(sectionSpy.signalArguments[1][0], "board")
-    sb.documentsEnabled = false
-    click(find(sb, "navDocuments"))
-    compare(sectionSpy.count, 2)
-    sb.documentsEnabled = true
     sb.selectedProject = null
     click(find(sb, "navBoard"))
-    click(find(sb, "navDocuments"))
+    click(find(sb, "navGraph"))
     compare(sectionSpy.count, 2)
+  }
+
+  function test_there_is_no_documents_row() {
+    var sb = make()
+    verify(!find(sb, "navDocuments"))
   }
 
   function test_delete_button_follows_canDelete() {
@@ -139,7 +140,7 @@ TestCase {
 
   function test_every_navigation_row_carries_its_own_icon_glyph() {
     var sb = make()
-    var names = ["navIconBoard", "navIconGraph", "navIconDocuments", "navIconMemories", "navIconIssues"]
+    var names = ["navIconBoard", "navIconGraph", "navIconMemories", "navIconIssues"]
     var glyphs = []
     var size = -1
     for (var i = 0; i < names.length; i++) {
@@ -165,7 +166,6 @@ TestCase {
     var wanted = {
       navIconBoard: "\uf0db",        // columns
       navIconGraph: "\uf0e8",        // sitemap
-      navIconDocuments: "\uf15c",    // file-lines
       navIconMemories: "\udb82\uddd1", // brain (U+F09D1)
       navIconIssues: "\uf188"        // bug
     }
@@ -204,7 +204,7 @@ TestCase {
     var sb = make()
     sb.runsAttention = 5
     wait(20)
-    var names = ["navCountBoard", "navCountGraph", "navCountDocuments", "navCountMemories", "navCountIssues"]
+    var names = ["navCountBoard", "navCountGraph", "navCountMemories", "navCountIssues"]
     for (var i = 0; i < names.length; i++) {
       var count = find(sb, names[i])
       verify(count, names[i] + " slot exists")
@@ -241,7 +241,7 @@ TestCase {
     compare(String(find(sb, "navLabelRuns").text), "Runs")
     compare(String(find(sb, "navIconRuns").text), "\uf04b")
     verify(row.y > find(sb, "navIssues").y, "Runs comes after Issues, so it is Ctrl+6")
-    var others = ["navIconBoard", "navIconGraph", "navIconDocuments", "navIconMemories", "navIconIssues"]
+    var others = ["navIconBoard", "navIconGraph", "navIconMemories", "navIconIssues"]
     for (var i = 0; i < others.length; i++)
       verify(String(find(sb, others[i]).text) !== "\uf04b", others[i] + " draws a different glyph")
     compare(find(sb, "navIconRuns").font.pixelSize, find(sb, "navIconBoard").font.pixelSize)
@@ -262,7 +262,7 @@ TestCase {
   function test_without_a_project_only_the_runs_row_is_enabled() {
     var sb = make()
     sb.selectedProject = null
-    var bound = ["navBoard", "navGraph", "navDocuments", "navMemories", "navIssues"]
+    var bound = ["navBoard", "navGraph", "navMemories", "navIssues"]
     for (var i = 0; i < bound.length; i++) {
       compare(find(sb, bound[i]).enabled, false, bound[i])
       click(find(sb, bound[i]))

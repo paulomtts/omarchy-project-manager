@@ -901,7 +901,7 @@ TestCase {
     compare(labels(p.navigator.crumbs), "Project Manager")
     compare(p.shortcuts.handleGlobalKey({ modifiers: Qt.ControlModifier, key: Qt.Key_6 }), true)
     compare(p.app.nav.viewMode, "runs")
-    var digits = [Qt.Key_1, Qt.Key_2, Qt.Key_3, Qt.Key_4, Qt.Key_5]
+    var digits = [Qt.Key_1, Qt.Key_2, Qt.Key_4, Qt.Key_5]
     for (var i = 0; i < digits.length; i++) {
       compare(p.shortcuts.handleGlobalKey({ modifiers: Qt.ControlModifier, key: digits[i] }), true)
       compare(p.app.nav.viewMode, "runs", "Ctrl+" + (i + 1))

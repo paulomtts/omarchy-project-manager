@@ -193,7 +193,7 @@ TestCase {
     verify(!insideFlick(toolbar), "toolbar is not inside the flickable")
     verify(!insideFlick(findIn(kc, "searchField")), "search is not inside the flickable")
     verify(!insideFlick(findIn(kc, "projectHeading")), "heading is not inside the flickable")
-    verify(insideFlick(findIn(kc, "documentsView")), "content is inside the flickable")
+    verify(insideFlick(findIn(kc, "memoriesView")), "content is inside the flickable")
     verify(flick.y >= toolbar.y + toolbar.height, "content starts below the toolbar")
   }
 
@@ -248,14 +248,14 @@ TestCase {
     compare(p.app.projects.selectedProject, null)
     p.navigator.showSection("runs")
     compare(p.app.nav.viewMode, "runs")
-    var rows = ["navBoard", "navGraph", "navDocuments", "navMemories", "navIssues"]
+    var rows = ["navBoard", "navGraph", "navMemories", "navIssues"]
     for (var i = 0; i < rows.length; i++) {
       var row = H.find(p, rows[i])
       compare(row.enabled, false, rows[i])
       mouseClick(row, row.width / 2, row.height / 2)
       compare(p.app.nav.viewMode, "runs", rows[i])
     }
-    var names = ["board", "graph", "documents", "memories", "issues"]
+    var names = ["board", "graph", "memories", "issues"]
     for (var j = 0; j < names.length; j++) {
       p.navigator.showSection(names[j])
       compare(p.app.nav.viewMode, "runs", names[j])

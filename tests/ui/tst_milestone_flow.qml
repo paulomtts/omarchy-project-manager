@@ -214,7 +214,7 @@ TestCase {
 
   // Every milestone comes from a spec, so opening the dialog is what needs the
   // listing -- and the agent check with it.
-  function test_opening_the_dialog_fetches_the_documents_once() {
+  function test_opening_the_dialog_fetches_the_documents_every_time() {
     var p = make(); if (!p) return
     p.app.milestones.openDialog()
     wait(50)
@@ -226,7 +226,7 @@ TestCase {
     p.app.milestones.cancelDialog()
     p.app.milestones.openDialog()
     wait(50)
-    compare(p.app.docs.lister.current, lister, "documents already in hand are not fetched again")
+    verify(p.app.docs.lister.current !== lister, "a reopened dialog lists the documents again")
   }
 
   function test_the_spec_list_offers_the_projects_documents_specs_first() {

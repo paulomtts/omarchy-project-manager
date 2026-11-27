@@ -6,16 +6,15 @@ import QtQml
 QtObject {
   id: nav
 
-  property string viewMode: "board"   // "board" | "entry" | "documents" | "document" | "graph" | "memories" | "memory" | "issues" | "issue" | "runs" | "run"
+  property string viewMode: "board"   // "board" | "entry" | "graph" | "memories" | "memory" | "issues" | "issue" | "runs" | "run"
 
-  readonly property string section: (viewMode === "documents" || viewMode === "document") ? "documents"
-    : (viewMode === "memories" || viewMode === "memory") ? "memories"
+  readonly property string section: (viewMode === "memories" || viewMode === "memory") ? "memories"
     : (viewMode === "issues" || viewMode === "issue") ? "issues"
     : (viewMode === "runs" || viewMode === "run") ? "runs"
     : viewMode === "graph" ? "graph"
     : (viewMode === "entry" && nav.returnMode === "graph") ? "graph"
     : (viewMode === "entry" && nav.returnMode === "issues") ? "issues" : "board"
-  readonly property string sectionTitle: section === "documents" ? "Documents" : section === "graph" ? "Graph"
+  readonly property string sectionTitle: section === "graph" ? "Graph"
     : section === "memories" ? "Memories" : section === "issues" ? "Issues" : section === "runs" ? "Runs" : "Board"
 
   property string searchQuery: ""

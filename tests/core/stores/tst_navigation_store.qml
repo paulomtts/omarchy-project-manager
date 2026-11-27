@@ -17,10 +17,6 @@ TestCase {
     compare(n.viewMode, "board")
     compare(n.section, "board")
     compare(n.sectionTitle, "Board")
-    n.viewMode = "documents"
-    compare(n.section, "documents"); compare(n.sectionTitle, "Documents")
-    n.viewMode = "document"
-    compare(n.section, "documents"); compare(n.sectionTitle, "Documents")
     n.viewMode = "memories"
     compare(n.section, "memories"); compare(n.sectionTitle, "Memories")
     n.viewMode = "memory"
