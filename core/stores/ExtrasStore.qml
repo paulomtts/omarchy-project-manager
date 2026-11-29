@@ -6,11 +6,12 @@ import "../domain/board.js" as Board
 
 // The read-only extras `brd export` carries: the issues with their bodies and
 // blocks, every entity's comments, and the ref graph. Fetched with the board
-// (project select, database change, Refresh), and a failure -- an old brd
-// without `export`, a crash, garbage -- is simply no extras: the board, its
-// blocker rows and the graph are fed by BoardStore's own `brd issue list` and
-// must never be affected. The project, the card/issue maps and the navigation
-// values it needs are handed to it by App; it never reaches for another store.
+// (project select, database change, panel opening, Refresh), and a failure --
+// an old brd without `export`, a crash, garbage -- is simply no extras: the
+// board, its blocker rows and the graph are fed by BoardStore's own
+// `brd issue list` and must never be affected. The project, the card/issue maps
+// and the navigation values it needs are handed to it by App; it never reaches
+// for another store.
 Scope {
   id: extras
 
@@ -57,13 +58,23 @@ Scope {
 
   function fetchExtras() {
     if (!extras.project) return
-    if (extras.exportProc) extras.exportProc.running = false
+    extras.retireRun()
     extras.seq += 1
     extras.extrasLoading = true
     var proc = procC.createObject(extras, { launchSeq: extras.seq, launchGuard: extras.currentGuard() })
     proc.workingDirectory = extras.project.root_path
     extras.exportProc = proc
     proc.running = true
+  }
+
+  // The run about to be replaced is stopped and freed -- each one holds the
+  // whole export it read. One already over is destroyed here; one still running
+  // is destroyed by its own exit handler.
+  function retireRun() {
+    var prev = extras.exportProc
+    if (!prev) return
+    prev.running = false
+    if (!prev.running) prev.destroy()
   }
 
   // `launchedSeq` and `launchedGuard` are the run's own: a reply a newer run has
@@ -155,7 +166,8 @@ Scope {
       stderr: StdioCollector { waitForEnd: true }
       onExited: function(exitCode) {
         extras.applyExportResult(p.outText, exitCode, p.launchGuard, p.launchSeq)
-        // The newest run stays reachable as `exportProc`; an older one is done.
+        // The newest run stays reachable as `exportProc` until the next fetch
+        // retires it; an older one is done.
         if (extras.exportProc !== p) p.destroy()
       }
     }

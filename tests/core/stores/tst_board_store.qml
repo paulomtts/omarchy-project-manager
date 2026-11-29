@@ -148,6 +148,7 @@ TestCase {
     app.projects.resolveDbPathProc.stdout.text = "/home/u/a/.brd/brd.db\n"
     app.projects.resolveDbPathProc.stdout.streamFinished()
     compare(db.path, "/home/u/a/.brd/brd.db")
+    app.panelOpen = true
     app.board.treeProc.running = false
     db.fileChanged()
     tryCompare(app.board.treeProc, "running", true)
@@ -158,6 +159,7 @@ TestCase {
   // settles into exactly one refetch.
   function test_a_burst_of_database_changes_refetches_the_board_once() {
     var app = make(); if (!app) return
+    app.panelOpen = true
     var spy = refetchSpy
     spy.target = app.board
     spy.clear()
@@ -171,6 +173,75 @@ TestCase {
     compare(app.board.treeProc.running, true)
     wait(400)
     compare(spy.count, 1, "the burst cost exactly one fetch")
+  }
+
+  function stopBoard(app) {
+    app.board.treeProc.running = false
+    app.board.issueProc.running = false
+    refetchSpy.target = app.board
+    refetchSpy.clear()
+  }
+
+  function test_a_database_change_with_the_panel_closed_fetches_nothing() {
+    var app = make(); if (!app) return
+    stopBoard(app)
+    app.board.dbFile.fileChanged()
+    compare(app.board.watchTimer.running, false)
+    wait(400)
+    compare(refetchSpy.count, 0)
+    compare(app.board.treeProc.running, false)
+    compare(app.board.issueProc.running, false)
+  }
+
+  function test_closing_the_panel_drops_a_change_still_being_debounced() {
+    var app = make(); if (!app) return
+    app.panelOpen = true
+    stopBoard(app)
+    app.board.dbFile.fileChanged()
+    app.panelOpen = false
+    wait(400)
+    compare(refetchSpy.count, 0)
+    compare(app.board.treeProc.running, false)
+  }
+
+  function test_opening_the_panel_fetches_the_board_at_once_and_only_once() {
+    var app = make(); if (!app) return
+    stopBoard(app)
+    app.board.dbFile.fileChanged()
+    app.panelOpen = true
+    compare(refetchSpy.count, 1)
+    compare(app.board.treeProc.running, true)
+    compare(app.board.issueProc.running, true)
+    app.panelOpen = false
+    compare(refetchSpy.count, 1, "closing fetches nothing")
+    app.panelOpen = true
+    compare(refetchSpy.count, 2, "every opening reads the board again")
+  }
+
+  // The milestone job counts the cards it creates off this board, and it can
+  // end with the panel closed.
+  function test_a_running_milestone_job_keeps_following_the_database_while_closed() {
+    var app = make(); if (!app) return
+    app.milestones.jobProject = "/home/u/a"
+    app.milestones.jobState = "running"
+    stopBoard(app)
+    app.board.dbFile.fileChanged()
+    tryCompare(refetchSpy, "count", 1)
+    app.milestones.jobState = "done"
+    stopBoard(app)
+    app.board.dbFile.fileChanged()
+    wait(400)
+    compare(refetchSpy.count, 0, "an ended job follows nothing")
+  }
+
+  function test_another_projects_milestone_job_does_not_follow_this_database() {
+    var app = make(); if (!app) return
+    app.milestones.jobProject = "/home/u/b"
+    app.milestones.jobState = "running"
+    stopBoard(app)
+    app.board.dbFile.fileChanged()
+    wait(400)
+    compare(refetchSpy.count, 0)
   }
 
   // Refresh and a project switch are the user asking, not the watch: they fetch
@@ -236,6 +307,7 @@ TestCase {
     compare(proc.command.join(" "), "brd issue list")
     compare(proc.workingDirectory, "/home/u/a")
     compare(proc.running, true)
+    app.panelOpen = true
     proc.running = false
     app.board.dbFile.fileChanged()
     tryCompare(proc, "running", true, 2000, "a database change refetches the issues too")
