@@ -49,6 +49,8 @@ QtObject {
     backendDir: app.backendDir
     project: app.projects.selectedProject
     dbPath: app.projects.watchedDbPath
+    panelOpen: app.panelOpen
+    jobRunning: app.milestones.jobState === "running" && app.milestones.jobVisible
     viewMode: app.nav.viewMode
     searchQuery: app.nav.searchQuery
     onErrored: function(message) { app.projects.loadError = message }

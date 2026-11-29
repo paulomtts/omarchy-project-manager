@@ -27,7 +27,7 @@ manifest's `barWidget` entry point and `core/stores/RunAlertsService.qml` its
 - `NavigationStore.qml` view mode, section, push/pop return positions, cursor, search, dropdown; `runReturnMode` (`"runs"` | `"entry"`) says where Back from an open run goes.
 - `ProjectStore.qml` registry, selection, remembered project, DB watch path.
 - `ProjectDeleteStore.qml` delete-project confirm/snapshot flow.
-- `BoardStore.qml` cards, index, selection, board order, the issue map (`brd issue list`; an old brd without issues is just an empty map); owns the DB `FileView` and the 250ms `watchTimer` that debounces it, so a burst of writes costs one tree+issue+export fetch (`fetchBoard()` itself -- Refresh, a project switch -- stays immediate).
+- `BoardStore.qml` cards, index, selection, board order, the issue map (`brd issue list`; an old brd without issues is just an empty map); owns the DB `FileView` and the 250ms `watchTimer` that debounces it, so a burst of writes costs one tree+issue+export fetch (`fetchBoard()` itself -- Refresh, a project switch -- stays immediate). A database change is followed only while `panelOpen` (App's `panelOpen`) or `jobRunning` (the selected project's milestone job is running, because `MilestoneStore` counts new cards off the board) holds; otherwise nothing is fetched, and `panelOpen` turning true fetches the board.
   Also the Archive finished flow: `archiveCandidates` (`Board.archivable`: a
   milestone with at least one descendant, all descendants done/merged/canceled/
   archived, idle at least 2 days; `nowMs` pins the clock in tests),
@@ -67,6 +67,8 @@ manifest's `barWidget` entry point and `core/stores/RunAlertsService.qml` its
   without `export`, a crash, garbage -- is simply empty extras, never an error.
   It never feeds the board: the blocker rows and the graph keep reading
   `BoardStore.issueMap` (`brd issue list`).
+  Each fetch is its own `Process`, and the one it replaces is destroyed (at once
+  if it has exited, else by its exit handler), so only the newest export is held.
 - `MemoriesStore.qml` listing, type filter, open/edit/create/delete a note.
 - `MilestoneStore.qml` the New-milestone dialog and the one agent job
   (`idle -> running -> done|failed`): two `HelperRunner`s, both

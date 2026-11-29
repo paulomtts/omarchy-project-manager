@@ -17,6 +17,11 @@ Scope {
   property string viewMode: "board"   // set by App from NavigationStore.viewMode
   property string searchQuery: ""     // set by App from NavigationStore.searchQuery
   property string backendDir: ""      // <plugin>/core/backend/, set by App
+  property bool panelOpen: false      // set by App; opening the panel refetches
+  property bool jobRunning: false     // set by App: this project's agent job is running
+  // Whether a database change is worth a refetch: somebody is looking, or a
+  // job is counting the cards it creates.
+  readonly property bool followsDb: board.panelOpen || board.jobRunning
   // The clock the archive rule reads, in epoch ms; 0 means "the real time".
   // A test pins it so the rule is deterministic.
   property real nowMs: 0
@@ -61,6 +66,14 @@ Scope {
     issueProc.running = false
     issueProc.running = true
     board.refetched()
+  }
+
+  // Changes made while nothing followed the database were skipped, so the
+  // panel opens on a fresh read. It also covers a burst still being debounced.
+  onPanelOpenChanged: {
+    if (!board.panelOpen) return
+    watchTimer.stop()
+    board.fetchBoard()
   }
 
   function applyTreeData(roots) {
@@ -206,8 +219,9 @@ Scope {
     // One brd write touches the database several times, and every touch would
     // otherwise cost a tree + issue + export fetch. The burst is coalesced into
     // a single refetch; Refresh and a project switch call fetchBoard() directly
-    // and stay immediate.
-    onFileChanged: watchTimer.restart()
+    // and stay immediate. With the panel closed and no job counting, nothing is
+    // fetched: opening the panel reads the board again.
+    onFileChanged: if (board.followsDb) watchTimer.restart()
   }
 
   Timer {
@@ -215,7 +229,7 @@ Scope {
     objectName: "watchTimer"
     interval: 250
     repeat: false
-    onTriggered: board.fetchBoard()
+    onTriggered: if (board.followsDb) board.fetchBoard()
   }
 
   Process {

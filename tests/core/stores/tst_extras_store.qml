@@ -60,15 +60,73 @@ TestCase {
     compare(proc.command.join(" "), "brd export")
     compare(proc.workingDirectory, "/home/u/a")
     compare(proc.running, true)
+    app.panelOpen = true
+    proc = app.extras.exportProc
     app.board.dbFile.fileChanged()
     // The watch is debounced in BoardStore, so the refetch lands a moment later.
     tryVerify(function() { return app.extras.exportProc !== proc }, 2000,
               "a database change launches its own run")
-    compare(proc.running, false, "the run it supersedes is stopped")
+    wait(50)
+    compare(proc.command, undefined, "the run it supersedes is destroyed")
     compare(app.extras.exportProc.running, true, "a database change refetches the extras too")
     app.projects.chooseProject(pB)
     compare(app.extras.exportProc.workingDirectory, "/home/u/b")
     compare(app.extras.exportProc.running, true)
+  }
+
+  // Each run holds the whole export it read, so a replaced one must not stay
+  // alive -- whether it had exited or was still running when it was replaced.
+  function test_at_most_one_export_process_is_alive_after_many_fetches() {
+    var app = make(); if (!app) return
+    var procs = [app.extras.exportProc]
+    for (var i = 0; i < 6; i++) {
+      if (i % 2 === 0) {
+        finish(app, exportLine(), 0)
+        app.extras.exportProc.running = false   // what an exit leaves behind
+      }
+      app.extras.fetchExtras()
+      procs.push(app.extras.exportProc)
+    }
+    finish(app, exportLine(), 0)
+    wait(50)
+    var alive = procs.filter(function(p) { return !!p && p.command !== undefined })
+    compare(alive.length, 1, "only the newest run is left")
+    verify(alive[0] === app.extras.exportProc)
+  }
+
+  // Quickshell keeps `running` true after a stop until the process has really
+  // exited: such a run is freed by its exit handler, not under its own feet.
+  // The stub stops at once, so the stop is held back here.
+  function test_a_run_still_stopping_is_destroyed_by_its_exit() {
+    var app = make(); if (!app) return
+    var first = app.extras.exportProc
+    var hold = function() { if (!first.running) first.running = true }
+    first.runningChanged.connect(hold)
+    app.extras.fetchExtras()
+    wait(50)
+    compare(first.command.join(" "), "brd export", "still alive while it is stopping")
+    first.runningChanged.disconnect(hold)
+    first.running = false
+    first.exited(15)
+    wait(50)
+    compare(first.command, undefined)
+    compare(app.extras.extrasLoading, true, "the newest run is still in flight")
+  }
+
+  function test_a_database_change_with_the_panel_closed_launches_no_export() {
+    var app = make(); if (!app) return
+    var proc = app.extras.exportProc
+    finish(app, exportLine(), 0)
+    proc.running = false
+    var seq = app.extras.seq
+    app.board.dbFile.fileChanged()
+    wait(400)
+    compare(app.extras.seq, seq)
+    verify(app.extras.exportProc === proc)
+    app.panelOpen = true
+    compare(app.extras.seq, seq + 1, "opening the panel reads the export again")
+    compare(app.extras.exportProc.running, true)
+    compare(app.extras.exportProc.workingDirectory, "/home/u/a")
   }
 
   function test_a_parsed_export_fills_issues_comments_and_refs() {
