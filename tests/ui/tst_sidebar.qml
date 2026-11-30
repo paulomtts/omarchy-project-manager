@@ -177,7 +177,7 @@ TestCase {
     var row = find(sb, "navIssues")
     verify(row, "the Issues nav row")
     compare(String(find(sb, "navIconIssues").text), "\uf188")
-    verify(row.y > find(sb, "navMemories").y, "Issues comes after Memories, so it is Ctrl+5")
+    verify(row.y > find(sb, "navMemories").y, "Issues comes after Memories, so it is Ctrl+4")
     click(row)
     compare(sectionSpy.count, 1)
     compare(sectionSpy.signalArguments[0][0], "issues")
@@ -240,7 +240,7 @@ TestCase {
     verify(row, "the Runs nav row")
     compare(String(find(sb, "navLabelRuns").text), "Runs")
     compare(String(find(sb, "navIconRuns").text), "\uf04b")
-    verify(row.y > find(sb, "navIssues").y, "Runs comes after Issues, so it is Ctrl+6")
+    verify(row.y > find(sb, "navIssues").y, "Runs comes after Issues, so it is Ctrl+5")
     var others = ["navIconBoard", "navIconGraph", "navIconMemories", "navIconIssues"]
     for (var i = 0; i < others.length; i++)
       verify(String(find(sb, others[i]).text) !== "\uf04b", others[i] + " draws a different glyph")

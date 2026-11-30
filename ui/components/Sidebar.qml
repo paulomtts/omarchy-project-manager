@@ -102,9 +102,9 @@ Item {
     NavRow { objectName: "navBoard"; label: "Board"; iconText: "\uf0db"; section: "board"; enabled: sidebar.hasProject }
     NavRow { objectName: "navGraph"; label: "Graph"; iconText: "\uf0e8"; section: "graph"; enabled: sidebar.hasProject }
     NavRow { objectName: "navMemories"; label: "Memories"; iconText: "\udb82\uddd1"; section: "memories"; enabled: sidebar.hasProject }
-    // Appended after Memories; Issues is Ctrl+5. Its glyph is the Nerd Font bug (U+F188).
+    // Appended after Memories; Issues is Ctrl+4. Its glyph is the Nerd Font bug (U+F188).
     NavRow { objectName: "navIssues"; label: "Issues"; iconText: "\uf188"; section: "issues"; enabled: sidebar.hasProject }
-    // Appended after Issues, so Runs is Ctrl+6. Its glyph is the Nerd Font
+    // Appended after Issues, so Runs is Ctrl+5. Its glyph is the Nerd Font
     // play symbol (U+F04B); its count is the runs that need attention. The
     // one row enabled with no project: runs are listed across every project.
     NavRow { objectName: "navRuns"; label: "Runs"; iconText: "\uf04b"; section: "runs"; countText: sidebar.runsAttentionText }

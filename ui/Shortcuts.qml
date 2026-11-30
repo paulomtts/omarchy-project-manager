@@ -21,16 +21,15 @@ QtObject {
   // Shortcuts that work wherever the caret is. Returns true when it handled the
   // key. Ignored while a modal is open (modalOpen) so a stray Ctrl+P cannot
   // move things underneath it. The digit chords follow the order the sidebar
-  // lists its sections in (Board, Graph, Memories, Issues, Runs); Ctrl+3 is
-  // unused, so the others keep their numbers.
+  // lists its sections in (Board, Graph, Memories, Issues, Runs).
   function handleGlobalKey(event) {
     if (!(event.modifiers & Qt.ControlModifier) || keys.modalOpen()) return false
     if (event.key === Qt.Key_P) { keys.navigator.toggleDropdown(); return true }
     if (event.key === Qt.Key_1) { keys.navigator.showSection("board"); return true }
     if (event.key === Qt.Key_2) { keys.navigator.showSection("graph"); return true }
-    if (event.key === Qt.Key_4) { keys.navigator.showSection("memories"); return true }
-    if (event.key === Qt.Key_5) { keys.navigator.showSection("issues"); return true }
-    if (event.key === Qt.Key_6) { keys.navigator.showSection("runs"); return true }
+    if (event.key === Qt.Key_3) { keys.navigator.showSection("memories"); return true }
+    if (event.key === Qt.Key_4) { keys.navigator.showSection("issues"); return true }
+    if (event.key === Qt.Key_5) { keys.navigator.showSection("runs"); return true }
     if (event.key === Qt.Key_N && keys.app.nav.viewMode === "memories") { keys.app.memories.openNewMemory(); return true }
     if (event.key === Qt.Key_E && keys.app.nav.viewMode === "memory") { keys.app.memories.startMemoryEdit(); return true }
     return false

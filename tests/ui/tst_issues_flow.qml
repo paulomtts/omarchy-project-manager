@@ -1,5 +1,5 @@
 // tests/ui/tst_issues_flow.qml
-// What the panel does around the extras store: the section change, Ctrl+5, the
+// What the panel does around the extras store: the section change, Ctrl+4, the
 // cursor, the view mode, the breadcrumbs, following a blocks link and coming
 // back. The parsing and the filters are tested in tests/core/stores/.
 import QtQuick
@@ -44,9 +44,9 @@ TestCase {
   }
   function labels(crumbs) { return crumbs.map(function(c) { return c.label }).join(" > ") }
 
-  function test_ctrl_5_opens_the_issues_section() {
+  function test_ctrl_4_opens_the_issues_section() {
     var p = make(); if (!p) return
-    compare(p.shortcuts.handleGlobalKey({ modifiers: Qt.ControlModifier, key: Qt.Key_5 }), true)
+    compare(p.shortcuts.handleGlobalKey({ modifiers: Qt.ControlModifier, key: Qt.Key_4 }), true)
     compare(p.app.nav.viewMode, "issues")
     compare(p.app.nav.section, "issues")
     compare(p.app.nav.sectionTitle, "Issues")
@@ -192,7 +192,7 @@ TestCase {
     p.navigator.openIssue("i1")
     compare(p.focusItem.objectName, "keyCatcher")
     p.app.milestones.openDialog()
-    compare(p.shortcuts.handleGlobalKey({ modifiers: Qt.ControlModifier, key: Qt.Key_5 }), false)
+    compare(p.shortcuts.handleGlobalKey({ modifiers: Qt.ControlModifier, key: Qt.Key_4 }), false)
     compare(p.app.nav.viewMode, "issue", "the dialog swallows the chord")
     p.shortcuts.closeRequested()
     compare(p.app.milestones.dialogOpen, false)

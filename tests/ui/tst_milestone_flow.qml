@@ -297,7 +297,7 @@ TestCase {
     p.app.milestones.openDialog()
     wait(50)
     compare(p.focusItem.objectName, "newMilestoneSearch")
-    compare(p.shortcuts.handleGlobalKey({ key: Qt.Key_4, modifiers: Qt.ControlModifier, accepted: false }), false)
+    compare(p.shortcuts.handleGlobalKey({ key: Qt.Key_3, modifiers: Qt.ControlModifier, accepted: false }), false)
     compare(p.app.nav.viewMode, "board", "the section shortcut did not fire")
     p.navigator.showSection("memories")
     compare(p.app.nav.viewMode, "board", "and neither does the navigator")

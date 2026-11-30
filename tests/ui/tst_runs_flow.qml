@@ -1,5 +1,5 @@
 // tests/ui/tst_runs_flow.qml
-// What the panel does around the run store: Ctrl+6, a chip, the search field,
+// What the panel does around the run store: Ctrl+5, a chip, the search field,
 // the cursor, opening a run and coming back, the focus in a run, and the
 // sidebar's attention count. The filters are tested in tests/core/; the rows
 // in tests/ui/screens/tst_runs_screen.qml.
@@ -77,9 +77,9 @@ TestCase {
   function ids(list) { return list.map(function(r) { return r.id }).join(",") }
   function key(k) { return { modifiers: Qt.NoModifier, key: k, accepted: false } }
 
-  function test_ctrl_6_opens_the_runs_section_with_its_search_field() {
+  function test_ctrl_5_opens_the_runs_section_with_its_search_field() {
     var p = make(); if (!p) return
-    compare(p.shortcuts.handleGlobalKey({ modifiers: Qt.ControlModifier, key: Qt.Key_6 }), true)
+    compare(p.shortcuts.handleGlobalKey({ modifiers: Qt.ControlModifier, key: Qt.Key_5 }), true)
     compare(p.app.nav.viewMode, "runs")
     compare(p.app.nav.sectionTitle, "Runs")
     compare(labels(p.navigator.crumbs), "Runs")
@@ -96,7 +96,7 @@ TestCase {
 
   function test_chip_search_cursor_enter_and_escape() {
     var p = make(); if (!p) return
-    p.shortcuts.handleGlobalKey({ modifiers: Qt.ControlModifier, key: Qt.Key_6 })
+    p.shortcuts.handleGlobalKey({ modifiers: Qt.ControlModifier, key: Qt.Key_5 })
     wait(50)
     H.find(p, "runChipattention").clicked()
     compare(p.app.runs.runFilter, "attention")
@@ -128,7 +128,7 @@ TestCase {
 
   function test_the_finished_chip_and_its_rows_set_the_real_store() {
     var p = make(); if (!p) return
-    p.shortcuts.handleGlobalKey({ modifiers: Qt.ControlModifier, key: Qt.Key_6 })
+    p.shortcuts.handleGlobalKey({ modifiers: Qt.ControlModifier, key: Qt.Key_5 })
     wait(50)
     H.find(p, "runChipfinished").clicked()
     compare(p.app.runs.runFilter, "finished")
@@ -144,7 +144,7 @@ TestCase {
 
   function test_show_older_reads_the_real_run_history_and_a_chip_change_drops_its_page() {
     var p = make(); if (!p) return
-    p.shortcuts.handleGlobalKey({ modifiers: Qt.ControlModifier, key: Qt.Key_6 })
+    p.shortcuts.handleGlobalKey({ modifiers: Qt.ControlModifier, key: Qt.Key_5 })
     wait(50)
     p.app.runs.runsByProject = { "/home/u/a": [] }
     p.app.runHistory.historyByProject = { "/home/u/a": { runs: [], more: false, loading: true, error: "" } }
@@ -168,7 +168,7 @@ TestCase {
     for (var i = 0; i < 40; i++) many.push(run("run-live-" + (1000 + i), "started", true, "m" + i))
     many.push(run("run-0000000000d4", "stopped", null, "delta"))
     p.app.runs.runs = many
-    p.shortcuts.handleGlobalKey({ modifiers: Qt.ControlModifier, key: Qt.Key_6 })
+    p.shortcuts.handleGlobalKey({ modifiers: Qt.ControlModifier, key: Qt.Key_5 })
     wait(50)
     var flick = H.find(p, "panelFlick")
     verify(flick, "the panel's flickable")
@@ -234,7 +234,7 @@ TestCase {
     p.app.runs.runs = [runIn("run-0000000000f6", "started", true, "zeta", "/home/u/b", "beta"),
                        runIn("run-0000000000b2", "escalated", null, "beta-ms", "/home/u/a", "alpha"),
                        runIn("run-0000000000c3", "started", false, "gamma", "/home/u/a", "alpha")]
-    p.shortcuts.handleGlobalKey({ modifiers: Qt.ControlModifier, key: Qt.Key_6 })
+    p.shortcuts.handleGlobalKey({ modifiers: Qt.ControlModifier, key: Qt.Key_5 })
     wait(50)
     compare(ids(p.app.runs.filteredRuns), "run-0000000000b2,run-0000000000c3,run-0000000000f6")
     compare(H.find(p, "runGroupName1").text, "beta")
@@ -783,9 +783,9 @@ TestCase {
   // ---- no project (4.1)
 
   // F1
-  function test_with_no_project_ctrl_6_opens_runs_with_search_and_no_placeholder() {
+  function test_with_no_project_ctrl_5_opens_runs_with_search_and_no_placeholder() {
     var p = makeNoProject(); if (!p) return
-    compare(p.shortcuts.handleGlobalKey({ modifiers: Qt.ControlModifier, key: Qt.Key_6 }), true)
+    compare(p.shortcuts.handleGlobalKey({ modifiers: Qt.ControlModifier, key: Qt.Key_5 }), true)
     compare(p.app.nav.viewMode, "runs")
     compare(labels(p.navigator.crumbs), "Runs")
     compare(p.navigator.crumbs[0].clickable, false)
@@ -899,9 +899,9 @@ TestCase {
     compare(H.find(p, "searchField").visible, false)
     compare(p.focusItem.objectName, "keyCatcher")
     compare(labels(p.navigator.crumbs), "Project Manager")
-    compare(p.shortcuts.handleGlobalKey({ modifiers: Qt.ControlModifier, key: Qt.Key_6 }), true)
+    compare(p.shortcuts.handleGlobalKey({ modifiers: Qt.ControlModifier, key: Qt.Key_5 }), true)
     compare(p.app.nav.viewMode, "runs")
-    var digits = [Qt.Key_1, Qt.Key_2, Qt.Key_4, Qt.Key_5]
+    var digits = [Qt.Key_1, Qt.Key_2, Qt.Key_3, Qt.Key_4]
     for (var i = 0; i < digits.length; i++) {
       compare(p.shortcuts.handleGlobalKey({ modifiers: Qt.ControlModifier, key: digits[i] }), true)
       compare(p.app.nav.viewMode, "runs", "Ctrl+" + (i + 1))
@@ -955,11 +955,11 @@ TestCase {
   }
 
   function ctrl6(p) {
-    p.shortcuts.handleGlobalKey({ modifiers: Qt.ControlModifier, key: Qt.Key_6 })
+    p.shortcuts.handleGlobalKey({ modifiers: Qt.ControlModifier, key: Qt.Key_5 })
     wait(50)
   }
 
-  // Ctrl+6, then the cursor down to beta's run (index 2).
+  // Ctrl+5, then the cursor down to beta's run (index 2).
   function runsOnBeta(p) {
     ctrl6(p)
     compare(ids(p.app.runs.filteredRuns), "run-0000000000b2,run-0000000000c3,run-0000000000f6")
@@ -1461,7 +1461,7 @@ TestCase {
     p.app.nav.cursorIndex = indexOfRun(p, "run-0000000000b2")
     compare(p.app.runControl.resumeOpenFor("run-0000000000b2"), true)
     compare(p.shortcuts.handleGlobalKey({ modifiers: Qt.ControlModifier, key: Qt.Key_1 }), false)
-    compare(p.shortcuts.handleGlobalKey({ modifiers: Qt.ControlModifier, key: Qt.Key_6 }), false)
+    compare(p.shortcuts.handleGlobalKey({ modifiers: Qt.ControlModifier, key: Qt.Key_5 }), false)
     compare(p.app.nav.viewMode, "runs")
     compare(p.shortcuts.handleRunKey(key(Qt.Key_R)), false)
     compare(p.shortcuts.handleRunKey(key(Qt.Key_C)), false)
@@ -1756,7 +1756,7 @@ TestCase {
     r.branch_prefix = "old-m1"
     r.base_branch = "release"
     p.app.runs.runs = [r]
-    p.shortcuts.handleGlobalKey({ modifiers: Qt.ControlModifier, key: Qt.Key_6 })
+    p.shortcuts.handleGlobalKey({ modifiers: Qt.ControlModifier, key: Qt.Key_5 })
     wait(50)
     p.shortcuts.handleSearchKey(key(Qt.Key_Return))
     compare(p.app.nav.viewMode, "run")

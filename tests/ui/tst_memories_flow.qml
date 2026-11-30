@@ -43,9 +43,9 @@ TestCase {
     return null
   }
 
-  function test_ctrl_4_shows_memories() {
+  function test_ctrl_3_shows_memories() {
     var p = make(); if (!p) return
-    compare(p.shortcuts.handleGlobalKey({ key: Qt.Key_4, modifiers: Qt.ControlModifier, accepted: false }), true)
+    compare(p.shortcuts.handleGlobalKey({ key: Qt.Key_3, modifiers: Qt.ControlModifier, accepted: false }), true)
     compare(p.app.nav.viewMode, "memories")
     compare(p.app.memories.memoriesLoading, true, "the section fetches the listing")
   }

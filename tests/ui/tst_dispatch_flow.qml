@@ -366,7 +366,7 @@ TestCase {
   // 21 (spec 12)
   function test_the_runs_toolbar_opens_the_project_step() {
     var p = make(); if (!p) return
-    compare(p.shortcuts.handleGlobalKey({ modifiers: Qt.ControlModifier, key: Qt.Key_6 }), true)
+    compare(p.shortcuts.handleGlobalKey({ modifiers: Qt.ControlModifier, key: Qt.Key_5 }), true)
     wait(50)
     var button = H.find(p, "startRunButton")
     compare(button.visible, true)

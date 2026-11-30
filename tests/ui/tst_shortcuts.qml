@@ -95,20 +95,20 @@ TestCase {
   // ---- Ctrl chords
 
   // The digits follow the sidebar's order: Board, Graph, Memories, Issues.
-  // Ctrl+3 is unused, so the other chords keep their numbers.
+  // The digits run from 1 with no gaps.
   function test_the_ctrl_digits_follow_the_order_of_the_sidebar_sections() {
     var s = make(); if (!s) return
     var wanted = ["board", "graph", "memories", "issues"]
-    var digits = [Qt.Key_1, Qt.Key_2, Qt.Key_4, Qt.Key_5]
+    var digits = [Qt.Key_1, Qt.Key_2, Qt.Key_3, Qt.Key_4]
     for (var i = 0; i < digits.length; i++) {
       compare(s.handleGlobalKey(ctrl(digits[i])), true, wanted[i])
       compare(s.app.nav.section, wanted[i])
     }
   }
 
-  function test_ctrl_3_is_not_handled() {
+  function test_ctrl_6_is_not_handled() {
     var s = make(); if (!s) return
-    compare(s.handleGlobalKey(ctrl(Qt.Key_3)), false)
+    compare(s.handleGlobalKey(ctrl(Qt.Key_6)), false)
     compare(s.app.nav.viewMode, "board")
   }
 
@@ -149,7 +149,7 @@ TestCase {
     s.app.memories.requestMemoryDelete()
     compare(s.app.memories.memoryDeleteOpen, true)
     compare(s.handleGlobalKey(ctrl(Qt.Key_P)), false)
-    compare(s.handleGlobalKey(ctrl(Qt.Key_4)), false)
+    compare(s.handleGlobalKey(ctrl(Qt.Key_3)), false)
     compare(s.handleGlobalKey(ctrl(Qt.Key_E)), false)
     compare(s.app.nav.viewMode, "memory")
   }
@@ -326,10 +326,10 @@ TestCase {
     return s
   }
 
-  function test_ctrl_6_opens_the_runs_section_after_the_others() {
+  function test_ctrl_5_opens_the_runs_section_after_the_others() {
     var s = make(); if (!s) return
     var wanted = ["board", "graph", "memories", "issues", "runs"]
-    var digits = [Qt.Key_1, Qt.Key_2, Qt.Key_4, Qt.Key_5, Qt.Key_6]
+    var digits = [Qt.Key_1, Qt.Key_2, Qt.Key_3, Qt.Key_4, Qt.Key_5]
     for (var i = 0; i < digits.length; i++) {
       compare(s.handleGlobalKey(ctrl(digits[i])), true, wanted[i])
       compare(s.app.nav.section, wanted[i])
@@ -337,24 +337,24 @@ TestCase {
     compare(s.app.nav.viewMode, "runs")
   }
 
-  function test_ctrl_6_is_ignored_while_a_delete_is_being_confirmed() {
+  function test_ctrl_5_is_ignored_while_a_delete_is_being_confirmed() {
     var s = make(); if (!s) return
     s.app.deleter.openDelete(s.app.projects.selectedProject)
-    compare(s.handleGlobalKey(ctrl(Qt.Key_6)), false)
+    compare(s.handleGlobalKey(ctrl(Qt.Key_5)), false)
     compare(s.app.nav.viewMode, "board")
   }
 
   // K3
-  function test_ctrl_6_opens_runs_without_a_project_and_ctrl_1_to_5_do_not() {
+  function test_ctrl_5_opens_runs_without_a_project_and_ctrl_1_to_4_do_not() {
     var s = make(); if (!s) return
     s.app.runs.snapshotRunner.cancel()
     s.app.projects.selectedProject = null
-    var digits = [Qt.Key_1, Qt.Key_2, Qt.Key_4, Qt.Key_5]
+    var digits = [Qt.Key_1, Qt.Key_2, Qt.Key_3, Qt.Key_4]
     for (var i = 0; i < digits.length; i++) {
       compare(s.handleGlobalKey(ctrl(digits[i])), true, "Ctrl+" + (i + 1) + " is still handled")
       compare(s.app.nav.viewMode, "board", "Ctrl+" + (i + 1))
     }
-    compare(s.handleGlobalKey(ctrl(Qt.Key_6)), true)
+    compare(s.handleGlobalKey(ctrl(Qt.Key_5)), true)
     compare(s.app.nav.viewMode, "runs")
     for (var j = 0; j < digits.length; j++) {
       compare(s.handleGlobalKey(ctrl(digits[j])), true)
@@ -544,7 +544,7 @@ TestCase {
     var s = inRunKeys(); if (!s) return
     s.navigator.openRun("run-0000000000a1")
     compare(s.app.runControl.openCancel("run-0000000000a1"), true)
-    compare(s.handleGlobalKey(ctrl(Qt.Key_6)), false)
+    compare(s.handleGlobalKey(ctrl(Qt.Key_5)), false)
     compare(s.app.nav.viewMode, "run")
     compare(s.handleRunKey(plain(Qt.Key_P)), false)
     compare(Object.keys(s.app.runControl.pending).length, 0)
@@ -625,12 +625,12 @@ TestCase {
   }
 
   // Review Focus 3
-  function test_without_a_project_the_cancel_dialog_swallows_ctrl_6_and_the_run_keys() {
+  function test_without_a_project_the_cancel_dialog_swallows_ctrl_5_and_the_run_keys() {
     var s = inRunKeys(); if (!s) return
     s.app.projects.selectedProject = null
     s.navigator.openRun("run-0000000000a1")
     compare(s.app.runControl.openCancel("run-0000000000a1"), true)
-    compare(s.handleGlobalKey(ctrl(Qt.Key_6)), false)
+    compare(s.handleGlobalKey(ctrl(Qt.Key_5)), false)
     compare(s.app.nav.viewMode, "run")
     compare(s.handleRunKey(plain(Qt.Key_P)), false)
     compare(Object.keys(s.app.runControl.pending).length, 0)
@@ -690,7 +690,7 @@ TestCase {
     compare(s.modalOpen(), false)
     compare(s.app.runControl.closeAsk("run-0000000000b2"), true)
     compare(s.modalOpen(), true)
-    compare(s.handleGlobalKey(ctrl(Qt.Key_6)), false)
+    compare(s.handleGlobalKey(ctrl(Qt.Key_5)), false)
     compare(s.app.nav.viewMode, "run")
     compare(s.handleRunKey(plain(Qt.Key_R)), false)
     compare(Object.keys(s.app.runControl.pending).length, 0)
@@ -746,7 +746,7 @@ TestCase {
     s.navigator.showSection("board")
     s.app.runAlerts.raiseAlerts([alertOf("run-0000000000a1")])
     compare(s.modalOpen(), false)
-    compare(s.handleGlobalKey(ctrl(Qt.Key_6)), true)
+    compare(s.handleGlobalKey(ctrl(Qt.Key_5)), true)
     compare(s.app.nav.viewMode, "runs")
     s.app.nav.cursorIndex = 0
     compare(s.handleRunKey(plain(Qt.Key_P)), true)
@@ -876,7 +876,7 @@ TestCase {
     s.app.runDispatch.dispatchState = "ready"
     compare(s.modalOpen(), true)
     compare(s.handleGlobalKey(ctrl(Qt.Key_1)), false)
-    compare(s.handleGlobalKey(ctrl(Qt.Key_6)), false)
+    compare(s.handleGlobalKey(ctrl(Qt.Key_5)), false)
     compare(s.app.nav.viewMode, "board")
   }
 
