@@ -1,6 +1,7 @@
 """manifest.json: the bar widget and the service entry point, every other key as shipped."""
 import json
 import os
+import re
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MANIFEST = os.path.join(REPO, "manifest.json")
@@ -9,7 +10,6 @@ UNCHANGED = {
     "schemaVersion": 1,
     "id": "paulomtts.omarchy-project-manager",
     "name": "Omarchy Project Manager",
-    "version": "1.0.0",
     "author": "paulomtts",
     "license": "MIT",
     "description": "Per-project board, milestone graph, documents and Claude memories for brd projects, right from the bar.",
@@ -56,4 +56,9 @@ def test_other_keys_unchanged():
     assert m["activation"] == "on-demand"
     assert m["barWidget"]["allowMultiple"] is False
     assert "keepLoaded" not in m
-    assert {k: v for k, v in m.items() if k not in ("kinds", "entryPoints")} == UNCHANGED
+    assert {k: v for k, v in m.items() if k not in ("kinds", "entryPoints", "version")} == UNCHANGED
+
+
+def test_version_is_three_dotted_numbers():
+    # Releases bump it, so only its shape is pinned.
+    assert re.fullmatch(r"\d+\.\d+\.\d+", manifest()["version"])

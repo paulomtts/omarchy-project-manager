@@ -13,7 +13,8 @@ timeout), BrdBadOutput or HelperError (bad usage or any unexpected exception).
 Probe mode runs no process and only stats paths. Every argument after --probe
 is a root. It prints {"ok": true, "projects": [{"root", "ok", "reason"?}]}, one
 entry per root in argv order with the root verbatim; a root is ok when it is a
-directory holding a `.brd` entry.
+directory. brd writes nothing into a project, so whether its board can be read
+is only known from tree mode.
 
 Every invocation prints exactly one JSON line and exits 0.
 """
@@ -65,8 +66,6 @@ def probe(roots):
     for root in roots:
         if not os.path.isdir(root):
             projects.append({"root": root, "ok": False, "reason": "not a directory"})
-        elif not os.path.exists(os.path.join(root, ".brd")):
-            projects.append({"root": root, "ok": False, "reason": "no .brd marker"})
         else:
             projects.append({"root": root, "ok": True})
     return {"ok": True, "projects": projects}

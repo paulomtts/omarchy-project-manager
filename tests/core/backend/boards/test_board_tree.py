@@ -40,7 +40,7 @@ def box(tmp_path):
     empty = tmp_path / "empty"
     empty.mkdir()
     project = tmp_path / "my project"
-    (project / ".brd").mkdir(parents=True)
+    project.mkdir()
     calls_log = tmp_path / "calls.log"
     calls_log.write_text("")
     env = {"PATH": str(bindir), "CALLS": str(calls_log), "SLEEP_BIN": shutil.which("sleep")}
@@ -228,21 +228,21 @@ def test_probe_reports_each_root_in_argv_order(box):
     missing = str(box["tmp"] / "nope")
     a_file = box["tmp"] / "a file"
     a_file.write_text("x")
-    bare = box["tmp"] / "bare"
-    bare.mkdir()
-    marker_file = box["tmp"] / "marker file"
-    marker_file.mkdir()
-    (marker_file / ".brd").write_text("")
-    code, out = run(box, "--probe", ok, missing, str(a_file), str(bare), str(marker_file), ok)
+    code, out = run(box, "--probe", ok, missing, str(a_file), ok)
     assert code == 0
     assert out == {"ok": True, "projects": [
         {"root": ok, "ok": True},
         {"root": missing, "ok": False, "reason": "not a directory"},
         {"root": str(a_file), "ok": False, "reason": "not a directory"},
-        {"root": str(bare), "ok": False, "reason": "no .brd marker"},
-        {"root": str(marker_file), "ok": True},
         {"root": ok, "ok": True},
     ]}
+
+
+def test_probe_accepts_a_directory_holding_nothing(box):
+    # brd keeps its boards outside the project and writes no marker into it.
+    code, out = run(box, "--probe", str(box["empty"]))
+    assert code == 0
+    assert out == {"ok": True, "projects": [{"root": str(box["empty"]), "ok": True}]}
 
 
 def test_probe_never_runs_brd(box):
@@ -254,7 +254,7 @@ def test_probe_never_runs_brd(box):
     code, out = run(box, "--probe", *roots, extra_env={"PATH": str(box["empty"])})
     assert code == 0
     assert out["ok"] is True
-    assert [p["ok"] for p in out["projects"]] == [True, False, False]
+    assert [p["ok"] for p in out["projects"]] == [True, False, True]
 
 
 def test_probe_with_no_roots_is_an_empty_list(box):
