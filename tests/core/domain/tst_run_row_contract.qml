@@ -8,7 +8,7 @@ import "../../helpers/amFixtures.js" as F
 // vocabularies, and runLevel, visibleActions, controls().close and
 // controlError(error, action). The contract tests pin the signatures and the
 // result shapes; the table tests pin the values runs.js gives. Fixture runs are
-// built from tests/fixtures/am/ via amRun, as in tst_runs.qml.
+// built from tests/fixtures/unlit/ via amRun, as in tst_runs.qml.
 TestCase {
   name: "DomainRunRowContract"
 
@@ -16,7 +16,7 @@ TestCase {
   readonly property bool domainImplemented: true
 
   readonly property string sentenceNotResettable: "This run cannot be closed (it is finished or already cancelled)."
-  readonly property string sentenceLiveReset: "Another am process is still driving this run. Pause it first."
+  readonly property string sentenceLiveReset: "Another unlit process is still driving this run. Pause it first."
 
   readonly property string reasonIntegrate: "Integrate is running; it cannot be paused or cancelled"
   readonly property string reasonFinished: "The run has finished"
@@ -30,9 +30,9 @@ TestCase {
   function storeActions() { return ["pause", "resume", "cancel", "reset"] }
   function levels() { return ["subtask", "story", "milestone"] }
 
-  // One am run as RunStore hands it to normalizeRun, fresh on every call: the
-  // fixture's `am runs` row (runs.json's entry with the same run id, else the
-  // fixture's own _am_runs_row) without `status`, and the fixture's `am status`
+  // One unlit run as RunStore hands it to normalizeRun, fresh on every call: the
+  // fixture's `unlit runs` row (runs.json's entry with the same run id, else the
+  // fixture's own _am_runs_row) without `status`, and the fixture's `unlit status`
   // data. Copied from tst_runs.qml.
   function amRun(name) {
     var fixture = F.load(name)
@@ -47,7 +47,7 @@ TestCase {
 
   function fixtureRun(name) { return Runs.normalizeRun(amRun(name)) }
 
-  // The status-done.json run, normalized, with am's run status set to spelling.
+  // The status-done.json run, normalized, with unlit's run status set to spelling.
   // Its control.lease is null, so no Integrate reason interferes.
   function cancelledRun(spelling) {
     var raw = amRun("status-done.json")
@@ -143,7 +143,7 @@ TestCase {
     return out
   }
 
-  // [type, sentence] for every am control error controlError knows today.
+  // [type, sentence] for every unlit control error controlError knows today.
   // Copied from tst_runs.qml.
   function controlErrorTable() {
     return [
@@ -151,11 +151,11 @@ TestCase {
       ["NotRunningError", "The run is not running"],
       ["DeadRunError", "The run's process has died, so nobody can act on this request. Resume picks the run up."],
       ["NotAcceptingError", reasonIntegrate],
-      ["RunIsLiveError", "Another am process is still driving this run. Wait for it to stop, or pause it; resume only takes over a run whose process died."],
-      ["NotResumableError", "am cannot resume this run (cancelled, finished, or an escalated card run). Relaunch starts a new run of the same work."],
+      ["RunIsLiveError", "Another unlit process is still driving this run. Wait for it to stop, or pause it; resume only takes over a run whose process died."],
+      ["NotResumableError", "unlit cannot resume this run (cancelled, finished, or an escalated card run). Relaunch starts a new run of the same work."],
       ["CheckpointMismatchError", "The workflow changed since this run saved its progress, so it cannot be resumed. Relaunch starts those cards again from their first phase."],
       ["ClaimedError", "Another run has already claimed this work"],
-      ["LockTimeoutError", "am is busy; try again in a moment"]
+      ["LockTimeoutError", "unlit is busy; try again in a moment"]
     ]
   }
 
@@ -216,7 +216,7 @@ TestCase {
     var table = controlErrorTable()
     compare(table.length, 9)
     for (var i = 0; i < table.length; i++) {
-      errors.push(["envelope " + table[i][0], { ok: false, error: { type: table[i][0], message: "am said so" } }])
+      errors.push(["envelope " + table[i][0], { ok: false, error: { type: table[i][0], message: "unlit said so" } }])
       errors.push(["bare " + table[i][0], { type: table[i][0] }])
     }
     errors.push(["unknown type", { ok: false, error: { type: "Foo", message: "bar" } }])

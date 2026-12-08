@@ -1,5 +1,5 @@
 // tests/core/stores/tst_board_store.qml
-// The card tree (`brd tree`), what the Board shows after the search, the open
+// The card tree (`unlit tree`), what the Board shows after the search, the open
 // card and the database watch -- driven through App so the wiring to the
 // project and navigation stores is exercised too.
 import QtQuick
@@ -42,7 +42,7 @@ TestCase {
     var app = make(); if (!app) return
     var proc = app.board.treeProc
     verify(proc, "treeProc exists")
-    compare(proc.command[0], "brd")
+    compare(proc.command[0], "unlit")
     compare(proc.command[1], "tree")
     compare(proc.workingDirectory, "/home/u/a")
     compare(proc.running, true)
@@ -145,16 +145,16 @@ TestCase {
     var db = app.board.dbFile
     verify(db, "dbFile exists")
     compare(db.watchChanges, true)
-    app.projects.resolveDbPathProc.stdout.text = "/home/u/a/.brd/brd.db\n"
+    app.projects.resolveDbPathProc.stdout.text = "/home/u/a/.brd/unlit.db\n"
     app.projects.resolveDbPathProc.stdout.streamFinished()
-    compare(db.path, "/home/u/a/.brd/brd.db")
+    compare(db.path, "/home/u/a/.brd/unlit.db")
     app.panelOpen = true
     app.board.treeProc.running = false
     db.fileChanged()
     tryCompare(app.board.treeProc, "running", true)
   }
 
-  // A brd write touches the database several times in a row; each touch must
+  // An unlit write touches the database several times in a row; each touch must
   // not cost a tree + issue + export fetch. The watch is debounced, so a burst
   // settles into exactly one refetch.
   function test_a_burst_of_database_changes_refetches_the_board_once() {
@@ -304,7 +304,7 @@ TestCase {
     var app = make(); if (!app) return
     var proc = app.board.issueProc
     verify(proc, "issueProc exists")
-    compare(proc.command.join(" "), "brd issue list")
+    compare(proc.command.join(" "), "unlit issue list")
     compare(proc.workingDirectory, "/home/u/a")
     compare(proc.running, true)
     app.panelOpen = true
@@ -359,7 +359,7 @@ TestCase {
     app.board.issueProc.stdout.streamFinished()
     compare(Object.keys(app.board.issueMap).length, 0)
     app.board.applyIssueData([{ id: "i1", title: "Stale", status: "open" }])
-    app.board.issueProc.stdout.text = "Usage: brd [OPTIONS] COMMAND"
+    app.board.issueProc.stdout.text = "Usage: unlit [OPTIONS] COMMAND"
     app.board.issueProc.stdout.streamFinished()
     compare(Object.keys(app.board.issueMap).length, 0)
     app.board.applyIssueData([{ id: "i1", title: "Stale", status: "open" }])

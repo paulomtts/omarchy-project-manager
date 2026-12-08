@@ -5,7 +5,7 @@ import "../../../core/domain/brd-extras.js" as Extras
 TestCase {
   name: "DomainBrdExtras"
 
-  // Verbatim shapes from the installed brd: `brd export`'s data object. Note
+  // Verbatim shapes from the installed unlit: `unlit export`'s data object. Note
   // what it does NOT carry: an exported issue has no `blocks` and no `kind`,
   // and `cards` is a nested tree whose children carry their own `blocked_by`.
   // An issue's blocked cards are therefore read back off the card tree.
@@ -120,7 +120,7 @@ TestCase {
     compare(list[0].blocks.join(","), "c2,c3")
   }
 
-  // `brd issue list` rows do carry `blocks`; those are honoured as they stand.
+  // `unlit issue list` rows do carry `blocks`; those are honoured as they stand.
   function test_an_issue_row_that_carries_its_own_blocks_keeps_them() {
     var list = Extras.issueList({ issues: [{ id: "i9", blocks: ["c7", "c8"] }] }, {})
     compare(list[0].blocks.join(","), "c7,c8")
@@ -167,7 +167,7 @@ TestCase {
   }
 
   function test_a_failed_or_old_brd_parses_to_empty_extras() {
-    var cases = [["", 0], ["Usage: brd [OPTIONS] COMMAND", 2],
+    var cases = [["", 0], ["Usage: unlit [OPTIONS] COMMAND", 2],
                  ['{"ok": false, "error": {"type": "UsageError", "message": "no such command"}}', 2],
                  ["not json", 0], [null, 1]]
     for (var i = 0; i < cases.length; i++) {

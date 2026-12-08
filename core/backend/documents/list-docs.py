@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""List a brd project's Markdown documents.
+"""List an unlit project's Markdown documents.
 
     list-docs.py <root_path>
 

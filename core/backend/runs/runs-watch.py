@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Nudge the plugin when am runs change, from `am watch --all-projects --follow`.
+"""Nudge the plugin when unlit runs change, from `unlit watch --all-projects --follow`.
 
     runs-watch.py <root> [<root> ...] [run_id ...] [--since-seq N]
 
@@ -7,14 +7,14 @@ Arguments, in any order: one beginning with `/` is a root (used as given, never
 checked for existence), `--since-seq` takes the next one as N (one or more ASCII
 decimal digits, passed as its integer), and any other non-empty one not
 beginning with `-` is a run id. No root, a second --since-seq, or any other
-argument is a Usage error (exit 2) and am is not looked up or started.
-Long-lived. Spawns `am watch --all-projects --follow`, plus `--since-seq N` when
-given, as an argv list, never a shell; roots and run ids never reach am. Prints
+argument is a Usage error (exit 2) and unlit is not looked up or started.
+Long-lived. Spawns `unlit watch --all-projects --follow`, plus `--since-seq N` when
+given, as an argv list, never a shell; roots and run ids never reach unlit. Prints
 one JSON object per line, flushed at once:
   {"hello": {"schema": N, "am": V, "head": H, "cursorReset": B, "storeId": S}}
       for the first hello line (event "watch") only. Every hello must carry an
       integer schema of 1 or higher and a non-negative integer head, else
-      SchemaMismatch. am and storeId are "" when not strings; cursorReset is
+      SchemaMismatch. unlit and storeId are "" when not strings; cursorReset is
       true only for a JSON true. No other hello key is forwarded.
   {"changed": [{"run": "<run id>", "seq": G}, ...]}
       at most once per 250 ms, never empty, one entry per run holding the
@@ -22,9 +22,9 @@ one JSON object per line, flushed at once:
   {"cursor": C}
       the highest gseq of every kept nudge since the helper started.
   {"ok": false, "error": {"type", "message"}}
-      then exit 1, with type SchemaMismatch, CorruptJournal (am exited 3),
-      HelperError or AmMissing (Usage exits 2). An am refusal envelope is
-      re-emitted unchanged when am exits other than 3, or when its type is
+      then exit 1, with type SchemaMismatch, CorruptJournal (unlit exited 3),
+      HelperError or UnlitMissing (Usage exits 2). An unlit refusal envelope is
+      re-emitted unchanged when unlit exits other than 3, or when its type is
       StoreBusyError.
 A nudge is a JSON object whose event is one of EVENTS, whose run_id is a
 non-empty string and whose gseq is an integer of 1 or more. Every other line is
@@ -32,8 +32,8 @@ ignored; event contents are never forwarded. A nudge is kept when its run is
 watched: the argv run ids, plus every run whose run_upsert nudge has a
 payload.repo_dir naming the same directory (realpath) as any root, from that
 run_upsert on, for good. Every other nudge is dropped: it prints nothing and
-moves neither the batch nor the cursor. am exiting 0, SIGINT, SIGTERM or a
-closed stdout end the helper with exit 0. Only the `am` command is used; am's
+moves neither the batch nor the cursor. unlit exiting 0, SIGINT, SIGTERM or a
+closed stdout end the helper with exit 0. Only the `unlit` command is used; unlit's
 database and on-disk layout are never read.
 """
 import json
@@ -114,16 +114,16 @@ def parse_args(argv):
 
 
 def check_hello(hello):
-    """The printed fields of a hello line: schema, am ("" when not a string),
+    """The printed fields of a hello line: schema, unlit ("" when not a string),
     head, cursorReset (true only for a JSON true) and storeId ("" when not a
     string). Raises SchemaMismatch."""
     schema = hello.get("schema")
     if not (type(schema) is int and schema >= 1):
-        raise SchemaMismatch("am watch speaks schema " + json.dumps(schema)
+        raise SchemaMismatch("unlit watch speaks schema " + json.dumps(schema)
                              + "; this helper reads schema 1 or higher.")
     head = hello.get("head")
     if not (type(head) is int and head >= 0):
-        raise SchemaMismatch("am watch sent no head; the plugin needs the newer am.")
+        raise SchemaMismatch("unlit watch sent no head; the plugin needs the newer unlit.")
     version, store = hello.get("am"), hello.get("store_id")
     return {"schema": schema, "am": version if isinstance(version, str) else "",
             "head": head, "cursorReset": hello.get("cursor_reset") is True,
@@ -168,27 +168,27 @@ def watch(line, run_id, watched, roots):
     return True
 
 
-def spawn(am, extra):
-    return subprocess.Popen([am, "watch", "--all-projects", "--follow", *extra],
+def spawn(unlit, extra):
+    return subprocess.Popen([unlit, "watch", "--all-projects", "--follow", *extra],
                             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                             stderr=subprocess.PIPE, text=True, encoding="utf-8",
                             errors="replace")
 
 
 def pump(stream, sink):
-    """Reader thread: every line am prints, then EOF."""
+    """Reader thread: every line unlit prints, then EOF."""
     for raw in stream:
         sink.put(raw)
     sink.put(EOF)
 
 
 def collect(stream, parts):
-    """Reader thread: am's whole stderr, so a chatty am never blocks on a full pipe."""
+    """Reader thread: unlit's whole stderr, so a chatty unlit never blocks on a full pipe."""
     parts.append(stream.read())
 
 
 def stop(proc):
-    """Terminate am if it is still running, and reap it."""
+    """Terminate unlit if it is still running, and reap it."""
     if proc.poll() is None:
         proc.terminate()
         try:
@@ -205,14 +205,14 @@ def flush(batch, cursor):
 
 
 def stream(lines, roots, watched):
-    """Turn am's stream into the hello line and debounced changed + cursor lines
+    """Turn unlit's stream into the hello line and debounced changed + cursor lines
     until it ends. Every hello line (event "watch") is checked; the first is
     printed at once without touching the batch; later ones print nothing. Only
     nudges `watch` keeps (`roots`: realpaths; `watched`: run ids, grown in
     place) reach the batch and the cursor.
     Trailing edge: the first nudge into an empty batch opens a WINDOW; when it
     closes the batch is printed once and cleared. A pending batch is printed
-    when the stream ends. Returns am's refusal envelope (the last line with an
+    when the stream ends. Returns unlit's refusal envelope (the last line with an
     "ok" key) if it printed one, else None. Raises SchemaMismatch."""
     batch, deadline, refusal, greeted, cursor = {}, None, None, False, 0
     while True:
@@ -254,20 +254,20 @@ def stream(lines, roots, watched):
 
 
 def finish(code, refusal, stderr):
-    """Print the last line, if any, for how am ended; return the helper's exit code."""
+    """Print the last line, if any, for how unlit ended; return the helper's exit code."""
     if refusal is not None:
         error = refusal.get("error")
         if code != 3 or (isinstance(error, dict) and error.get("type") == "StoreBusyError"):
             return say(refusal, 1)
         message = error.get("message") if isinstance(error, dict) else None
         if not (isinstance(message, str) and message):
-            message = stderr or "am watch refused with exit 3."
+            message = stderr or "unlit watch refused with exit 3."
         return failure("CorruptJournal", message)
     if code == 0:
         return 0
     if code == 3:
-        return failure("CorruptJournal", stderr or "am watch exited 3.")
-    return failure("HelperError", stderr or "am watch exited " + str(code) + ".")
+        return failure("CorruptJournal", stderr or "unlit watch exited 3.")
+    return failure("HelperError", stderr or "unlit watch exited " + str(code) + ".")
 
 
 def main(argv):
@@ -275,10 +275,10 @@ def main(argv):
     if parsed is None:
         return failure("Usage", USAGE, 2)
     roots, run_ids, extra = parsed
-    am = shutil.which("am")
-    if am is None:
-        return failure("AmMissing", "am is not installed.")
-    proc = spawn(am, extra)
+    unlit = shutil.which("unlit")
+    if unlit is None:
+        return failure("UnlitMissing", "unlit is not installed.")
+    proc = spawn(unlit, extra)
     lines, err = queue.Queue(), []
     threading.Thread(target=pump, args=(proc.stdout, lines), daemon=True).start()
     err_reader = threading.Thread(target=collect, args=(proc.stderr, err), daemon=True)
@@ -291,7 +291,7 @@ def main(argv):
         code = proc.wait()
         err_reader.join(timeout=2)
     finally:
-        stop(proc)  # no-op once am has exited; terminates it on every other path
+        stop(proc)  # no-op once unlit has exited; terminates it on every other path
     return finish(code, refusal, "".join(err).strip())
 
 
@@ -307,7 +307,7 @@ def quiet_exit():
 
 def guarded(argv):
     """SIGINT, SIGTERM and a closed stdout end the helper quietly with exit 0
-    (main's finally has already stopped am). Any other unexpected exception
+    (main's finally has already stopped unlit). Any other unexpected exception
     still ends with one HelperError line."""
     signal.signal(signal.SIGTERM, on_signal)
     signal.signal(signal.SIGINT, on_signal)  # explicit: SIGINT may be inherited as ignored

@@ -35,7 +35,7 @@ TestCase {
   }
 
   // A run of `root` (rootA when omitted) as the run store hands it over:
-  // normalized and tagged with its project, am status `runStatus`, its lease
+  // normalized and tagged with its project, unlit status `runStatus`, its lease
   // live or not.
   function runOf(id, runStatus, live, root) {
     var r = root || tc.rootA
@@ -454,8 +454,8 @@ TestCase {
     return store
   }
 
-  // One snapshot entry: an `am runs` summary whose `status` string the helper
-  // has replaced with the `am status` data. Its repo_dir is `root`, else rootA.
+  // One snapshot entry: an `unlit runs` summary whose `status` string the helper
+  // has replaced with the `unlit status` data. Its repo_dir is `root`, else rootA.
   function entry(id, runStatus, live, root) {
     var run = { id: id, milestone_id: "m-" + id }
     if (runStatus !== "") run.status = runStatus
@@ -510,7 +510,7 @@ TestCase {
   }
 
   // entry() for the control tests: the run's workflow ("milestone" unless
-  // given), its am control requests, and whether its lease accepts requests.
+  // given), its unlit control requests, and whether its lease accepts requests.
   function ctlEntry(id, runStatus, live, workflow, requests, accepting) {
     var e = entry(id, runStatus, live)
     e.workflow = workflow || "milestone"
@@ -680,14 +680,14 @@ TestCase {
   }
 
   // 5
-  function test_am_missing_disarms_and_a_failed_snapshot_does_not() {
+  function test_unlit_missing_disarms_and_a_failed_snapshot_does_not() {
     var store = armedStore([running("a")]); if (!store) return
     store.refresh()
-    reply(store.snapshotRunner.current, allReply([failEntry(tc.rootA, "AmMissing", "am is not installed")]), 0)
+    reply(store.snapshotRunner.current, allReply([failEntry(tc.rootA, "UnlitMissing", "unlit is not installed")]), 0)
     compare(store.runs.length, 0)
     compare(alerts(store).alertsArmed, false)
     snapshot(store, [escalated("a")])
-    compare(alerts(store).toasts.length, 0, "the first good snapshot after am came back raises nothing")
+    compare(alerts(store).toasts.length, 0, "the first good snapshot after unlit came back raises nothing")
     compare(alerts(store).alertsArmed, true)
     snapshot(store, [escalated("a"), escalated("b")])
     compare(toastIds(store), "b", "the one after that compares normally")
@@ -798,7 +798,7 @@ TestCase {
   function test_a_project_that_first_fails_or_joins_later_only_arms_on_its_first_good_entry() {
     var store = activeRoots([tc.rootA, tc.rootB]); if (!store) return
     reply(store.snapshotRunner.current, allReply([okEntry(tc.rootA, [running("a1")]),
-                                                  failEntry(tc.rootB, "AmTimeout", "am did not answer within 60 s.")]), 0)
+                                                  failEntry(tc.rootB, "UnlitTimeout", "unlit did not answer within 60 s.")]), 0)
     compare(armedKeys(store), tc.rootA, "only A answered")
     answer(store, [okEntry(tc.rootA, [running("a1")]), okEntry(tc.rootB, [escalated("b1"), dead("b2")])])
     compare(alerts(store).toasts.length, 0, "B's first good entry only arms")
@@ -817,7 +817,7 @@ TestCase {
   // 3
   function test_a_failing_project_raises_nothing_and_stays_armed() {
     var store = armedTwo([running("a1")], [running("b1"), escalated("b2")]); if (!store) return
-    answer(store, [okEntry(tc.rootA, [running("a1")]), failEntry(tc.rootB, "AmTimeout", "am did not answer within 60 s.")])
+    answer(store, [okEntry(tc.rootA, [running("a1")]), failEntry(tc.rootB, "UnlitTimeout", "unlit did not answer within 60 s.")])
     compare(alerts(store).toasts.length, 0, "a failed entry raises nothing")
     compare(ids(store.runsByProject[tc.rootB]), "b1,b2", "B keeps its runs")
     compare(armedKeys(store), bothRoots(), "and stays armed")
@@ -829,14 +829,14 @@ TestCase {
   // 4
   function test_an_am_missing_spell_disarms_every_project() {
     var store = armedTwo([running("a1")], [running("b1")]); if (!store) return
-    answer(store, [failEntry(tc.rootA, "AmMissing", "am is not installed."), failEntry(tc.rootB, "AmMissing", "am is not installed.")])
+    answer(store, [failEntry(tc.rootA, "UnlitMissing", "unlit is not installed."), failEntry(tc.rootB, "UnlitMissing", "unlit is not installed.")])
     compare(armedKeys(store), "")
     compare(alerts(store).alertsArmed, false)
     answer(store, [okEntry(tc.rootA, [escalated("a1")]), okEntry(tc.rootB, [escalated("b1")])])
     compare(alerts(store).toasts.length, 0, "the next good reply only arms")
     compare(armedKeys(store), bothRoots())
-    answer(store, [okEntry(tc.rootA, [escalated("a1")]), failEntry(tc.rootB, "AmMissing", "am is not installed.")])
-    compare(store.amStatus, "ok", "AmMissing beside an ok entry is no spell")
+    answer(store, [okEntry(tc.rootA, [escalated("a1")]), failEntry(tc.rootB, "UnlitMissing", "unlit is not installed.")])
+    compare(store.amStatus, "ok", "UnlitMissing beside an ok entry is no spell")
     compare(ids(store.runsByProject[tc.rootB]), "b1", "B keeps its runs")
     compare(armedKeys(store), bothRoots(), "and its armed state")
     answer(store, [okEntry(tc.rootA, [escalated("a1")]), okEntry(tc.rootB, [escalated("b1"), dead("b2")])])
@@ -859,7 +859,7 @@ TestCase {
   // 5: the owner decides, even when only the other root answers
   function test_a_run_listed_under_two_roots_alerts_only_from_its_owners_entry() {
     var store = armedTwo([running("x")], [running("x")]); if (!store) return
-    answer(store, [failEntry(tc.rootA, "AmTimeout", "am did not answer within 60 s."), okEntry(tc.rootB, [escalated("x")])])
+    answer(store, [failEntry(tc.rootA, "UnlitTimeout", "unlit did not answer within 60 s."), okEntry(tc.rootB, [escalated("x")])])
     compare(store.runs[0].project.root, tc.rootA, "A still owns x")
     compare(alerts(store).toasts.length, 0, "B's entry never alerts a run A owns")
     answer(store, [okEntry(tc.rootA, [escalated("x")]), okEntry(tc.rootB, [escalated("x")])])

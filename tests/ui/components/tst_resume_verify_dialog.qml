@@ -16,7 +16,7 @@ TestCase {
   SignalSpy { id: confirms; signalName: "confirmRequested" }
   SignalSpy { id: cancels; signalName: "cancelRequested" }
 
-  readonly property string bodyText: "am does not record the verify commands. They run for every subtask without a checkpoint, merged bases and Integrate."
+  readonly property string bodyText: "These replace the verify commands the run recorded. They run for every subtask without a checkpoint, merged bases and Integrate."
   readonly property string savedText: "Saved for this project and reused by later resumes and dispatches."
 
   // A shown dialog for run …4a51d663 with no commands; `over` replaces any prop.
@@ -137,10 +137,10 @@ TestCase {
 
   // 8
   function test_error_shows_in_urgent() {
-    var d = make({ error: "Another am process…" })
+    var d = make({ error: "Another unlit process…" })
     var line = H.find(d, "resumeDialogError")
     compare(line.visible, true)
-    compare(line.text, "Another am process…")
+    compare(line.text, "Another unlit process…")
     compare(line.color, d.theme.urgent)
     compare(line.wrapMode, Text.WordWrap)
     d.error = ""

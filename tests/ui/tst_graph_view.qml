@@ -399,7 +399,7 @@ TestCase {
     compare(find(v, "graphEmpty").text, "No stories in this project.")
   }
 
-  // ---- 5.3: am run marks, handed in by GraphScreen.
+  // ---- 5.3: unlit run marks, handed in by GraphScreen.
 
   function runMark(state, dimmed) { return { state: state, runId: "r1", dimmed: dimmed === true, phase: "", attempt: 0 } }
 
@@ -419,7 +419,7 @@ TestCase {
     compare(bar.visible, true)
     compare(find(bar, "runRollupPending").text, "2 pending")
     compare(find(first, "graphNodeTitle").text, "First", "the title stays")
-    compare(find(first, "graphNodeProgress").text, "1/2 done", "and so does the brd progress")
+    compare(find(first, "graphNodeProgress").text, "1/2 done", "and so does the unlit progress")
     var second = find(v, "graphNodem2")
     compare(find(second, "runMark").visible, false, "a node with no entry draws no mark")
     compare(find(second, "runRollupBar").visible, false)

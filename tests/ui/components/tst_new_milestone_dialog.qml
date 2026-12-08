@@ -265,9 +265,9 @@ TestCase {
   function test_the_error_line_shows_only_when_there_is_one() {
     var d = make()
     compare(H.find(d, "newMilestoneError").visible, false)
-    d.error = "brd add failed."
+    d.error = "unlit add failed."
     compare(H.find(d, "newMilestoneError").visible, true)
-    compare(H.find(d, "newMilestoneError").text, "brd add failed.")
+    compare(H.find(d, "newMilestoneError").text, "unlit add failed.")
     compare(H.find(d, "newMilestoneError").color, d.theme.urgent)
   }
 

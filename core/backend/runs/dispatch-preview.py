@@ -1,41 +1,41 @@
 #!/usr/bin/env python3
-"""Preview a dispatch: an `am run --dry-run` passthrough, and the repo's default branch.
+"""Preview a dispatch: an `unlit run --dry-run` passthrough, and the repo's default branch.
 
     dispatch-preview.py ROOT (milestone ID | story ID | board) [--base-branch B]
                         [--branch-prefix P] [--max-concurrent N] [--verify CMD]...
                         [--allow-no-verification]
     dispatch-preview.py --defaults ROOT
 
-Preview runs `am run (--milestone ID | --story ID | --board) --dry-run --repo-dir ROOT`,
+Preview runs `unlit run (--milestone ID | --story ID | --board) --dry-run --repo-dir ROOT`,
 then the options given in a fixed order (--base-branch, --branch-prefix,
 --max-concurrent, every --verify pair in the order given,
 --allow-no-verification), as an argv list (no shell, stdin /dev/null, 60 s
 timeout). The target is a literal word: `story board` names the story "board".
-Every value is the next argument verbatim, even if it starts with `-`; am
+Every value is the next argument verbatim, even if it starts with `-`; unlit
 refuses bad ones itself. --pretty, --detach and --card are never sent.
-A dry run writes nothing, so am is not detached: the store SIGTERMs this helper
-when a newer preview starts, and am finishing alone harms nothing.
+A dry run writes nothing, so unlit is not detached: the store SIGTERMs this helper
+when a newer preview starts, and unlit finishing alone harms nothing.
 
---defaults never runs am. It asks git, read-only (stdin /dev/null, 10 s timeout
+--defaults never runs unlit. It asks git, read-only (stdin /dev/null, 10 s timeout
 each): `git -C ROOT symbolic-ref refs/remotes/origin/HEAD` names the default
 branch (source "origin"), else `git -C ROOT symbolic-ref --short HEAD` names
 the checked-out one, unborn included (source "current"). It never fetches and
 never writes to the repo.
 
 Prints exactly one JSON line on EVERY path:
-- preview: am's envelope, unchanged, whether {"ok": true, "data": ...} or
-  {"ok": false, "error": ...}. The envelope's `ok` decides, not am's exit code;
+- preview: unlit's envelope, unchanged, whether {"ok": true, "data": ...} or
+  {"ok": false, "error": ...}. The envelope's `ok` decides, not unlit's exit code;
   `data` is never inspected (previewSummary in runs.js reads it);
-- {"ok": false, "error": {"type": "AmFailed", ...}} when am exited non-zero
-  without an envelope; the message is the tail of am's stderr;
-- {"ok": false, "error": {"type": "AmBadOutput", ...}} when am exited 0
+- {"ok": false, "error": {"type": "UnlitFailed", ...}} when unlit exited non-zero
+  without an envelope; the message is the tail of unlit's stderr;
+- {"ok": false, "error": {"type": "UnlitBadOutput", ...}} when unlit exited 0
   without an envelope;
-- {"ok": false, "error": {"type": "AmMissing", ...}} when am is not on PATH;
+- {"ok": false, "error": {"type": "UnlitMissing", ...}} when unlit is not on PATH;
 - defaults: {"ok": true, "data": {"default_branch": B, "source": S}}, or an
   error of type NotAGitRepo, NoDefaultBranch (detached HEAD, no origin/HEAD)
   or GitMissing;
 - {"ok": false, "error": {"type": "HelperError", ...}} on any unexpected
-  failure (a timeout, an am that cannot start);
+  failure (a timeout, an unlit that cannot start);
 - {"ok": false, "error": {"type": "Usage", ...}} for any other command line.
 Exit 0 whenever a line was printed, refusals and errors included; exit 2 for
 Usage only.
@@ -62,7 +62,7 @@ ORIGIN = "refs/remotes/origin/"
 
 
 class BadOutput(Exception):
-    """am printed something that is not an envelope; the message says what."""
+    """unlit printed something that is not an envelope; the message says what."""
 
 
 def failure(kind, message, code=0):
@@ -114,7 +114,7 @@ def parse(argv):
 
 
 def preview_argv(root, target, ident, options):
-    """am's argv after the executable, in a fixed order whatever order the options came in."""
+    """unlit's argv after the executable, in a fixed order whatever order the options came in."""
     argv = ["run", "--board"] if target == "board" else ["run", "--" + target, ident]
     argv += ["--dry-run", "--repo-dir", root]
     for flag in VALUED:
@@ -128,21 +128,21 @@ def preview_argv(root, target, ident, options):
 
 
 def envelope_of(stdout, returncode):
-    """am's envelope, checked only for shape: a JSON object with a boolean `ok`."""
+    """unlit's envelope, checked only for shape: a JSON object with a boolean `ok`."""
     exit_note = " (exit " + str(returncode) + ")."
     try:
         envelope = json.loads(stdout)
     except ValueError:
-        raise BadOutput("am run did not print JSON" + exit_note)
+        raise BadOutput("unlit run did not print JSON" + exit_note)
     if not isinstance(envelope, dict):
-        raise BadOutput("am run printed JSON that is not an object" + exit_note)
+        raise BadOutput("unlit run printed JSON that is not an object" + exit_note)
     if not isinstance(envelope.get("ok"), bool):
-        raise BadOutput("am run printed an object without a boolean ok field" + exit_note)
+        raise BadOutput("unlit run printed an object without a boolean ok field" + exit_note)
     return envelope
 
 
 def stderr_tail(stderr):
-    """The end of am's stderr, where click's usage box or a crash names its cause:
+    """The end of unlit's stderr, where click's usage box or a crash names its cause:
     at most TAIL_LINES lines, and of those at most TAIL_CHARS characters."""
     lines = stderr.rstrip().splitlines()[-TAIL_LINES:]
     return "\n".join(lines)[-TAIL_CHARS:]
@@ -153,24 +153,24 @@ def report(stdout, stderr, returncode):
         envelope = envelope_of(stdout, returncode)
     except BadOutput as e:
         if returncode == 0:
-            return failure("AmBadOutput", str(e))
+            return failure("UnlitBadOutput", str(e))
         tail = stderr_tail(stderr)
-        return failure("AmFailed", tail or "am run exited " + str(returncode) + " with no output.")
+        return failure("UnlitFailed", tail or "unlit run exited " + str(returncode) + " with no output.")
     return emit(envelope)
 
 
-def run_am(am, argv):
+def run_am(unlit, argv):
     """(stdout, stderr, returncode) of one dry run."""
-    proc = subprocess.run([am, *argv], capture_output=True, encoding="utf-8",
+    proc = subprocess.run([unlit, *argv], capture_output=True, encoding="utf-8",
                           errors="replace", stdin=subprocess.DEVNULL, timeout=AM_TIMEOUT)
     return proc.stdout, proc.stderr, proc.returncode
 
 
 def preview(root, target, ident, options):
-    am = shutil.which("am")
-    if am is None:
-        return failure("AmMissing", "am is not installed.")
-    return report(*run_am(am, preview_argv(root, target, ident, options)))
+    unlit = shutil.which("unlit")
+    if unlit is None:
+        return failure("UnlitMissing", "unlit is not installed.")
+    return report(*run_am(unlit, preview_argv(root, target, ident, options)))
 
 
 def git(exe, root, *args):
@@ -207,7 +207,7 @@ def main(argv):
 
 def guarded(argv):
     """The store parses stdout for exactly one JSON line, so no path - not even an
-    unexpected exception (a timeout, an am or git that cannot start) - may end without one."""
+    unexpected exception (a timeout, an unlit or git that cannot start) - may end without one."""
     try:
         return main(argv)
     except SystemExit:

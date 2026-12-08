@@ -5,13 +5,13 @@ import "../../../core/domain/runs.js" as Runs
 import "../../../core/domain/board.js" as Board
 import "../../helpers/amFixtures.js" as F
 
-// normalizeRun's input is built from tests/fixtures/am/ via amRun.
+// normalizeRun's input is built from tests/fixtures/unlit/ via amRun.
 TestCase {
   name: "DomainRuns"
 
-  // One am run as RunStore hands it to normalizeRun, fresh on every call: the
-  // fixture's `am runs` row (runs.json's entry with the same run id, else the
-  // fixture's own _am_runs_row) without `status`, and the fixture's `am status`
+  // One unlit run as RunStore hands it to normalizeRun, fresh on every call: the
+  // fixture's `unlit runs` row (runs.json's entry with the same run id, else the
+  // fixture's own _am_runs_row) without `status`, and the fixture's `unlit status`
   // data.
   function amRun(name) {
     var fixture = F.load(name)
@@ -55,22 +55,22 @@ TestCase {
   }
 
   function test_normalize_status_prefers_am_status() {
-    // synthetic: the row's and am status's run statuses edited to disagree
+    // synthetic: the row's and unlit status's run statuses edited to disagree
     var raw = amRun("status-started.json")
     raw.row.status = "stopped"
     raw.status.run.status = "done"
     compare(Runs.normalizeRun(raw).status, "done")
 
-    // synthetic: a bare am runs row
+    // synthetic: a bare unlit runs row
     compare(Runs.normalizeRun({ row: { id: "r1", status: "stopped" } }).status, "stopped")
 
-    // synthetic: am status without its run
+    // synthetic: unlit status without its run
     var noRun = amRun("status-started.json")
     noRun.row.status = "escalated"
     delete noRun.status.run
     compare(Runs.normalizeRun(noRun).status, "escalated")
 
-    // synthetic: an empty am status run status. It is not fresher detail: fall back to the row.
+    // synthetic: an empty unlit status run status. It is not fresher detail: fall back to the row.
     var blank = amRun("status-started.json")
     blank.row.status = "stopped"
     blank.status.run.status = ""
@@ -78,7 +78,7 @@ TestCase {
   }
 
   function test_normalize_ids_fallback_and_coercion() {
-    // synthetic: bare am runs rows and am status runs, one or two fields each
+    // synthetic: bare unlit runs rows and unlit status runs, one or two fields each
     compare(Runs.normalizeRun({ row: { id: 7 } }).id, "7")
 
     var fromStatus = Runs.normalizeRun({ status: { run: { id: "r9", repo_dir: "/r", milestone_id: "m9" } } })
@@ -95,7 +95,7 @@ TestCase {
   }
 
   function test_normalize_missing_lease() {
-    // synthetic: am status without control
+    // synthetic: unlit status without control
     var noControl = amRun("status-started.json")
     delete noControl.status.control
     compare(Runs.normalizeRun(noControl).lease, null, "no control")
@@ -114,7 +114,7 @@ TestCase {
       compare(Runs.normalizeRun(raw).lease, null, cases[i].label)
     }
 
-    // synthetic: a bare am runs row
+    // synthetic: a bare unlit runs row
     compare(Runs.normalizeRun({ row: { id: "r1", status: "started" } }).lease, null, "no status at all")
   }
 
@@ -150,7 +150,7 @@ TestCase {
   }
 
   function test_normalize_tree_garbage() {
-    // synthetic: am status with only a run
+    // synthetic: unlit status with only a run
     var bare = Runs.normalizeRun({ status: { run: { status: "started" } } })
     compare(Array.isArray(bare.rows), true)
     compare(bare.rows.length, 0)
@@ -175,7 +175,7 @@ TestCase {
     strRows.status.rows = "x"
     compare(Runs.normalizeRun(strRows).rows.length, 0)
 
-    // synthetic: a top-level subtasks list, which am never prints
+    // synthetic: a top-level subtasks list, which unlit never prints
     var topLevel = amRun("status-started.json")
     topLevel.status.subtasks = [{ card_id: "zz", phases: [] }]
     var t = Runs.normalizeRun(topLevel)
@@ -215,7 +215,7 @@ TestCase {
     checkDefaults(Runs.normalizeRun({ status: { run: "x", control: "y" } }), "non-object run and control")
   }
 
-  // ---- 2.1: normalizeRun over the am captures ----------------------------------------------
+  // ---- 2.1: normalizeRun over the unlit captures ----------------------------------------------
 
   function test_normalize_fixture_counts() {
     var expected = [
@@ -237,14 +237,14 @@ TestCase {
     compare(Object.keys(r).sort().join(","), "base_branch,branch_prefix,card_id,id,lease,milestone_id,project,repo_dir,requests,rows,started_at,status,story_id,tree,workflow")
     compare(r.id, "20261008T143823Z-e795ad19")
     compare(r.repo_dir, "/home/user/Code/omarchy-project-manager")
-    compare(r.milestone_id, "e795ad19-c81f-43ec-bdda-ef61ab5f860b", "only the am runs row carries it")
+    compare(r.milestone_id, "e795ad19-c81f-43ec-bdda-ef61ab5f860b", "only the unlit runs row carries it")
     compare(r.status, "started")
     compare(r.workflow, "milestone")
     compare(r.base_branch, "main")
     compare(r.branch_prefix, "dsp")
     compare(r.card_id, "", "a milestone run names no card")
     compare(r.story_id, "", "a milestone run names no story")
-    compare(r.started_at, "2026-10-08 14:38:23.739155+00:00")
+    compare(r.started_at, "2026-10-08T14:38:23.739155+00:00")
     compare(Object.keys(r.lease).sort().join(","), "accepting,heartbeat_at,host,live,pid", "acquired_at is not kept")
     compare(r.lease.pid, 1991)
     compare(r.lease.host, "mtts-desktop")
@@ -257,17 +257,17 @@ TestCase {
 
   function test_normalize_stories_are_id_lists() {
     var raw = amRun("status-started.json")
-    var am = raw.status.stories[1]
+    var unlit = raw.status.stories[1]
     var s = Runs.normalizeRun(raw).tree.stories[1]
     compare(s.card_id, "7a7effb4-6ec5-4596-bcf1-be24546d4ac1")
     compare(JSON.stringify(s.subtasks), JSON.stringify(["e4214f55-1580-42fe-b0da-94a4e8b10912",
                                                         "2280a6ab-9c40-434b-9729-63fd1f373754",
                                                         "0849081e-b432-465e-81b1-0d2bc834f5fa"]))
     for (var i = 0; i < s.subtasks.length; i++) compare(typeof s.subtasks[i], "string", "id " + i)
-    compare(s.title, am.title)
-    compare(s.level, am.level)
-    compare(s.status, am.status)
-    compare(s.tip_branch, am.tip_branch)
+    compare(s.title, unlit.title)
+    compare(s.level, unlit.level)
+    compare(s.status, unlit.status)
+    compare(s.tip_branch, unlit.tip_branch)
     compare(Object.keys(s).sort().join(","), "card_id,level,status,subtasks,tip_branch,title")
   }
 
@@ -282,7 +282,7 @@ TestCase {
         storyIds.push(story.card_id)
       }
     }
-    compare(cardIds(r.tree.subtasks), ids.join(","), "am's flattened order")
+    compare(cardIds(r.tree.subtasks), ids.join(","), "unlit's flattened order")
     for (var k = 0; k < r.tree.subtasks.length; k++) compare(r.tree.subtasks[k].story_id, storyIds[k], "story_id " + k)
     var open = r.tree.subtasks[3]
     compare(open.card_id, "2280a6ab-9c40-434b-9729-63fd1f373754")
@@ -394,7 +394,7 @@ TestCase {
     compare(r.tree.subtasks[3].phases[1].name, "explore")
   }
 
-  // ---- 4.0.3: the run's project and am 0.2.0's new keys ------------------------------------
+  // ---- 4.0.3: the run's project and unlit 0.2.0's new keys ------------------------------------
 
   function hasOwn(o, key) { return Object.prototype.hasOwnProperty.call(o, key) }
 
@@ -410,14 +410,14 @@ TestCase {
     var names = ["status-started.json", "status-done.json", "status-escalated.json", "status-done-integrate.json"]
     for (var i = 0; i < names.length; i++) {
       var raw = amRun(names[i])
-      verify(!hasOwn(raw.status.run, "project"), names[i] + ": the am status run has no project")
+      verify(!hasOwn(raw.status.run, "project"), names[i] + ": the unlit status run has no project")
       var p = Runs.normalizeRun(raw).project
       compare(Object.keys(p).sort().join(","), "id,repo_dir", names[i] + " keys")
       compare(p.id, 1, names[i] + " id")
       compare(p.repo_dir, "/home/user/Code/omarchy-project-manager", names[i] + " repo_dir")
     }
 
-    // the am runs rows alone, before any am status
+    // the unlit runs rows alone, before any unlit status
     var rows = F.load("runs.json").data.runs
     for (var j = 0; j < rows.length; j++) {
       var bare = Runs.normalizeRun({ row: rows[j] }).project
@@ -466,14 +466,14 @@ TestCase {
   }
 
   function test_normalize_project_ignores_status() {
-    // synthetic: a project only on the am status run and on am status itself
+    // synthetic: a project only on the unlit status run and on unlit status itself
     var raw = amRun("status-started.json")
     delete raw.row.project
     raw.status.run.project = { id: 2, repo_dir: "/from/run" }
     raw.status.project = { id: 3, repo_dir: "/from/status" }
-    compare(Runs.normalizeRun(raw).project, null, "am status never supplies the project")
+    compare(Runs.normalizeRun(raw).project, null, "unlit status never supplies the project")
 
-    // synthetic: a project on the row, the am status run and am status
+    // synthetic: a project on the row, the unlit status run and unlit status
     var both = amRun("status-started.json")
     both.status.run.project = { id: 2, repo_dir: "/from/run" }
     both.status.project = { id: 3, repo_dir: "/from/status" }
@@ -491,7 +491,7 @@ TestCase {
     compare(d.repo_dir, "/row/dir")
     compare(d.project.repo_dir, "/project/dir")
 
-    // synthetic: the row's and the am status run's repo_dir blanked
+    // synthetic: the row's and the unlit status run's repo_dir blanked
     var blank = amRun("status-started.json")
     blank.row.repo_dir = ""
     blank.status.run.repo_dir = ""
@@ -541,17 +541,17 @@ TestCase {
 
   function test_normalize_as_of_seq_not_kept() {
     var raw = amRun("status-started.json")
-    compare(raw.status.as_of_seq, 989, "the am status capture carries as_of_seq")
-    compare(raw.status.store_id, "91b9e8afc25044c385859292bfabfde7", "the am status capture carries store_id")
+    compare(raw.status.as_of_seq, 989, "the unlit status capture carries as_of_seq")
+    compare(raw.status.store_id, "91b9e8afc25044c385859292bfabfde7", "the unlit status capture carries store_id")
     var plain = Runs.normalizeRun(raw)
     var keys = Object.keys(plain)
-    compare(keys.indexOf("as_of_seq"), -1, "as_of_seq from am status")
-    compare(keys.indexOf("store_id"), -1, "store_id from am status")
+    compare(keys.indexOf("as_of_seq"), -1, "as_of_seq from unlit status")
+    compare(keys.indexOf("store_id"), -1, "store_id from unlit status")
 
-    // synthetic: the am runs envelope's as_of_seq and store_id placed on the row
+    // synthetic: the unlit runs envelope's as_of_seq and store_id placed on the row
     var envelope = F.load("runs.json").data
-    compare(envelope.as_of_seq, 989, "the am runs capture carries as_of_seq")
-    compare(envelope.store_id, "91b9e8afc25044c385859292bfabfde7", "the am runs capture carries store_id")
+    compare(envelope.as_of_seq, 989, "the unlit runs capture carries as_of_seq")
+    compare(envelope.store_id, "91b9e8afc25044c385859292bfabfde7", "the unlit runs capture carries store_id")
     var onRow = amRun("status-started.json")
     onRow.row.as_of_seq = envelope.as_of_seq
     onRow.row.store_id = envelope.store_id
@@ -564,7 +564,7 @@ TestCase {
   function test_normalize_unknown_keys_ignored() {
     var plain = Runs.normalizeRun(amRun("status-started.json"))
 
-    // synthetic: keys normalizeRun does not read, on raw, the row, am status and the am status run
+    // synthetic: keys normalizeRun does not read, on raw, the row, unlit status and the unlit status run
     var raw = amRun("status-started.json")
     raw.extra = { a: 1 }
     raw.row.future_key = "x"
@@ -583,8 +583,8 @@ TestCase {
     verify(keys.indexOf("story_id") >= 0 && keys.indexOf("card_id") >= 0, "row story_id and card_id are kept (RR 1.2)")
     var statusKeys = ["warnings", "integrity"]
     for (var j = 0; j < statusKeys.length; j++) {
-      verify(hasOwn(fixture.status, statusKeys[j]), "the capture's am status carries " + statusKeys[j])
-      compare(keys.indexOf(statusKeys[j]), -1, "am status " + statusKeys[j] + " is not kept")
+      verify(hasOwn(fixture.status, statusKeys[j]), "the capture's unlit status carries " + statusKeys[j])
+      compare(keys.indexOf(statusKeys[j]), -1, "unlit status " + statusKeys[j] + " is not kept")
     }
   }
 
@@ -593,7 +593,7 @@ TestCase {
     var log = F.load("events.json").data
     verify(log.events.length > 0, "the events capture has events")
 
-    // synthetic: events.json's events and cursors placed on raw and on am status
+    // synthetic: events.json's events and cursors placed on raw and on unlit status
     var raw = amRun("status-started.json")
     var targets = [raw, raw.status]
     for (var i = 0; i < targets.length; i++) {
@@ -661,12 +661,12 @@ TestCase {
     compare(t.stories.length, 4)
     compare(JSON.stringify(t.synthetic), "[]")
     for (var i = 0; i < t.stories.length; i++) {
-      var am = done.status.stories[i]
-      compare(t.stories[i].card_id, am.card_id, "story " + i)
+      var unlit = done.status.stories[i]
+      compare(t.stories[i].card_id, unlit.card_id, "story " + i)
       compare(t.stories[i].other, false, "story " + i + " is not Other")
       compare(t.stories[i].subtasks.length, sizes[i], "story " + i + " size")
       for (var j = 0; j < t.stories[i].subtasks.length; j++)
-        compare(t.stories[i].subtasks[j].card_id, am.subtasks[j].card_id, "story " + i + " subtask " + j)
+        compare(t.stories[i].subtasks[j].card_id, unlit.subtasks[j].card_id, "story " + i + " subtask " + j)
     }
 
     var it = Runs.runTree(Runs.normalizeRun(amRun("status-done-integrate.json")))
@@ -755,7 +755,7 @@ TestCase {
 
   // ---- Live output 2.2: step entries, a started step, live selections ------------------------
 
-  // The am subtask with this card id in a raw amRun's stories, else null.
+  // The unlit subtask with this card id in a raw amRun's stories, else null.
   function rawSubtask(raw, cardId) {
     var stories = raw.status.stories
     for (var i = 0; i < stories.length; i++) {
@@ -793,13 +793,13 @@ TestCase {
       var subtasks = runs[i].tree.subtasks
       var checked = 0
       for (var j = 0; j < subtasks.length; j++) {
-        var am = rawSubtask(raw, subtasks[j].card_id)
-        verify(am !== null, names[i] + " " + subtasks[j].card_id + " is in the capture")
+        var unlit = rawSubtask(raw, subtasks[j].card_id)
+        verify(unlit !== null, names[i] + " " + subtasks[j].card_id + " is in the capture")
         var phases = subtasks[j].phases
         for (var k = 0; k < phases.length; k++) {
           var label = names[i] + " " + subtasks[j].card_id + " " + phases[k].name
           verify(phases[k].kind === "agent" || phases[k].kind === "deterministic", label + " kind " + phases[k].kind)
-          compare(phases[k].kind, am.phases[k].kind, label + " matches the capture")
+          compare(phases[k].kind, unlit.phases[k].kind, label + " matches the capture")
           checked++
         }
       }
@@ -814,8 +814,8 @@ TestCase {
     for (var i = 0; i < tree.stories.length; i++) {
       for (var j = 0; j < tree.stories[i].subtasks.length; j++) {
         var node = tree.stories[i].subtasks[j]
-        var am = rawSubtask(done, node.card_id)
-        var stepNames = am.phases.filter(function(p) { return p.kind === "deterministic" })
+        var unlit = rawSubtask(done, node.card_id)
+        var stepNames = unlit.phases.filter(function(p) { return p.kind === "deterministic" })
                                  .map(function(p) { return p.name }).join(",")
         compare(stepNames, "worktree,mark_in_progress,plan_check,mark_validated,docs_commit,verify,mark_done", node.card_id + " capture")
         compare(node.attempts.length, 14, node.card_id + " attempts")
@@ -872,7 +872,7 @@ TestCase {
       ["running", function(raw) {}, "running", true],
       // synthetic: the lease edited to not live
       ["lease not live", function(raw) { raw.status.control.lease.live = false }, "dead", false],
-      // synthetic: am's control removed, so no lease
+      // synthetic: unlit's control removed, so no lease
       ["no control", function(raw) { delete raw.status.control }, "dead", false],
       // synthetic: the run status edited to stopped
       ["stopped", function(raw) { raw.status.run.status = "stopped" }, "parked", false],
@@ -880,7 +880,7 @@ TestCase {
       ["escalated", function(raw) { raw.status.run.status = "escalated" }, "escalated", false],
       // synthetic: the run status edited to done
       ["done", function(raw) { raw.status.run.status = "done" }, "done", false],
-      // synthetic: the run status edited to a status am does not give
+      // synthetic: the run status edited to a status unlit does not give
       ["unknown", function(raw) { raw.status.run.status = "weird" }, "unknown", false]
     ]
     var spellings = cancelSpellings()
@@ -955,10 +955,10 @@ TestCase {
   function test_state_dead_missing_lease() {
     compare(Runs.runState({ status: "started", lease: null }), "dead")
     compare(Runs.runState({ status: "started" }), "dead")
-    // synthetic: a bare am runs row
+    // synthetic: a bare unlit runs row
     compare(Runs.runState(Runs.normalizeRun({ row: { id: "r1", status: "started" } })), "dead")
 
-    // synthetic: am status without control
+    // synthetic: unlit status without control
     var noLease = amRun("status-started.json")
     delete noLease.status.control
     compare(Runs.runState(Runs.normalizeRun(noLease)), "dead")
@@ -996,10 +996,10 @@ TestCase {
     compare(Runs.runState(Runs.normalizeRun(undefined)), "unknown", "normalised garbage")
   }
 
-  // The two spellings am gives a cancelled run.
+  // The two spellings unlit gives a cancelled run.
   function cancelSpellings() { return ["cancelled", "canceled"] }
 
-  // The status-done.json run, normalized, with am's run status set to spelling.
+  // The status-done.json run, normalized, with unlit's run status set to spelling.
   // Its control.lease is null, so no Integrate reason interferes.
   function cancelledRun(spelling) {
     // status-done.json copy, run.status set to spelling (cancelled or canceled)
@@ -1012,7 +1012,7 @@ TestCase {
     var spellings = cancelSpellings()
     for (var i = 0; i < spellings.length; i++) {
       var run = cancelledRun(spellings[i])
-      compare(run.status, spellings[i], spellings[i] + ": normalizeRun keeps am's spelling")
+      compare(run.status, spellings[i], spellings[i] + ": normalizeRun keeps unlit's spelling")
       compare(Runs.runState(run), "cancelled", spellings[i] + ": runState")
     }
   }
@@ -1235,7 +1235,7 @@ TestCase {
     } })]
     compare(Runs.cardRunState(runs, "s1").state, "parked", "story status field ignored")
     compare(Runs.cardRunState(runs, "t1").state, "parked", "subtask status field ignored")
-    // A brd card object is not a card id.
+    // An unlit card object is not a card id.
     checkNone(Runs.cardRunState(runs, { id: "s1", status: "in_progress" }), "card object as id")
   }
 
@@ -1274,7 +1274,7 @@ TestCase {
     compare(Runs.cardRunState(junk, "m1").runId, "k")
     checkNone(Runs.cardRunState(junk, "j"), "run id is not a card id")
 
-    // synthetic: a bare am runs row among hand-built normalized runs
+    // synthetic: a bare unlit runs row among hand-built normalized runs
     var withBlank = [good, mkRun("blank", "started", true, { milestone_id: "" }),
                      Runs.normalizeRun({ row: { id: "z", status: "started" } })]
     var ids = [null, undefined, "", 0, 5, {}, []]
@@ -1444,7 +1444,7 @@ TestCase {
   function test_rollup_ignores_brd_and_garbage() {
     var runs = [membershipRun("r1", "started", true)]
     var card = { id: "s1", status: "done", children: ["t1", "t2", "t9"], counts: { done: 9 } }
-    compare(counts(Runs.rollup(runs, card)), "1,1,0,0,0,2", "brd status, children and counts ignored")
+    compare(counts(Runs.rollup(runs, card)), "1,1,0,0,0,2", "unlit status, children and counts ignored")
     compare(counts(Runs.rollup(runs, card)), counts(Runs.rollup(runs, { id: "s1" })))
     compare(counts(Runs.rollup(runs, { id: "s9x" })), "0,0,0,0,0,0", "untouched card")
 
@@ -1669,11 +1669,11 @@ TestCase {
   // ---- 5.1: the Runs screen's helpers -----------------------------------------------------
 
   function test_normalize_keeps_started_at() {
-    compare(Runs.normalizeRun(amRun("status-started.json")).started_at, "2026-10-08 14:38:23.739155+00:00",
-            "from the am runs row")
-    // synthetic: bare am status runs and rows, one field each
+    compare(Runs.normalizeRun(amRun("status-started.json")).started_at, "2026-10-08T14:38:23.739155+00:00",
+            "from the unlit runs row")
+    // synthetic: bare unlit status runs and rows, one field each
     compare(Runs.normalizeRun({ status: { run: { started_at: "2026-10-01T00:00:00Z" } } }).started_at,
-            "2026-10-01T00:00:00Z", "falls back to am status")
+            "2026-10-01T00:00:00Z", "falls back to unlit status")
     compare(Runs.normalizeRun({ row: { id: "r1" } }).started_at, "", "absent")
     compare(Runs.normalizeRun({ row: { started_at: null } }).started_at, "", "null")
   }
@@ -1980,7 +1980,7 @@ TestCase {
     compare(todayPair("2026-10-04T03:00:00Z", "2026-10-04T02:59:59.999Z", atMidnight, -180), "true,false",
             "now exactly at local midnight")
     compare(todayPair("2026-10-04 00:00:00-03:00", "2026-10-03 23:59:59-03:00", now, -180), "true,false",
-            "am's format with an offset")
+            "unlit's format with an offset")
     var badOffsets = [undefined, NaN, "x", null, Infinity, {}, "-180"]
     for (var i = 0; i < badOffsets.length; i++)
       compare(todayPair("2026-10-04T00:00:00Z", "2026-10-03T23:59:59Z", now, badOffsets[i]), "true,false",
@@ -2151,7 +2151,7 @@ TestCase {
                rootedRun("t2", "escalated", null, "/a", "2026-10-03 10:00:00+00:00"),
                rootedRun("t3", "stopped", null, "/a", "2026-10-03 07:00:00-03:00")]
     compare(Runs.historyCursor(tie, "/a"), "2026-10-03T10:00:00Z", "a tie goes to the first in input order")
-    compare(Runs.historyCursor(tie.slice(1), "/a"), "2026-10-03 10:00:00+00:00", "verbatim, am's format")
+    compare(Runs.historyCursor(tie.slice(1), "/a"), "2026-10-03 10:00:00+00:00", "verbatim, unlit's format")
     var unfinished = [rootedRun("l", "started", true, "/a", "2026-10-01T00:00:00Z"),
                       rootedRun("d", "started", false, "/a", "2026-10-01T00:00:00Z"),
                       rootedRun("u", "weird", null, "/a", "2026-10-01T00:00:00Z")]
@@ -2194,13 +2194,13 @@ TestCase {
     var r = Runs.normalizeRun(amRun("status-started.json"))
     compare(r.base_branch, "main")
     compare(r.branch_prefix, "dsp")
-    // synthetic: bare am status runs and rows, branch fields only
+    // synthetic: bare unlit status runs and rows, branch fields only
     var fromRun = Runs.normalizeRun({ status: { run: { base_branch: "master", branch_prefix: "m3" } } })
     compare(fromRun.base_branch, "master", "status.run is the fallback")
     compare(fromRun.branch_prefix, "m3")
     var rowWins = Runs.normalizeRun({ row: { base_branch: "a", branch_prefix: "p" },
                                       status: { run: { base_branch: "b", branch_prefix: "q" } } })
-    compare(rowWins.base_branch, "a", "the am runs row comes first")
+    compare(rowWins.base_branch, "a", "the unlit runs row comes first")
     compare(rowWins.branch_prefix, "p")
     var blankRow = Runs.normalizeRun({ row: { base_branch: "", branch_prefix: null },
                                        status: { run: { base_branch: "b", branch_prefix: "q" } } })
@@ -2216,7 +2216,7 @@ TestCase {
     return out.join("\n") + "\n"
   }
 
-  // A fresh logs-attempt.json `am logs` data object whose stdout and stderr
+  // A fresh logs-attempt.json `unlit logs` data object whose stdout and stderr
   // artifact texts are `stdout` and `stderr`; an undefined argument keeps the
   // fixture's text (stdout: 1 line, stderr: null).
   function logsData(stdout, stderr) {
@@ -2270,7 +2270,7 @@ TestCase {
     compare(newlineOnly.text, "", "a lone newline is no lines")
     compare(newlineOnly.truncated, false)
 
-    // synthetic: garbage in place of an `am logs` data object.
+    // synthetic: garbage in place of an `unlit logs` data object.
     var bad = [undefined, null, "x", 5, [], {}, { artifacts: null }, { artifacts: "x" }, { artifacts: [] },
                { artifacts: {} }, { artifacts: { stdout: 5, stderr: {} } },
                { artifacts: { stdout: { text: 5 }, stderr: { text: [] } } },
@@ -2427,7 +2427,7 @@ TestCase {
     compare(t.stories[2].other, true)
 
     var t1 = t.stories[0].subtasks[0]
-    compare(t1.status, "started", "no own status: the last am row for the card")
+    compare(t1.status, "started", "no own status: the last unlit row for the card")
     compare(t1.phases.map(function(p) { return p.name + ":" + p.status }).join(","), "spec:done,implement:started")
     compare(t1.attempts.map(function(a) { return a.phase + "." + a.attempt + ":" + a.status }).join(","),
             "spec.1:done,implement.1:failed,implement.2:started")
@@ -2768,7 +2768,7 @@ TestCase {
   readonly property string ctlCancelCancelled: "The run is already cancelled"
   readonly property string ctlResumeEscalatedCard: "An escalated card run cannot be resumed; relaunch it"
   readonly property string ctlCloseRunning: "A running run is cancelled, not closed"
-  readonly property string ctlLiveReset: "Another am process is still driving this run. Pause it first."
+  readonly property string ctlLiveReset: "Another unlit process is still driving this run. Pause it first."
 
   // mkRun with the lease's accepting flag set; live === null still means no lease.
   function ctlRun(status, live, accepting) {
@@ -2896,7 +2896,7 @@ TestCase {
   }
 
   function test_controls_unknown_and_garbage() {
-    // synthetic: normalizeRun(undefined) stands for garbage am output
+    // synthetic: normalizeRun(undefined) stands for garbage unlit output
     var runs = [ctlRun("", true, true), ctlRun("weird", true, false), ctlRun("STARTED", true, true),
                 ctlRun("weird", null, true), undefined, null, 5, "x", {}, [], Object.create(null),
                 Runs.normalizeRun(undefined)]
@@ -2916,7 +2916,7 @@ TestCase {
   }
 
   function test_controls_from_normalized() {
-    // synthetic: am status with only a run and a lease
+    // synthetic: unlit status with only a run and a lease
     function raw(lease) {
       return { status: { run: { id: "r", status: "started" }, control: { lease: lease } } }
     }
@@ -2963,11 +2963,11 @@ TestCase {
   }
 
   function test_controls_escalated_card_run_normalized() {
-    // synthetic: the workflow from only the `am runs` row, or only `am status`
+    // synthetic: the workflow from only the `unlit runs` row, or only `unlit status`
     var fromRow = Runs.normalizeRun({ row: { id: "r", status: "escalated", workflow: " task " } })
     checkControls(Runs.controls(fromRow), ctlPauseNotRunning, ctlResumeEscalatedCard, "", "workflow on the row")
     var fromStatus = Runs.normalizeRun({ status: { run: { id: "r", status: "escalated", workflow: "task" } } })
-    checkControls(Runs.controls(fromStatus), ctlPauseNotRunning, ctlResumeEscalatedCard, "", "workflow in am status")
+    checkControls(Runs.controls(fromStatus), ctlPauseNotRunning, ctlResumeEscalatedCard, "", "workflow in unlit status")
     var rowWins = Runs.normalizeRun({ row: { id: "r", workflow: "milestone" },
                                       status: { run: { id: "r", status: "escalated", workflow: "task" } } })
     checkControls(Runs.controls(rowWins), ctlPauseNotRunning, "", "", "the row's milestone workflow wins")
@@ -3094,18 +3094,18 @@ TestCase {
     }
   }
 
-  // [type, sentence] for every am control error controlError knows.
+  // [type, sentence] for every unlit control error controlError knows.
   function controlErrorTable() {
     return [
       ["UnknownRunError", "The run no longer exists"],
       ["NotRunningError", "The run is not running"],
       ["DeadRunError", "The run's process has died, so nobody can act on this request. Resume picks the run up."],
       ["NotAcceptingError", ctlIntegrate],
-      ["RunIsLiveError", "Another am process is still driving this run. Wait for it to stop, or pause it; resume only takes over a run whose process died."],
-      ["NotResumableError", "am cannot resume this run (cancelled, finished, or an escalated card run). Relaunch starts a new run of the same work."],
+      ["RunIsLiveError", "Another unlit process is still driving this run. Wait for it to stop, or pause it; resume only takes over a run whose process died."],
+      ["NotResumableError", "unlit cannot resume this run (cancelled, finished, or an escalated card run). Relaunch starts a new run of the same work."],
       ["CheckpointMismatchError", "The workflow changed since this run saved its progress, so it cannot be resumed. Relaunch starts those cards again from their first phase."],
       ["ClaimedError", "Another run has already claimed this work"],
-      ["LockTimeoutError", "am is busy; try again in a moment"],
+      ["LockTimeoutError", "unlit is busy; try again in a moment"],
       ["NotResettableError", "This run cannot be closed (it is finished or already cancelled)."]
     ]
   }
@@ -3114,7 +3114,7 @@ TestCase {
     var table = controlErrorTable()
     compare(table.length, 10)
     for (var i = 0; i < table.length; i++)
-      compare(Runs.controlError({ ok: false, error: { type: table[i][0], message: "am said so" } }), table[i][1],
+      compare(Runs.controlError({ ok: false, error: { type: table[i][0], message: "unlit said so" } }), table[i][1],
               table[i][0])
     compare(Runs.controlError({ ok: false, error: { type: "NotAcceptingError", message: "m" } }),
             "Integrate is running; it cannot be paused or cancelled", "same text as the Integrate reason")
@@ -3128,7 +3128,7 @@ TestCase {
     }
     compare(Runs.controlError({ ok: false, error: { type: "  ClaimedError  ", message: "m" } }),
             "Another run has already claimed this work", "type is trimmed")
-    compare(Runs.controlError({ type: "\tLockTimeoutError\n" }), "am is busy; try again in a moment", "trimmed, bare")
+    compare(Runs.controlError({ type: "\tLockTimeoutError\n" }), "unlit is busy; try again in a moment", "trimmed, bare")
     compare(Runs.controlError({ ok: false, error: { type: "DeadRunError", message: "pid 42 is gone" } }),
             "The run's process has died, so nobody can act on this request. Resume picks the run up.",
             "the message is not shown for a known type")
@@ -3262,7 +3262,7 @@ TestCase {
   }
 
   function test_offers_relaunch_parsed_json() {
-    // synthetic: am's reply text as RunStore parses it
+    // synthetic: unlit's reply text as RunStore parses it
     checkRelaunch(JSON.parse('{"ok": false, "error": {"type": "NotResumableError", "message": "run r1 is cancelled"}}'),
                   true, "parsed NotResumableError")
     checkRelaunch(JSON.parse('{"ok": false, "error": {"type": "CheckpointMismatchError", "message": "m"}}'),
@@ -3498,7 +3498,7 @@ TestCase {
     compare(fromBare.length, 1, "a prototype-less run with an id alerts")
     checkAlert(fromBare[0], "np", "…np", "escalated", "escalated", "prototype-less run")
 
-    // synthetic: garbage, and a bare am runs row with an escalated am status run
+    // synthetic: garbage, and a bare unlit runs row with an escalated unlit status run
     compare(Runs.newAlerts([], [Runs.normalizeRun(undefined)]).length, 0, "normalised garbage")
     var normalised = Runs.normalizeRun({ row: { id: "rz", status: "started" },
                                          status: { run: { milestone_id: "m9", status: "escalated" } } })
@@ -3690,12 +3690,12 @@ TestCase {
   // ---- S2 4.1: workflow and control requests ----------------------------------------------
 
   function test_normalize_workflow() {
-    compare(Runs.normalizeRun(amRun("status-started.json")).workflow, "milestone", "from the am runs row")
+    compare(Runs.normalizeRun(amRun("status-started.json")).workflow, "milestone", "from the unlit runs row")
     // synthetic: the capture's row and run workflows edited to each combination
     var raw = amRun("status-started.json")
     delete raw.row.workflow
     raw.status.run.workflow = "task"
-    compare(Runs.normalizeRun(raw).workflow, "task", "falls back to the am status run")
+    compare(Runs.normalizeRun(raw).workflow, "task", "falls back to the unlit status run")
     raw.row.workflow = "milestone"
     compare(Runs.normalizeRun(raw).workflow, "milestone", "the row wins")
     raw.row.workflow = ""
@@ -3753,7 +3753,7 @@ TestCase {
     compare(r.requests[1].requested_at, "")
     compare(r.requests[1].handled_at, "")
 
-    // synthetic: am status without control
+    // synthetic: unlit status without control
     var noControl = amRun("status-started.json")
     delete noControl.status.control
     compare(Runs.normalizeRun(noControl).requests.length, 0, "no control")
@@ -4003,8 +4003,8 @@ TestCase {
       ["M3 Document runs", "m3"],
       ["M3: Document", "m3"],
       ["s12 Polish", "s12"],
-      ["am run monitor (read-only)", "am-run-monitor"],
-      ["Dispatching am runs from the panel", "dispatching-am-runs"],
+      ["unlit run monitor (read-only)", "unlit-run-monitor"],
+      ["Dispatching unlit runs from the panel", "dispatching-unlit-runs"],
       ["Milestone 3", "milestone-3"],
       ["Internationalization localization globalization", "internationalization-loc"],
       ["-- ** --", ""]
@@ -4467,12 +4467,12 @@ TestCase {
     checkValid(Runs.validateDispatch(formWith("verify", ["\t", "\n ", "\r\n"])), ["verify"], "whitespace-only commands")
   }
 
-  // One subtask row of a dry-run level, as am prints it.
+  // One subtask row of a dry-run level, as unlit prints it.
   function planSubtask(prefix, id, base) {
     return { id: id, title: "Subtask " + id, status: "todo", branch: prefix + "-" + id, base: base }
   }
 
-  // `am run --milestone m3 --dry-run` data: 2 levels, 5 subtasks, 3 stories already done.
+  // `unlit run --milestone m3 --dry-run` data: 2 levels, 5 subtasks, 3 stories already done.
   function dryRunMilestone() {
     return {
       max_concurrent: 4,
@@ -4499,7 +4499,7 @@ TestCase {
     }
   }
 
-  // `am run --story s1 --dry-run` data as recorded in 1.1: one level, one story,
+  // `unlit run --story s1 --dry-run` data as recorded in 1.1: one level, one story,
   // 2 subtasks stacked on master, no Integrate.
   function dryRunStory() {
     return {
@@ -4515,7 +4515,7 @@ TestCase {
     }
   }
 
-  // `am run --story s1 --dry-run` data for a finished story: no level, the story already done.
+  // `unlit run --story s1 --dry-run` data for a finished story: no level, the story already done.
   function dryRunStoryDone() {
     return { max_concurrent: 1, levels: [], already_done: [{ kind: "story", id: "s1", title: "Story one" }], integrate: null }
   }
@@ -4540,7 +4540,7 @@ TestCase {
     return { milestone_id: id, title: title, branch_prefix: prefix, base_branch: base, plan: boardPlan(prefix, count) }
   }
 
-  // `am run --board --dry-run` data: 3 milestones, 7 subtasks.
+  // `unlit run --board --dry-run` data: 3 milestones, 7 subtasks.
   function dryRunBoard() {
     return {
       board: true,
@@ -5257,7 +5257,7 @@ TestCase {
     var done = Runs.withProject(runs[3], "/p/m", "M")
     var otherDone = Runs.withProject(runs[1], "/p/n", "N")
     var otherIntegrate = Runs.withProject(runs[3], "/p/n", "N")
-    // synthetic: a run whose status am never writes
+    // synthetic: a run whose status unlit never writes
     var unknown = { id: "u", status: "weird", project: { root: "/p/n", name: "N" } }
     compare(Runs.runState(unknown), "unknown", "the unknown run")
 
@@ -5574,19 +5574,19 @@ TestCase {
   // ---- history-and-titles 2.1: run titles ---------------------------------------------------
 
   function test_normalize_story_and_card_ids() {
-    // synthetic: bare am runs rows and am status runs naming a story and a card
+    // synthetic: bare unlit runs rows and unlit status runs naming a story and a card
     var fromRow = Runs.normalizeRun({ row: { id: "r1", story_id: "s1", card_id: "c1" } })
     compare(fromRow.story_id, "s1", "story from the row")
     compare(fromRow.card_id, "c1", "card from the row")
 
     var fromStatus = Runs.normalizeRun({ status: { run: { id: "r2", story_id: "s2", card_id: "c2" } } })
-    compare(fromStatus.story_id, "s2", "story from the am status run")
-    compare(fromStatus.card_id, "c2", "card from the am status run")
+    compare(fromStatus.story_id, "s2", "story from the unlit status run")
+    compare(fromStatus.card_id, "c2", "card from the unlit status run")
 
     var both = Runs.normalizeRun({ row: { story_id: "s-row", card_id: "c-row" },
                                    status: { run: { story_id: "s-st", card_id: "c-st" } } })
-    compare(both.story_id, "s-row", "the row wins over the am status run")
-    compare(both.card_id, "c-row", "the row wins over the am status run (card)")
+    compare(both.story_id, "s-row", "the row wins over the unlit status run")
+    compare(both.card_id, "c-row", "the row wins over the unlit status run (card)")
 
     var missing = [null, undefined, ""]
     for (var i = 0; i < missing.length; i++) {
@@ -5599,25 +5599,25 @@ TestCase {
       compare(bare.card_id, "", "row card " + JSON.stringify(missing[i]) + " gives empty")
     }
 
-    // the captures: am status runs have story_id null, runs.json rows have null story and card ids
+    // the captures: unlit status runs have story_id null, runs.json rows have null story and card ids
     var runs = fixtureRuns()
     for (var j = 0; j < runs.length; j++) {
       compare(runs[j].story_id, "", "fixture " + j + " story_id")
       compare(runs[j].card_id, "", "fixture " + j + " card_id")
     }
 
-    // synthetic: the started capture's am status run story_id set; the row's stays null
+    // synthetic: the started capture's unlit status run story_id set; the row's stays null
     var raw = amRun("status-started.json")
     raw.status.run.story_id = "9f0f68fc-f231-4ef2-b646-00a7af925ea2"
     compare(Runs.normalizeRun(raw).story_id, "9f0f68fc-f231-4ef2-b646-00a7af925ea2", "capture with a story id")
-    // synthetic: the row names the story, the am status run keeps its null
+    // synthetic: the row names the story, the unlit status run keeps its null
     var rowOnly = amRun("status-started.json")
     rowOnly.row.story_id = "row-story"
-    compare(Runs.normalizeRun(rowOnly).story_id, "row-story", "a null am status story_id falls back to the row")
+    compare(Runs.normalizeRun(rowOnly).story_id, "row-story", "a null unlit status story_id falls back to the row")
   }
 
   function test_titles_from_cards() {
-    // synthetic: a brd tree as `brd tree` returns it, indexed by Board.indexTree
+    // synthetic: an unlit tree as `unlit tree` returns it, indexed by Board.indexTree
     var roots = [{ id: "m1", title: " Milestone one ", children: [
       { id: "s1", title: "Story one", children: [
         { id: "t1", title: "Subtask one", children: [] },
@@ -5710,23 +5710,23 @@ TestCase {
   }
 
   function test_run_title_story_from_am_status() {
-    // synthetic: the started capture's am status run edited to name its first story
+    // synthetic: the started capture's unlit status run edited to name its first story
     var raw = amRun("status-started.json")
     raw.status.run.story_id = "9f0f68fc-f231-4ef2-b646-00a7af925ea2"
     var run = Runs.normalizeRun(raw)
-    compare(Runs.runTitle(run), "Dispatch domain", "am status story title, titles omitted")
-    compare(Runs.runTitle(run, {}), "Dispatch domain", "am status story title, empty map")
-    compare(Runs.runTitle(run, { "9f0f68fc-f231-4ef2-b646-00a7af925ea2": "From brd" }), "From brd", "the map wins")
+    compare(Runs.runTitle(run), "Dispatch domain", "unlit status story title, titles omitted")
+    compare(Runs.runTitle(run, {}), "Dispatch domain", "unlit status story title, empty map")
+    compare(Runs.runTitle(run, { "9f0f68fc-f231-4ef2-b646-00a7af925ea2": "From unlit" }), "From unlit", "the map wins")
     compare(Runs.runTitle(run, { "9f0f68fc-f231-4ef2-b646-00a7af925ea2": "   " }), "Dispatch domain",
-            "an unusable map title falls through to am's")
+            "an unusable map title falls through to unlit's")
     compare(Runs.runTitle(Runs.normalizeRun(amRun("status-started.json"))), "milestone …ab5f860b",
             "the unedited capture is a milestone run")
 
-    // synthetic: am story titles that are unusable, and stories that are not objects
+    // synthetic: unlit story titles that are unusable, and stories that are not objects
     var bad = [undefined, null, 5, "", "   ", {}]
     for (var i = 0; i < bad.length; i++) {
       var r = idRun("r1", "m1", "story-0123456789", "", [null, "x", { card_id: "story-0123456789", title: bad[i] }])
-      compare(Runs.runTitle(r), "story …23456789", "am title " + JSON.stringify(bad[i]))
+      compare(Runs.runTitle(r), "story …23456789", "unlit title " + JSON.stringify(bad[i]))
     }
     var first = idRun("r1", "", "s1", "", [{ card_id: "s1", title: " First " }, { card_id: "s1", title: "Second" }])
     compare(Runs.runTitle(first), "First", "the first matching story, trimmed")
@@ -5798,8 +5798,8 @@ TestCase {
     compare(Runs.cardTitle("t1", run, { t1: "Subtask" }), "Subtask", "from the map")
     compare(Runs.cardTitle("s1", run, {}), "Am story", "from the run's story title, trimmed")
     compare(Runs.cardTitle("s1", run), "Am story", "titles omitted")
-    compare(Runs.cardTitle("s2", run, { s2: "Brd two" }), "Brd two", "the map wins over am")
-    compare(Runs.cardTitle("s2", run, { s2: "  " }), "Am two", "an unusable map title falls through to am's")
+    compare(Runs.cardTitle("s2", run, { s2: "Brd two" }), "Brd two", "the map wins over unlit")
+    compare(Runs.cardTitle("s2", run, { s2: "  " }), "Am two", "an unusable map title falls through to unlit's")
     compare(Runs.cardTitle("t9", run, { t1: "Subtask" }), "", "an unknown id")
     compare(Runs.cardTitle("t1", run, { t1: 5 }), "", "a non-string map title")
     compare(Runs.cardTitle("t1", run, { t1: {} }), "", "an object map title")
@@ -5817,7 +5817,7 @@ TestCase {
     var maps = [undefined, null, "x", 5, [], true]
     for (var k = 0; k < maps.length; k++) {
       compare(Runs.cardTitle("t1", run, maps[k]), "", "garbage titles " + k)
-      compare(Runs.cardTitle("s1", run, maps[k]), "Am story", "garbage titles " + k + " keep am's")
+      compare(Runs.cardTitle("s1", run, maps[k]), "Am story", "garbage titles " + k + " keep unlit's")
     }
   }
 
@@ -5830,7 +5830,7 @@ TestCase {
       compare(Runs.cardTitle(n, run), "", n + " with no map")
       compare(Runs.cardTitle(n, run, JSON.parse('{"' + n + '": "Own"}')), "Own", n + " as an own key")
       compare(Runs.cardTitle(n, idRun("r1", "", "", "", [{ card_id: n, title: "Am " + n }]), {}), "Am " + n,
-              n + " as an am story id")
+              n + " as an unlit story id")
     }
   }
 
@@ -6117,7 +6117,7 @@ TestCase {
     compare(rows[1].name, "b", "the first entry for a root wins")
     // synthetic: probes that are not the helper's output, and junk probe entries
     var probes = [undefined, null, "x", 5, {}, { projects: "x" },
-                  { ok: false, error: { type: "BrdMissing", message: "brd not found" } },
+                  { ok: false, error: { type: "UnlitMissing", message: "unlit not found" } },
                   [null, { root: 5, ok: false }, { root: "/p/a", ok: "no" }, "x", 5, []]]
     for (var p = 0; p < probes.length; p++) {
       var probed = Runs.dispatchProjects(roots, probes[p], "")
@@ -6179,7 +6179,7 @@ TestCase {
 
   // ---- dfr 1.3: dispatch targets ----------------------------------------------------------
 
-  // A card as brd tree returns it, before Board.indexTree.
+  // A card as unlit tree returns it, before Board.indexTree.
   function tnode(id, status, children) {
     return { id: id, title: "T " + id, status: status, children: children }
   }
@@ -6532,7 +6532,7 @@ TestCase {
     compare(r.card_id, "c-1", "row card_id")
     compare(r.story_id, "s-1", "row story_id")
 
-    // synthetic: only am status's run names them
+    // synthetic: only unlit status's run names them
     var fromStatus = amRun("status-started.json")
     fromStatus.status.run.card_id = "c-2"
     fromStatus.status.run.story_id = "s-2"
@@ -6864,7 +6864,7 @@ TestCase {
     }
   }
 
-  // ---- RR 1.3: am's note -------------------------------------------------------------------
+  // ---- RR 1.3: unlit's note -------------------------------------------------------------------
 
   readonly property string noteRun: "20261004T165007Z-4a51d663"
   readonly property string noteOtherRun: "20261004T170000Z-ffffffff"
@@ -6879,36 +6879,36 @@ TestCase {
 
   // SUBTASK_BODY's lines (RR 62-68, the ellipses kept as in RR).
   function noteSubtaskLines() {
-    return ["am \u00b7 escalated \u00b7 run 20261004T165007Z-4a51d663",
+    return ["unlit \u00b7 escalated \u00b7 run 20261004T165007Z-4a51d663",
             "phase: verify",
             "detail: VerifyError: could not run none (CLAUDE.md: …)",
-            "next: `am resume 20261004T165007Z-4a51d663`",
-            "why: `am logs 20261004T165007Z-4a51d663 5bfe746d-… --phase verify`",
-            "am-key: 20261004T165007Z-4a51d663/5bfe746d-…/escalated:cef56efb…"]
+            "next: `unlit resume 20261004T165007Z-4a51d663`",
+            "why: `unlit logs 20261004T165007Z-4a51d663 5bfe746d-… --phase verify`",
+            "unlit-key: 20261004T165007Z-4a51d663/5bfe746d-…/escalated:cef56efb…"]
   }
 
   function noteSubtaskBody() { return noteSubtaskLines().join("\n") }
 
   // RUN_END_BODY. synthetic: assembled from RR 71-72
   function noteRunEndBody() {
-    return ["am \u00b7 escalated \u00b7 run 20261004T165007Z-4a51d663",
+    return ["unlit \u00b7 escalated \u00b7 run 20261004T165007Z-4a51d663",
             "escalated: [[5bfe746d-8ac3-41c4-8e3e-abb939e0b45a]] at verify",
-            "next: `am resume 20261004T165007Z-4a51d663`",
-            "am-key: 20261004T165007Z-4a51d663/76043cd6-2077-47d4-afbb-c0ab60e62416/run-end:0a1b2c3d"].join("\n")
+            "next: `unlit resume 20261004T165007Z-4a51d663`",
+            "unlit-key: 20261004T165007Z-4a51d663/76043cd6-2077-47d4-afbb-c0ab60e62416/run-end:0a1b2c3d"].join("\n")
   }
 
   // DONE_BODY. synthetic: a later note of the same run
   function noteDoneBody() {
-    return ["am \u00b7 done \u00b7 run 20261004T165007Z-4a51d663",
-            "am-key: 20261004T165007Z-4a51d663/5bfe746d-8ac3-41c4-8e3e-abb939e0b45a/done:9f9f9f9f"].join("\n")
+    return ["unlit \u00b7 done \u00b7 run 20261004T165007Z-4a51d663",
+            "unlit-key: 20261004T165007Z-4a51d663/5bfe746d-8ac3-41c4-8e3e-abb939e0b45a/done:9f9f9f9f"].join("\n")
   }
 
   // The note stopComment reads from SUBTASK_BODY, posted at createdAt.
   function noteSubtaskWant(createdAt) {
     return { createdAt: createdAt, kind: "escalated", fields: [
       { key: "detail", value: "VerifyError: could not run none (CLAUDE.md: …)" },
-      { key: "next", value: "am resume 20261004T165007Z-4a51d663" },
-      { key: "why", value: "am logs 20261004T165007Z-4a51d663 5bfe746d-… --phase verify" }] }
+      { key: "next", value: "unlit resume 20261004T165007Z-4a51d663" },
+      { key: "why", value: "unlit logs 20261004T165007Z-4a51d663 5bfe746d-… --phase verify" }] }
   }
 
   // got is the note want describes: exactly the keys createdAt, fields and kind,
@@ -6924,77 +6924,77 @@ TestCase {
   }
 
   function test_stopComment_subtask_escalation() {
-    checkNote(Runs.stopComment([comment("am", noteSubtaskBody(), noteAt)], noteRun), noteSubtaskWant(noteAt), "subtask note")
+    checkNote(Runs.stopComment([comment("unlit", noteSubtaskBody(), noteAt)], noteRun), noteSubtaskWant(noteAt), "subtask note")
   }
 
   function test_stopComment_milestone_run_end() {
-    checkNote(Runs.stopComment([comment("am", noteRunEndBody(), noteAt)], noteRun),
-              { createdAt: noteAt, kind: "escalated", fields: [{ key: "next", value: "am resume 20261004T165007Z-4a51d663" }] },
+    checkNote(Runs.stopComment([comment("unlit", noteRunEndBody(), noteAt)], noteRun),
+              { createdAt: noteAt, kind: "escalated", fields: [{ key: "next", value: "unlit resume 20261004T165007Z-4a51d663" }] },
               "run-end note, its escalated: line is not a field")
   }
 
   function test_stopComment_newest_wins() {
-    var sub = comment("am", noteSubtaskBody(), noteAt)
-    var done = comment("am", noteDoneBody(), noteLaterAt)
+    var sub = comment("unlit", noteSubtaskBody(), noteAt)
+    var done = comment("unlit", noteDoneBody(), noteLaterAt)
     checkNote(Runs.stopComment([sub, done], noteRun), { createdAt: noteLaterAt, kind: "done", fields: [] }, "the done note is newer")
     checkNote(Runs.stopComment([done, sub], noteRun), noteSubtaskWant(noteAt), "array order, not createdAt, says newest")
   }
 
   function test_stopComment_other_run() {
-    var sub = comment("am", noteSubtaskBody(), noteAt)
+    var sub = comment("unlit", noteSubtaskBody(), noteAt)
     // synthetic: a newer note of another run on the same card
-    var other = comment("am", ["am \u00b7 escalated \u00b7 run " + noteOtherRun,
-                               "next: `am resume " + noteOtherRun + "`",
-                               "am-key: " + noteOtherRun + "/5bfe746d-8ac3-41c4-8e3e-abb939e0b45a/escalated:11111111"].join("\n"),
+    var other = comment("unlit", ["unlit \u00b7 escalated \u00b7 run " + noteOtherRun,
+                               "next: `unlit resume " + noteOtherRun + "`",
+                               "unlit-key: " + noteOtherRun + "/5bfe746d-8ac3-41c4-8e3e-abb939e0b45a/escalated:11111111"].join("\n"),
                         noteLaterAt)
     var list = [sub, other]
     checkNote(Runs.stopComment(list, noteRun), noteSubtaskWant(noteAt), "the other run's newer note is skipped")
     checkNote(Runs.stopComment(list, noteOtherRun),
-              { createdAt: noteLaterAt, kind: "escalated", fields: [{ key: "next", value: "am resume " + noteOtherRun }] },
+              { createdAt: noteLaterAt, kind: "escalated", fields: [{ key: "next", value: "unlit resume " + noteOtherRun }] },
               "asked for the other run")
     compare(Runs.stopComment(list, "20261004T999999Z-00000000"), null, "an unknown run")
   }
 
   function test_stopComment_run_id_prefix() {
-    compare(Runs.stopComment([comment("am", noteSubtaskBody(), noteAt)], "20261004T165007Z-4a51d6"), null,
+    compare(Runs.stopComment([comment("unlit", noteSubtaskBody(), noteAt)], "20261004T165007Z-4a51d6"), null,
             "a prefix of the note's run id")
-    // synthetic: the am-key is the run id with no "/"
-    var bare = comment("am", "am \u00b7 done \u00b7 run " + noteRun + "\nam-key: " + noteRun, noteAt)
+    // synthetic: the unlit-key is the run id with no "/"
+    var bare = comment("unlit", "unlit \u00b7 done \u00b7 run " + noteRun + "\nunlit-key: " + noteRun, noteAt)
     compare(Runs.stopComment([bare], noteRun), null, "no slash after the run id")
   }
 
   function test_stopComment_author() {
-    var am = comment("am", noteSubtaskBody(), noteAt)
-    var others = ["paulo", "AM", "am-bot"]
+    var unlit = comment("unlit", noteSubtaskBody(), noteAt)
+    var others = ["paulo", "UNLIT", "unlit-bot"]
     for (var i = 0; i < others.length; i++) {
-      checkNote(Runs.stopComment([am, comment(others[i], noteSubtaskBody(), noteLaterAt)], noteRun), noteSubtaskWant(noteAt),
+      checkNote(Runs.stopComment([unlit, comment(others[i], noteSubtaskBody(), noteLaterAt)], noteRun), noteSubtaskWant(noteAt),
                 "a newer comment by " + others[i])
     }
-    compare(Runs.stopComment([comment("paulo", noteSubtaskBody(), noteAt), comment("AM", noteDoneBody(), noteLaterAt)], noteRun),
-            null, "only non-am comments")
-    checkNote(Runs.stopComment([comment(" am ", noteSubtaskBody(), noteAt)], noteRun), noteSubtaskWant(noteAt), "a padded author")
+    compare(Runs.stopComment([comment("paulo", noteSubtaskBody(), noteAt), comment("UNLIT", noteDoneBody(), noteLaterAt)], noteRun),
+            null, "only non-unlit comments")
+    checkNote(Runs.stopComment([comment(" unlit ", noteSubtaskBody(), noteAt)], noteRun), noteSubtaskWant(noteAt), "a padded author")
   }
 
   function test_stopComment_no_am_key() {
-    var am = comment("am", noteSubtaskBody(), noteAt)
+    var unlit = comment("unlit", noteSubtaskBody(), noteAt)
     var keyless = noteSubtaskLines()
     keyless.pop()
-    checkNote(Runs.stopComment([am, comment("am", keyless.join("\n"), noteLaterAt)], noteRun), noteSubtaskWant(noteAt),
-              "a newer am comment with no am-key line")
-    // synthetic: a line after the am-key
+    checkNote(Runs.stopComment([unlit, comment("unlit", keyless.join("\n"), noteLaterAt)], noteRun), noteSubtaskWant(noteAt),
+              "a newer unlit comment with no unlit-key line")
+    // synthetic: a line after the unlit-key
     var middle = noteSubtaskLines()
     middle.push("note: written after the key")
-    checkNote(Runs.stopComment([am, comment("am", middle.join("\n"), noteLaterAt)], noteRun), noteSubtaskWant(noteAt),
-              "am-key on a middle line")
-    compare(Runs.stopComment([comment("am", middle.join("\n"), noteLaterAt)], noteRun), null, "am-key not last, alone")
+    checkNote(Runs.stopComment([unlit, comment("unlit", middle.join("\n"), noteLaterAt)], noteRun), noteSubtaskWant(noteAt),
+              "unlit-key on a middle line")
+    compare(Runs.stopComment([comment("unlit", middle.join("\n"), noteLaterAt)], noteRun), null, "unlit-key not last, alone")
   }
 
   function test_stopComment_fields() {
     // synthetic: fields out of order, a duplicate next, look-alike keys
-    var key = "am-key: " + noteRun + "/5bfe746d-8ac3-41c4-8e3e-abb939e0b45a/escalated:22222222"
-    var lines = ["am \u00b7 escalated \u00b7 run " + noteRun,
-                 "why: `am logs " + noteRun + "`",
-                 "next: `am resume " + noteRun + "`",
+    var key = "unlit-key: " + noteRun + "/5bfe746d-8ac3-41c4-8e3e-abb939e0b45a/escalated:22222222"
+    var lines = ["unlit \u00b7 escalated \u00b7 run " + noteRun,
+                 "why: `unlit logs " + noteRun + "`",
+                 "next: `unlit resume " + noteRun + "`",
                  "reason: `tests` do not cover the empty list",
                  "detail: VerifyError: boom",
                  "next: something else",
@@ -7003,65 +7003,65 @@ TestCase {
                  "phase: verify",
                  key]
     var want = [{ key: "reason", value: "tests do not cover the empty list" }, { key: "detail", value: "VerifyError: boom" },
-                { key: "next", value: "am resume " + noteRun }, { key: "why", value: "am logs " + noteRun }]
-    checkNote(Runs.stopComment([comment("am", lines.join("\n"), noteAt)], noteRun),
+                { key: "next", value: "unlit resume " + noteRun }, { key: "why", value: "unlit logs " + noteRun }]
+    checkNote(Runs.stopComment([comment("unlit", lines.join("\n"), noteAt)], noteRun),
               { createdAt: noteAt, kind: "escalated", fields: want }, "fixed order, first of each key, backticks removed")
 
     // synthetic: an empty reason and one made only of backticks
     var empty = lines.slice()
     empty[3] = "reason:"
-    checkNote(Runs.stopComment([comment("am", empty.join("\n"), noteAt)], noteRun),
+    checkNote(Runs.stopComment([comment("unlit", empty.join("\n"), noteAt)], noteRun),
               { createdAt: noteAt, kind: "escalated", fields: want.slice(1) }, "an empty reason is omitted")
     empty[3] = "reason:  `` "
-    checkNote(Runs.stopComment([comment("am", empty.join("\n"), noteAt)], noteRun),
+    checkNote(Runs.stopComment([comment("unlit", empty.join("\n"), noteAt)], noteRun),
               { createdAt: noteAt, kind: "escalated", fields: want.slice(1) }, "a reason of backticks only is omitted")
 
     // synthetic: a key on the first line is not a field
-    checkNote(Runs.stopComment([comment("am", "next: `am resume " + noteRun + "`\n" + key, noteAt)], noteRun),
+    checkNote(Runs.stopComment([comment("unlit", "next: `unlit resume " + noteRun + "`\n" + key, noteAt)], noteRun),
               { createdAt: noteAt, kind: "", fields: [] }, "a key on the first line")
   }
 
   function test_stopComment_kind() {
-    var key = "am-key: " + noteRun + "/5bfe746d-8ac3-41c4-8e3e-abb939e0b45a/escalated:33333333"
-    var cases = [["am \u00b7 base failed \u00b7 run " + noteRun, "base failed"],
-                 ["am \u00b7 cancelled \u00b7 run " + noteRun, "cancelled"],
-                 ["am \u00b7 done", "done"],
-                 ["am \u00b7   done   \u00b7 run " + noteRun, "done"],
+    var key = "unlit-key: " + noteRun + "/5bfe746d-8ac3-41c4-8e3e-abb939e0b45a/escalated:33333333"
+    var cases = [["unlit \u00b7 base failed \u00b7 run " + noteRun, "base failed"],
+                 ["unlit \u00b7 cancelled \u00b7 run " + noteRun, "cancelled"],
+                 ["unlit \u00b7 done", "done"],
+                 ["unlit \u00b7   done   \u00b7 run " + noteRun, "done"],
                  ["note \u00b7 escalated \u00b7 run " + noteRun, ""]]
     for (var i = 0; i < cases.length; i++) {
-      checkNote(Runs.stopComment([comment("am", cases[i][0] + "\n" + key, noteAt)], noteRun),
+      checkNote(Runs.stopComment([comment("unlit", cases[i][0] + "\n" + key, noteAt)], noteRun),
                 { createdAt: noteAt, kind: cases[i][1], fields: [] }, "first line " + i)
     }
-    checkNote(Runs.stopComment([comment("am", key, noteAt)], noteRun), { createdAt: noteAt, kind: "", fields: [] },
-              "only the am-key line")
+    checkNote(Runs.stopComment([comment("unlit", key, noteAt)], noteRun), { createdAt: noteAt, kind: "", fields: [] },
+              "only the unlit-key line")
   }
 
   function test_stopComment_line_endings() {
     var body = noteSubtaskLines().join("\r\n") + " \r\n\n  "
-    checkNote(Runs.stopComment([comment("am", body, noteAt)], noteRun), noteSubtaskWant(noteAt), "CRLF and trailing blanks")
+    checkNote(Runs.stopComment([comment("unlit", body, noteAt)], noteRun), noteSubtaskWant(noteAt), "CRLF and trailing blanks")
   }
 
   function test_stopComment_garbage() {
-    var valid = comment("am", noteSubtaskBody(), noteAt)
+    var valid = comment("unlit", noteSubtaskBody(), noteAt)
     var badComments = [undefined, null, 0, "x", {}, true]
     for (var i = 0; i < badComments.length; i++) compare(Runs.stopComment(badComments[i], noteRun), null, "comments " + i)
     var badIds = [undefined, null, 42, {}, "", "  "]
     for (var j = 0; j < badIds.length; j++) compare(Runs.stopComment([valid], badIds[j]), null, "runId " + j)
     checkNote(Runs.stopComment([valid], "  " + noteRun + " "), noteSubtaskWant(noteAt), "a padded run id is trimmed")
 
-    var junk = [undefined, null, 3, "x", [], {}, { author: "am" }, { author: "am", body: 7 },
-                { author: 5, body: noteSubtaskBody() }, { author: "am", body: "" }, { author: "am", body: "\n \n" }]
+    var junk = [undefined, null, 3, "x", [], {}, { author: "unlit" }, { author: "unlit", body: 7 },
+                { author: 5, body: noteSubtaskBody() }, { author: "unlit", body: "" }, { author: "unlit", body: "\n \n" }]
     compare(Runs.stopComment(junk, noteRun), null, "only junk")
     checkNote(Runs.stopComment(junk.concat([valid]), noteRun), noteSubtaskWant(noteAt), "junk, then a note")
     checkNote(Runs.stopComment([valid].concat(junk), noteRun), noteSubtaskWant(noteAt), "a note, then newer junk")
 
-    var noTime = comment("am", noteSubtaskBody(), noteAt)
+    var noTime = comment("unlit", noteSubtaskBody(), noteAt)
     noTime.createdAt = 5
     checkNote(Runs.stopComment([noTime], noteRun), noteSubtaskWant(""), "a non-string createdAt")
   }
 
   function test_stopComment_fresh_and_untouched() {
-    var list = [comment("am", noteSubtaskBody(), noteAt)]
+    var list = [comment("unlit", noteSubtaskBody(), noteAt)]
     var before = JSON.stringify(list)
     var a = Runs.stopComment(list, noteRun)
     var b = Runs.stopComment(list, noteRun)
@@ -7077,7 +7077,7 @@ TestCase {
 
   function test_stopComment_regex_id() {
     // synthetic: a run id holding regex metacharacters
-    var c = comment("am", "am \u00b7 done \u00b7 run a.b*c\nam-key: a.b*c/x", noteAt)
+    var c = comment("unlit", "unlit \u00b7 done \u00b7 run a.b*c\nunlit-key: a.b*c/x", noteAt)
     checkNote(Runs.stopComment([c], "a.b*c"), { createdAt: noteAt, kind: "done", fields: [] }, "metacharacters match themselves")
     compare(Runs.stopComment([c], "aXbbc"), null, "the id is not a pattern")
   }

@@ -1,9 +1,9 @@
 """runs-history.py: one page of a project's older runs, one JSON line on every path.
 
-Hermetic: a fake `am` lives on a temp PATH and serves, from FAKE_AM_DIR, rows and
-status replies built from the committed captures in tests/fixtures/am/ (every
+Hermetic: a fake `unlit` lives on a temp PATH and serves, from FAKE_AM_DIR, rows and
+status replies built from the committed captures in tests/fixtures/unlit/ (every
 edited payload is labelled `synthetic:`), appending each call's argv to
-calls.log; HOME and XDG_DATA_HOME are temp. The real `am` and real data are
+calls.log; HOME and XDG_DATA_HOME are temp. The real `unlit` and real data are
 never touched.
 """
 import datetime
@@ -21,9 +21,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..", "..", "..", "..")
 SCRIPT = os.path.join(ROOT, "core", "backend", "runs", "runs-history.py")
 
-# The fake am logs its argv, then prints FAKE_AM_DIR/<name>.out verbatim and exits
+# The fake unlit logs its argv, then prints FAKE_AM_DIR/<name>.out verbatim and exits
 # with FAKE_AM_DIR/<name>.code (default 0), where <name> is "runs" or
-# "status-<run id>". A status fixture that does not exist behaves like real am for
+# "status-<run id>". A status fixture that does not exist behaves like real unlit for
 # an unknown run: an UnknownRunError envelope and exit 3.
 FAKE_AM = '''#!/usr/bin/env python3
 import json, os, sys
@@ -42,8 +42,8 @@ code = os.path.join(d, name + ".code")
 sys.exit(int(open(code).read()) if os.path.exists(code) else 0)
 '''
 
-FIXTURES = os.path.join(ROOT, "tests", "fixtures", "am")
-# synthetic: am error envelopes; no capture holds one.
+FIXTURES = os.path.join(ROOT, "tests", "fixtures", "unlit")
+# synthetic: unlit error envelopes; no capture holds one.
 UNKNOWN_RUN = {"error": {"message": "unknown run", "type": "UnknownRunError"}, "ok": False}
 REPO_DIR_ERROR = {"error": {"message": "not a git repository", "type": "RepoDirError"}, "ok": False}
 USAGE = "usage: runs-history.py ROOT --before ISO [--limit K] [--status S,...] [--since ISO]"
@@ -53,17 +53,17 @@ NOON = datetime.datetime(2026, 10, 8, 12, tzinfo=datetime.timezone.utc)
 
 
 def LIST(root):
-    """The one `am runs` argv: the project filter alone, no --limit or --before."""
+    """The one `unlit runs` argv: the project filter alone, no --limit or --before."""
     return ["runs", "--repo-dir", root]
 
 
 def STATUS(run_id):
-    """The `am status` argv for one run: never a --repo-dir."""
+    """The `unlit status` argv for one run: never a --repo-dir."""
     return ["status", run_id]
 
 
 def fixture(name):
-    """A fresh json.load of tests/fixtures/am/<name>, so an edit never reaches
+    """A fresh json.load of tests/fixtures/unlit/<name>, so an edit never reaches
     another call."""
     with open(os.path.join(FIXTURES, name)) as f:
         return json.load(f)
@@ -76,12 +76,12 @@ def write_exec(path, text):
 
 @pytest.fixture
 def world(tmp_path):
-    """A temp PATH with a fake am, its fixture dir, a temp HOME/XDG_DATA_HOME, and a
+    """A temp PATH with a fake unlit, its fixture dir, a temp HOME/XDG_DATA_HOME, and a
     project root whose name would break if it ever went through a shell."""
     bindir = tmp_path / "bin"
     bindir.mkdir()
-    write_exec(bindir / "am", FAKE_AM)
-    amdir = tmp_path / "am"
+    write_exec(bindir / "unlit", FAKE_AM)
+    amdir = tmp_path / "unlit"
     amdir.mkdir()
     home = tmp_path / "home"
     home.mkdir()
@@ -116,7 +116,7 @@ def run(world, args, drop=(), **extra):
 
 def row(run_id, status, started_at):
     """synthetic: a test-local id, status and started_at set on a copy of the
-    captured done row of `am runs`."""
+    captured done row of `unlit runs`."""
     r = fixture("runs.json")["data"]["runs"][1]
     r["id"] = run_id
     r["status"] = status
@@ -136,14 +136,14 @@ def rows(n, status="done"):
 
 
 def status_data(run_id):
-    """synthetic: the captured done `am status` data with run.id set to `run_id`."""
+    """synthetic: the captured done `unlit status` data with run.id set to `run_id`."""
     data = fixture("status-done.json")["data"]
     data["run"]["id"] = run_id
     return data
 
 
 def set_runs(world, runs):
-    """`am runs` serves the captured envelope without `_note`, its runs replaced by
+    """`unlit runs` serves the captured envelope without `_note`, its runs replaced by
     `runs` (synthetic)."""
     envelope = {k: v for k, v in fixture("runs.json").items() if not k.startswith("_")}
     envelope["data"]["runs"] = runs
@@ -156,7 +156,7 @@ def set_status(world, run_id, data):
 
 
 def seed(world, runs):
-    """`am runs` lists `runs`; `am status` answers for every one of them."""
+    """`unlit runs` lists `runs`; `unlit status` answers for every one of them."""
     set_runs(world, runs)
     for r in runs:
         set_status(world, r["id"], status_data(r["id"]))
@@ -181,7 +181,7 @@ def args_for(world, *extra):
     return [str(world["proj"]), "--before", BEFORE, *extra]
 
 
-# --- usage, am missing ---------------------------------------------------------
+# --- usage, unlit missing ---------------------------------------------------------
 
 B = BEFORE
 
@@ -227,7 +227,7 @@ def test_usage(world, args):
 
 
 def test_usage_before_am_lookup(world):
-    # Bad argv is Usage even when am is not installed: argv is checked first.
+    # Bad argv is Usage even when unlit is not installed: argv is checked first.
     empty = world["tmp"] / "empty-bin"
     empty.mkdir()
     code, out = run(world, ["/root"], PATH=str(empty))
@@ -235,15 +235,15 @@ def test_usage_before_am_lookup(world):
     assert out == {"ok": False, "error": {"type": "Usage", "message": USAGE}}
 
 
-def test_am_missing(world):
+def test_unlit_missing(world):
     empty = world["tmp"] / "empty-bin"
     empty.mkdir()
     code, out = run(world, args_for(world), PATH=str(empty))
     assert code == 1
-    assert out == {"ok": False, "error": {"type": "AmMissing", "message": "am is not installed."}}
+    assert out == {"ok": False, "error": {"type": "UnlitMissing", "message": "unlit is not installed."}}
 
 
-# --- the am runs call ------------------------------------------------------------
+# --- the unlit runs call ------------------------------------------------------------
 
 def test_runs_am_runs_with_repo_dir_only(world):
     # The project dir is named "my proj; echo x": it must arrive as one argv element.
@@ -268,7 +268,7 @@ def test_option_order_is_free(world):
     assert out["more"] is True
 
 
-def test_am_runs_envelope_passthrough(world):
+def test_unlit_runs_envelope_passthrough(world):
     set_raw(world, "runs", json.dumps(REPO_DIR_ERROR) + "\n", code=2)
     code, out = run(world, args_for(world))
     assert code == 1
@@ -285,13 +285,13 @@ def test_am_runs_envelope_passthrough(world):
     json.dumps({"ok": True, "data": {"runs": [
         {"status": "done", "started_at": "2026-10-08T11:00:00+00:00"}]}}) + "\n",
 ], ids=["non-json", "list", "no-ok", "no-runs", "data-null", "row-without-id"])
-def test_am_runs_bad_output(world, text):
-    # synthetic: am runs output no capture holds.
+def test_unlit_runs_bad_output(world, text):
+    # synthetic: unlit runs output no capture holds.
     set_raw(world, "runs", text)
     code, out = run(world, args_for(world))
     assert code == 1
     assert out["ok"] is False
-    assert out["error"]["type"] == "AmBadOutput"
+    assert out["error"]["type"] == "UnlitBadOutput"
     assert calls(world) == [LIST(str(world["proj"]))]
 
 
@@ -311,9 +311,9 @@ def test_bad_started_at_is_bad_output(world, started_at):
     code, out = run(world, args_for(world))
     assert code == 1
     assert out["ok"] is False
-    assert out["error"]["type"] == "AmBadOutput"
+    assert out["error"]["type"] == "UnlitBadOutput"
     message = out["error"]["message"]
-    assert "am runs" in message and "started_at" in message
+    assert "unlit runs" in message and "started_at" in message
     assert "yesterday" not in message
     assert calls(world) == [LIST(str(world["proj"]))]
 
@@ -451,8 +451,8 @@ def test_kept_rows_only_count_toward_more(world):
     assert out["more"] is False
 
 
-def test_am_order_is_kept(world):
-    # synthetic: am lists these out of time order; the page follows am, never re-sorted.
+def test_unlit_order_is_kept(world):
+    # synthetic: unlit lists these out of time order; the page follows unlit, never re-sorted.
     seed(world, [row("d2", "done", stamp(2)), row("d0", "done", stamp(0)),
                  row("d1", "done", stamp(1))])
     code, out = run(world, args_for(world, "--limit", "2"))
@@ -468,7 +468,7 @@ def test_empty_page(world):
     assert out == {"ok": True, "runs": [], "more": False}
     assert calls(world) == [LIST(str(world["proj"]))]
 
-# --- am status fan-out -------------------------------------------------------------
+# --- unlit status fan-out -------------------------------------------------------------
 
 def expected(run, data):
     out = dict(run)
@@ -497,8 +497,8 @@ def test_output_shape(world):
                    "more": False}
 
 
-def test_am_status_envelope_passthrough_stops(world):
-    # d1 has no status reply: the fake answers UnknownRunError, like real am.
+def test_unlit_status_envelope_passthrough_stops(world):
+    # d1 has no status reply: the fake answers UnknownRunError, like real unlit.
     root = str(world["proj"])
     set_runs(world, rows(3))
     set_status(world, "d0", status_data("d0"))
@@ -521,8 +521,8 @@ def test_status_without_as_of_seq_is_schema_mismatch(world):
     assert code == 1
     assert out == {"ok": False, "error": {
         "type": "SchemaMismatch",
-        "message": "am status d0 sent no non-negative integer as_of_seq; "
-                   "the plugin needs the newer am."}}
+        "message": "unlit status d0 sent no non-negative integer as_of_seq; "
+                   "the plugin needs the newer unlit."}}
     assert calls(world) == [LIST(root), STATUS("d0")]
 
 
@@ -533,8 +533,8 @@ def test_status_data_not_an_object_is_bad_output(world):
     set_status(world, "d0", None)
     code, out = run(world, args_for(world))
     assert code == 1
-    assert out == {"ok": False, "error": {"type": "AmBadOutput",
-                                          "message": "am status d0 data is not an object."}}
+    assert out == {"ok": False, "error": {"type": "UnlitBadOutput",
+                                          "message": "unlit status d0 data is not an object."}}
     assert calls(world) == [LIST(root), STATUS("d0")]
 
 
@@ -574,8 +574,8 @@ def test_unexpected_exception_is_helper_error(world, monkeypatch, capsys):
 
 
 def test_timeout_is_helper_error(world, monkeypatch, capsys):
-    # An am that hangs is cut off after AM_TIMEOUT (shortened here from 60 s).
-    write_exec(world["bin"] / "am", "#!/bin/sh\nexec sleep 10\n")
+    # An unlit that hangs is cut off after AM_TIMEOUT (shortened here from 60 s).
+    write_exec(world["bin"] / "unlit", "#!/bin/sh\nexec sleep 10\n")
     helper = load_helper()
     monkeypatch.setattr(helper, "AM_TIMEOUT", 0.5)
     use_world(world, monkeypatch)
@@ -589,9 +589,9 @@ def test_timeout_is_helper_error(world, monkeypatch, capsys):
     assert out["error"]["message"].startswith("The runs history failed: ")
 
 
-def test_am_that_cannot_start_is_helper_error(world):
-    # An am that cannot be executed at all: OSError from subprocess, still one line.
-    write_exec(world["bin"] / "am", "#!/nonexistent/interpreter\n")
+def test_unlit_that_cannot_start_is_helper_error(world):
+    # An unlit that cannot be executed at all: OSError from subprocess, still one line.
+    write_exec(world["bin"] / "unlit", "#!/nonexistent/interpreter\n")
     code, out = run(world, args_for(world))
     assert code == 1
     assert out["ok"] is False

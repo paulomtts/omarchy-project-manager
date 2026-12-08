@@ -159,8 +159,8 @@ TestCase {
     s.destroy()
   }
 
-  function test_am_missing_waits_then_relaunches() {
-    retryableFailure_waits_then_relaunches("AmMissing")
+  function test_unlit_missing_waits_then_relaunches() {
+    retryableFailure_waits_then_relaunches("UnlitMissing")
   }
 
   function test_helper_error_waits_then_relaunches() {
@@ -219,7 +219,7 @@ TestCase {
     s.destroy()
 
     var t = make(); if (!t) return
-    line(t, envelope("AmMissing"))
+    line(t, envelope("UnlitMissing"))
     t.helperProc.exited(0)
     compare(t.status, "stopped")
     compare(t.retryTimer.running, false)
@@ -232,12 +232,12 @@ TestCase {
   function test_the_last_envelope_decides() {
     var s = make(); if (!s) return
     failOnWarning(/RunAlertsService/)
-    ignoreWarning(retryWarning("AmMissing"))
+    ignoreWarning(retryWarning("UnlitMissing"))
     line(s, envelope("SchemaMismatch"))
-    line(s, envelope("AmMissing"))
+    line(s, envelope("UnlitMissing"))
     s.helperProc.exited(1)
     compare(s.status, "waiting")
-    compare(s.lastError, "AmMissing: the AmMissing message")
+    compare(s.lastError, "UnlitMissing: the UnlitMissing message")
     s.destroy()
   }
 
@@ -264,9 +264,9 @@ TestCase {
   function test_a_replaced_launch_is_ignored() {
     var s = make(); if (!s) return
     failOnWarning(/RunAlertsService/)
-    ignoreWarning(retryWarning("AmMissing"))
+    ignoreWarning(retryWarning("UnlitMissing"))
     var p1 = s.helperProc
-    line(s, envelope("AmMissing"))
+    line(s, envelope("UnlitMissing"))
     p1.exited(1)
     s.retryTimer.triggered()
     var p2 = s.helperProc
@@ -276,7 +276,7 @@ TestCase {
     compare(s.status, "watching")
     compare(s.helperProc, p2)
     compare(s.retryTimer.running, false)
-    compare(s.lastError, "AmMissing: the AmMissing message")
+    compare(s.lastError, "UnlitMissing: the UnlitMissing message")
     s.destroy()
   }
 
@@ -334,9 +334,9 @@ TestCase {
   function test_a_failed_relaunch_waits_again() {
     var s = make(); if (!s) return
     failOnWarning(/RunAlertsService/)
-    ignoreWarning(retryWarning("AmMissing"))
+    ignoreWarning(retryWarning("UnlitMissing"))
     ignoreWarning(retryWarning("HelperError"))
-    line(s, envelope("AmMissing"))
+    line(s, envelope("UnlitMissing"))
     s.helperProc.exited(1)
     s.retryTimer.triggered()
     line(s, envelope("HelperError"))
@@ -352,9 +352,9 @@ TestCase {
     var a = make(); if (!a) return
     var b = make(); if (!b) return
     failOnWarning(/RunAlertsService/)
-    ignoreWarning(retryWarning("AmMissing"))
+    ignoreWarning(retryWarning("UnlitMissing"))
     verify(a.helperProc !== b.helperProc, "one process for two services")
-    line(a, envelope("AmMissing"))
+    line(a, envelope("UnlitMissing"))
     a.helperProc.exited(1)
     compare(a.status, "waiting")
     compare(b.status, "watching")
@@ -403,9 +403,9 @@ TestCase {
   function test_a_replaced_launch_emits_no_alert() {
     var s = make(); if (!s) return
     var spy = alertSpy(s)
-    ignoreWarning(retryWarning("AmMissing"))
+    ignoreWarning(retryWarning("UnlitMissing"))
     var p1 = s.helperProc
-    line(s, envelope("AmMissing"))
+    line(s, envelope("UnlitMissing"))
     p1.exited(1)
     s.retryTimer.triggered()
     p1.stdout.read(JSON.stringify({ alert: { run_id: "old", state: "escalated" } }))
@@ -510,8 +510,8 @@ TestCase {
     return "python3|" + s.backendDir + "runs/notify.py|" + n.title + "|" + n.body
   }
 
-  // One runs-snapshot.py entry: the `am runs` row with its `status` replaced by
-  // the `am status` object, whose one failed phase gives the escalation reason.
+  // One runs-snapshot.py entry: the `unlit runs` row with its `status` replaced by
+  // the `unlit status` object, whose one failed phase gives the escalation reason.
   function runEntry(id, milestone) {
     return {
       id: id, repo_dir: "/p/alpha", workflow: "milestone",

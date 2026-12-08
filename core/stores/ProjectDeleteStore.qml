@@ -3,7 +3,7 @@ import Quickshell
 import Quickshell.Io
 import "../domain/projects.js" as Projects
 
-// Deleting a project (brd forget). Always gated behind typing "delete", and
+// Deleting a project (unlit forget). Always gated behind typing "delete", and
 // snapshot-and-forget.py saves a snapshot first and refuses to forget if it
 // cannot.
 Scope {

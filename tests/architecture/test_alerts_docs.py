@@ -1,7 +1,7 @@
 """docs/architecture.md and README.md describe background alerts as built.
 
 The shell creates one `RunAlertsService` per shell, panel open or closed, while the bar widget and every
-`App` store run once per monitor. The service follows `am watch --all --follow --from-now` and persists
+`App` store run once per monitor. The service follows `unlit watch --all --follow --from-now` and persists
 nothing, so nothing is replayed. The docs must say so and must not repeat the parent spec's cursor and
 catch-up, which were never built.
 """
@@ -65,12 +65,12 @@ def test_backend_paragraph_exit_contract():
     assert "`runs-alerts.py`" in text
     alerts = text[text.index("`runs-alerts.py`"):]
     for needle in ["`Usage`", "exit 2", "`SchemaMismatch`", "`CorruptJournal`", "`HelperError`",
-                   "`AmMissing`", "SIGTERM", "60 s", "nothing is replayed"]:
+                   "`UnlitMissing`", "SIGTERM", "60 s", "nothing is replayed"]:
         assert needle in alerts, needle
 
 
 # The parent spec's cursor and catch-up were never built: no alert text may name them.
-STALE_RE = re.compile(r"--since-seq|am events|store_id|gseq")
+STALE_RE = re.compile(r"--since-seq|unlit events|store_id|gseq")
 CURSOR_RE = re.compile(r"\bcursor\b(?!-)")
 # README's legitimate uses of the word: the cursor-agent CLI and the list's keyboard cursor.
 README_CURSOR_OK = ["cursor-agent", "the row under the cursor", "the board list's cursor card"]
@@ -80,10 +80,10 @@ def test_readme_background_alerts():
     text = README.read_text()
     for needle in ["Desktop notifications", "From the background, panel open or closed",
                    "journalctl --user -t omarchy-shell", "runs-alerts.py",
-                   "am watch --all --follow --from-now", "300 s", "not replayed"]:
+                   "unlit watch --all --follow --from-now", "300 s", "not replayed"]:
         assert needle in text, needle
     for banned in ["Nothing polls while the panel is closed", "also raises a desktop notification",
-                   "--since-seq", "gseq", "am events"]:
+                   "--since-seq", "gseq", "unlit events"]:
         assert banned not in text, banned
 
 

@@ -35,9 +35,9 @@ import "../domain/compat.js" as Compat
 //
 // The end line sets `ended` and endStatus; for a step it asks for one logs
 // snapshot. An {"ok": false} line, by error.type: FollowUnsupported is
-// `unsupported` "This am cannot stream output (am logs --follow is
+// `unsupported` "This unlit cannot stream output (unlit logs --follow is
 // missing)" and SchemaMismatch `unsupported` "Unknown output stream schema
-// N", each asking for one logs snapshot; AmMissing is `idle` with the key and
+// N", each asking for one logs snapshot; UnlitMissing is `idle` with the key and
 // buffer held (Run detail shows RunStore.amStatus); a step's
 // UnknownAttemptError is `ended` "This step records no output"; anything
 // else is `error` with its Runs.errorText. After any of them, and after the
@@ -54,7 +54,7 @@ Scope {
 
   property var followKey: null        // {run_id, card_id, phase, attempt} or null
   property string followStatus: "idle" // idle | connecting | following | ended | unsupported | error
-  property string endStatus: ""       // am's end status; "" until the end line
+  property string endStatus: ""       // unlit's end status; "" until the end line
   property string liveText: ""        // LogStream.bufferText of the buffer
   property int liveDropped: 0         // lines dropped from the buffer's front
   property bool hasOutput: false      // the buffer holds a line, a partial line or dropped lines
@@ -179,7 +179,7 @@ Scope {
   // (any other status ignores it): trimmed and parsed (blank or not JSON is
   // null), then one LogStream.foldLine. A hello or a chunk replaces the buffer
   // and is `following`; a chunk (new output, not a duplicate) also resets
-  // `reconnects`. The end is `ended` with am's status, and asks for a logs
+  // `reconnects`. The end is `ended` with unlit's status, and asks for a logs
   // snapshot for a step (attempt 0); an {"ok": false} line goes to refuse().
   // The buffer stays on the end and on a refusal.
   function followLine(proc, data) {
@@ -208,9 +208,9 @@ Scope {
   }
 
   // "Unknown output stream schema N", N the text of a SchemaMismatch message
-  // "am logs speaks schema N; ..."; with no N in that shape, the sentence alone.
+  // "unlit logs speaks schema N; ..."; with no N in that shape, the sentence alone.
   function schemaSentence(message) {
-    var prefix = "am logs speaks schema "
+    var prefix = "unlit logs speaks schema "
     var text = typeof message === "string" ? message : ""
     var end = text.indexOf(";", prefix.length)
     if (text.indexOf(prefix) !== 0 || end <= prefix.length) return "Unknown output stream schema"
@@ -219,7 +219,7 @@ Scope {
 
   // An {"ok": false} line, by error.type: FollowUnsupported and SchemaMismatch
   // are `unsupported` with their sentence and ask for one logs snapshot;
-  // AmMissing is `idle` with the key and buffer held; UnknownAttemptError on a
+  // UnlitMissing is `idle` with the key and buffer held; UnknownAttemptError on a
   // step (attempt 0) is `ended` "This step records no output"; anything else
   // is `error` with its Runs.errorText. None schedules a restart.
   function refuse(value) {
@@ -229,10 +229,10 @@ Scope {
       store.followStatus = "unsupported"
       store.endStatus = ""
       store.followError = type === "FollowUnsupported"
-          ? "This am cannot stream output (am logs --follow is missing)"
+          ? "This unlit cannot stream output (unlit logs --follow is missing)"
           : store.schemaSentence(e.message)
       store.snapshotWanted()
-    } else if (type === "AmMissing") {
+    } else if (type === "UnlitMissing") {
       store.followStatus = "idle"
       store.endStatus = ""
       store.followError = ""

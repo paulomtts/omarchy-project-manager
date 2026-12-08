@@ -65,8 +65,8 @@ TestCase {
     proc.exited(code)
   }
 
-  // One snapshot entry: run `id` of `root` with am status `runStatus`, its
-  // lease live or not, and its am control requests ([] when omitted).
+  // One snapshot entry: run `id` of `root` with unlit status `runStatus`, its
+  // lease live or not, and its unlit control requests ([] when omitted).
   function runEntry(id, runStatus, live, root, requests) {
     return { id: id, workflow: "milestone", repo_dir: root, started_at: "2026-10-01T00:00:00Z",
              status: { run: { id: id, milestone_id: "m-" + id, status: runStatus }, rows: [], stories: [], subtasks: [],
@@ -87,9 +87,9 @@ TestCase {
     return JSON.stringify({ ok: true, projects: projects, data_dir: "/home/u/.local/share" }) + "\n"
   }
 
-  // runs-snapshot-all.py's reply where both roots' entries are AmMissing.
+  // runs-snapshot-all.py's reply where both roots' entries are UnlitMissing.
   function missingReply() {
-    var error = { type: "AmMissing", message: "am is not installed." }
+    var error = { type: "UnlitMissing", message: "unlit is not installed." }
     return JSON.stringify({ ok: true, projects: [{ root: tc.pA.root_path, ok: false, error: error },
                                                  { root: tc.pB.root_path, ok: false, error: error }],
                             data_dir: "/home/u/.local/share" }) + "\n"
@@ -156,7 +156,7 @@ TestCase {
   // The dry-run preview's ok reply carrying `data`.
   function previewOk(data) { return JSON.stringify({ ok: true, data: data }) + "\n" }
 
-  // `am run --milestone m1 --dry-run` data: 2 levels, 3 subtasks, 1 story already done.
+  // `unlit run --milestone m1 --dry-run` data: 2 levels, 3 subtasks, 1 story already done.
   function dispatchDryRun() {
     return {
       max_concurrent: 4,
@@ -174,7 +174,7 @@ TestCase {
 
   // The dispatch start's ok reply: run `runId` started, with `message`.
   function startOk(runId, message) {
-    return JSON.stringify({ ok: true, pid: 4242, log: "/home/u/.local/state/am-run.log", started_at: "2026-10-05T02:14:00Z",
+    return JSON.stringify({ ok: true, pid: 4242, log: "/home/u/.local/state/unlit-run.log", started_at: "2026-10-05T02:14:00Z",
                             run_id: runId, message: message }) + "\n"
   }
 
@@ -337,7 +337,7 @@ TestCase {
     compare(app.runControl.control("pause", "r1"), true)
     compare(app.runControl.pending.r1, "pause")
     reply(app.runControl.controlRunners[0].current, ctlOk({ run_id: "r1", command: "pause", requested_at: "t1" }), 0)
-    compare(app.runControl.pending.r1, "pause", "am has it; a snapshot settles it")
+    compare(app.runControl.pending.r1, "pause", "unlit has it; a snapshot settles it")
     reply(app.runs.snapshotRunner.current,
           listReply([runEntry("r1", "started", true, tc.pA.root_path, [{ command: "pause", requested_at: "t1", handled_at: null }])], []), 0)
     compare(app.runControl.pending.r1, "pause", "not handled yet")
@@ -354,7 +354,7 @@ TestCase {
     compare(app.runAlerts.toasts[0].id, "r1")
   }
 
-  function test_am_missing_through_app_disarms_and_the_next_snapshot_only_rearms() {
+  function test_unlit_missing_through_app_disarms_and_the_next_snapshot_only_rearms() {
     var app = openApp([runningIn("r1")], []); if (!app) return
     compare(app.runAlerts.alertsArmed, true)
     snapshot(app, missingReply())
@@ -362,7 +362,7 @@ TestCase {
     compare(app.runAlerts.alertsArmed, false)
     compare(app.runs.runs.length, 0)
     snapshot(app, listReply([escalatedIn("r1")], []))
-    compare(app.runAlerts.toasts.length, 0, "the first good snapshot after am came back only arms")
+    compare(app.runAlerts.toasts.length, 0, "the first good snapshot after unlit came back only arms")
     compare(app.runAlerts.alertsArmed, true)
   }
 
@@ -608,13 +608,13 @@ TestCase {
   }
 
   // A3
-  function test_am_missing_through_app_disarms_run_alerts() {
+  function test_unlit_missing_through_app_disarms_run_alerts() {
     var app = openApp([runningIn("r1")], []); if (!app) return
     compare(app.runAlerts.alertsArmed, true)
     snapshot(app, missingReply())
     compare(app.runAlerts.alertsArmed, false)
     snapshot(app, listReply([escalatedIn("r1")], []))
-    compare(app.runAlerts.toasts.length, 0, "the first good snapshot after am came back only arms")
+    compare(app.runAlerts.toasts.length, 0, "the first good snapshot after unlit came back only arms")
     compare(app.runAlerts.alertsArmed, true)
   }
 
@@ -660,7 +660,7 @@ TestCase {
     compare(app.runControl.pending.r1, "pause")
     reply(app.runControl.controlRunners[0].current, ctlOk({ run_id: "r1", command: "pause", requested_at: "t1" }), 0)
     compare(app.runControl.controlRunners.length, 0)
-    compare(app.runControl.pending.r1, "pause", "am has it; a snapshot settles it")
+    compare(app.runControl.pending.r1, "pause", "unlit has it; a snapshot settles it")
     reply(app.runs.snapshotRunner.current,
           listReply([runEntry("r1", "started", true, tc.pA.root_path, [{ command: "pause", requested_at: "t1", handled_at: null }])], []), 0)
     compare(app.runControl.pending.r1, "pause", "not handled yet")
@@ -693,7 +693,7 @@ TestCase {
     var app = openApp([runningIn("r1")], []); if (!app) return
     compare(app.runControl.control("pause", "r1"), true)
     reply(app.runControl.controlRunners[0].current, ctlOk({ run_id: "r1", command: "pause", requested_at: "t1" }), 0)
-    var fail = { type: "AmFailed", message: "boom" }
+    var fail = { type: "UnlitFailed", message: "boom" }
     reply(app.runs.snapshotRunner.current,
           JSON.stringify({ ok: true, projects: [{ root: tc.pA.root_path, ok: false, error: fail },
                                                 { root: tc.pB.root_path, ok: false, error: fail }],
@@ -702,7 +702,7 @@ TestCase {
     compare(app.runControl.pending.r1, "pause", "a failed reply settles nothing")
     snapshot(app, missingReply())
     compare(app.runs.amStatus, "missing")
-    compare(app.runControl.pending.r1, "pause", "an AmMissing reply settles nothing")
+    compare(app.runControl.pending.r1, "pause", "an UnlitMissing reply settles nothing")
     snapshot(app, listReply([], []))
     compare(app.runControl.pending.r1, undefined, "the next ok reply shows the run gone and settles it")
   }
@@ -727,7 +727,7 @@ TestCase {
     reply(app.runControl.controlRunners[0].current, ctlOk({ run_id: "b1", command: "pause", requested_at: "t1" }), 0)
     var handled = runEntry("b1", "started", true, tc.pB.root_path, [{ command: "pause", requested_at: "t1", handled_at: "t1h" }])
     reply(app.runs.snapshotRunner.current,
-          JSON.stringify({ ok: true, projects: [{ root: tc.pA.root_path, ok: false, error: { type: "AmFailed", message: "boom" } },
+          JSON.stringify({ ok: true, projects: [{ root: tc.pA.root_path, ok: false, error: { type: "UnlitFailed", message: "boom" } },
                                                 { root: tc.pB.root_path, ok: true, runs: [handled] }],
                            data_dir: "/home/u/.local/share" }) + "\n", 0)
     compare(app.runs.amStatus, "ok")
@@ -1141,5 +1141,19 @@ TestCase {
     app.panelOpen = false
     compare(proc.running, false, "closing the panel stops it")
     compare(app.runOutput.followProc, null)
+  }
+
+  // A run's writes may not reach the board database file the board watches, so
+  // a nudge asks for the same debounced refetch a file change does.
+  function test_a_run_nudge_asks_for_a_board_refetch_while_the_board_is_followed() {
+    var app = make(); if (!app) return
+    app.panelOpen = true
+    app.board.watchTimer.stop()
+    app.runs.runsNudged(["r1"])
+    compare(app.board.watchTimer.running, true)
+    app.panelOpen = false
+    app.board.watchTimer.stop()
+    app.runs.runsNudged(["r1"])
+    compare(app.board.watchTimer.running, false, "nobody follows the board")
   }
 }

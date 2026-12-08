@@ -1,9 +1,9 @@
-"""runs-snapshot.py: am runs + am status fan-out, one JSON line on every path.
+"""runs-snapshot.py: unlit runs + unlit status fan-out, one JSON line on every path.
 
-Hermetic: a fake `am` lives on a temp PATH and serves, from FAKE_AM_DIR, the
-committed captures in tests/fixtures/am/ (a payload no capture holds is labelled
+Hermetic: a fake `unlit` lives on a temp PATH and serves, from FAKE_AM_DIR, the
+committed captures in tests/fixtures/unlit/ (a payload no capture holds is labelled
 `synthetic:`), appending each call's argv to calls.log; HOME and XDG_DATA_HOME
-are temp. The real `am` and real data are never touched.
+are temp. The real `unlit` and real data are never touched.
 """
 import importlib.util
 import json
@@ -18,9 +18,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..", "..", "..", "..")
 SCRIPT = os.path.join(ROOT, "core", "backend", "runs", "runs-snapshot.py")
 
-# The fake am logs its argv, then prints FAKE_AM_DIR/<name>.out verbatim and exits
+# The fake unlit logs its argv, then prints FAKE_AM_DIR/<name>.out verbatim and exits
 # with FAKE_AM_DIR/<name>.code (default 0), where <name> is "runs" or
-# "status-<run id>". A status fixture that does not exist behaves like real am for
+# "status-<run id>". A status fixture that does not exist behaves like real unlit for
 # an unknown run: an UnknownRunError envelope and exit 3.
 FAKE_AM = '''#!/usr/bin/env python3
 import json, os, sys
@@ -39,38 +39,38 @@ code = os.path.join(d, name + ".code")
 sys.exit(int(open(code).read()) if os.path.exists(code) else 0)
 '''
 
-FIXTURES = os.path.join(ROOT, "tests", "fixtures", "am")
-# synthetic: am error envelopes; no capture holds one.
+FIXTURES = os.path.join(ROOT, "tests", "fixtures", "unlit")
+# synthetic: unlit error envelopes; no capture holds one.
 UNKNOWN_RUN = {"error": {"message": "unknown run", "type": "UnknownRunError"}, "ok": False}
 REPO_DIR_ERROR = {"error": {"message": "not a git repository", "type": "RepoDirError"}, "ok": False}
 STATUS_CAPTURES = {"started": "status-started.json", "done": "status-done.json",
                    "escalated": "status-escalated.json"}
-NEWER_AM = "the plugin needs the newer am"
+NEWER_AM = "the plugin needs the newer unlit"
 ALL = ["runs", "--all-projects", "--limit", "200"]
 USAGE = "usage: runs-snapshot.py [<project_root> | --run RUN]"
 
 
 def FILTER(root):
-    """The `am runs` argv of the project filter."""
+    """The `unlit runs` argv of the project filter."""
     return ["runs", "--repo-dir", root, "--limit", "200"]
 
 
 def STATUS(run_id):
-    """The `am status` argv for one run: never a --repo-dir."""
+    """The `unlit status` argv for one run: never a --repo-dir."""
     return ["status", run_id]
 
 
 def fixture(name):
-    """A fresh json.load of tests/fixtures/am/<name>, so an edit never reaches
+    """A fresh json.load of tests/fixtures/unlit/<name>, so an edit never reaches
     another call."""
     with open(os.path.join(FIXTURES, name)) as f:
         return json.load(f)
 
 
-# The captured `am runs` data; read only, for its as_of_seq and store_id.
+# The captured `unlit runs` data; read only, for its as_of_seq and store_id.
 RUNS_DATA = fixture("runs.json")["data"]
 DROP = object()
-# synthetic: as_of_seq values no am sends as a cursor.
+# synthetic: as_of_seq values no unlit sends as a cursor.
 BAD_SEQS = pytest.mark.parametrize(
     "seq", [DROP, None, -1, "989", True, 989.0],
     ids=["missing", "null", "negative", "string", "bool", "float"])
@@ -92,12 +92,12 @@ def write_exec(path, text):
 
 @pytest.fixture
 def world(tmp_path):
-    """A temp PATH with a fake am, its fixture dir, a temp HOME/XDG_DATA_HOME, and a
+    """A temp PATH with a fake unlit, its fixture dir, a temp HOME/XDG_DATA_HOME, and a
     project root whose name would break if it ever went through a shell."""
     bindir = tmp_path / "bin"
     bindir.mkdir()
-    write_exec(bindir / "am", FAKE_AM)
-    amdir = tmp_path / "am"
+    write_exec(bindir / "unlit", FAKE_AM)
+    amdir = tmp_path / "unlit"
     amdir.mkdir()
     home = tmp_path / "home"
     home.mkdir()
@@ -132,18 +132,18 @@ def run(world, args=None, drop=(), **extra):
 
 
 def runs_rows():
-    """The captured `am runs` rows, newest first: a started run, then a done one."""
+    """The captured `unlit runs` rows, newest first: a started run, then a done one."""
     return fixture("runs.json")["data"]["runs"]
 
 
 def status_envelope(name):
-    """A captured `am status` envelope without its top-level `_` keys."""
+    """A captured `unlit status` envelope without its top-level `_` keys."""
     return {k: v for k, v in fixture(name).items() if not k.startswith("_")}
 
 
 def row_for(run_id, status):
     """synthetic: a test-local run id, and for a status other than started, done
-    or escalated a value no capture has, set on a copy of a real `am runs` row
+    or escalated a value no capture has, set on a copy of a real `unlit runs` row
     (the started row, the escalated run's row, or else the done row)."""
     if status == "escalated":
         row = fixture("status-escalated.json")["_am_runs_row"]
@@ -156,7 +156,7 @@ def row_for(run_id, status):
 
 def status_for(run_id, status):
     """synthetic: the same edits as row_for, set on a copy of the matching
-    captured `am status` data (status-done for a status no capture has)."""
+    captured `unlit status` data (status-done for a status no capture has)."""
     data = status_envelope(STATUS_CAPTURES.get(status, "status-done.json"))["data"]
     data["run"]["id"] = run_id
     data["run"]["status"] = status
@@ -164,7 +164,7 @@ def status_for(run_id, status):
 
 
 def set_runs(world, runs, drop=(), **edits):
-    """`am runs` serves the captured envelope without `_note`, its runs replaced
+    """`unlit runs` serves the captured envelope without `_note`, its runs replaced
     by `runs`, the `drop` keys removed from its data and `edits` set on it
     (synthetic: whenever drop or edits are given or runs is not the captured list)."""
     envelope = {k: v for k, v in fixture("runs.json").items() if not k.startswith("_")}
@@ -181,7 +181,7 @@ def set_status(world, run_id, data):
 
 
 def seed(world, runs):
-    """`am runs` lists `runs`; `am status` answers for every one of them."""
+    """`unlit runs` lists `runs`; `unlit status` answers for every one of them."""
     set_runs(world, runs)
     for r in runs:
         set_status(world, r["id"], status_for(r["id"], r["status"]))
@@ -204,7 +204,7 @@ def expected(run, data):
 
 
 def snapshot_out(world, entries):
-    """The list-mode success line for the captured `am runs` data."""
+    """The list-mode success line for the captured `unlit runs` data."""
     return {"ok": True, "as_of_seq": RUNS_DATA["as_of_seq"],
             "store_id": RUNS_DATA["store_id"], "runs": entries,
             "data_dir": str(world["data"])}
@@ -218,10 +218,10 @@ def load_helper():
     return module
 
 
-# --- empty state, usage, am missing, data_dir, catch-all --------------------
+# --- empty state, usage, unlit missing, data_dir, catch-all --------------------
 
 def test_no_runs_is_empty_state(world):
-    # synthetic: the captured am runs data with an empty run list.
+    # synthetic: the captured unlit runs data with an empty run list.
     set_runs(world, [])
     code, out = run(world)
     assert code == 0
@@ -243,7 +243,7 @@ def test_usage(world, args):
 
 
 def test_usage_before_am_lookup(world):
-    # Bad argv is Usage even when am is not installed: argv is checked first.
+    # Bad argv is Usage even when unlit is not installed: argv is checked first.
     empty = world["tmp"] / "empty-bin"
     empty.mkdir()
     code, out = run(world, ["--run"], PATH=str(empty))
@@ -252,17 +252,17 @@ def test_usage_before_am_lookup(world):
 
 
 @pytest.mark.parametrize("args", [[], ["--run", "R"]], ids=["list", "run"])
-def test_am_missing(world, args):
+def test_unlit_missing(world, args):
     empty = world["tmp"] / "empty-bin"
     empty.mkdir()
     code, out = run(world, args, PATH=str(empty))
     assert code == 1
-    assert out == {"ok": False, "error": {"type": "AmMissing", "message": "am is not installed."}}
+    assert out == {"ok": False, "error": {"type": "UnlitMissing", "message": "unlit is not installed."}}
 
 
 @pytest.mark.parametrize("case", ["absolute", "unset", "relative", "empty"])
 def test_data_dir(world, case):
-    # synthetic: the captured am runs data with an empty run list.
+    # synthetic: the captured unlit runs data with an empty run list.
     set_runs(world, [])
     fallback = str(world["home"] / ".local" / "share")
     if case == "absolute":
@@ -282,9 +282,9 @@ def test_data_dir(world, case):
 
 
 def test_unexpected_failure_is_helper_error(world):
-    # An am that cannot be executed at all: subprocess raises, guarded() must
+    # An unlit that cannot be executed at all: subprocess raises, guarded() must
     # still print exactly one JSON line.
-    write_exec(world["bin"] / "am", "#!/nonexistent/interpreter\n")
+    write_exec(world["bin"] / "unlit", "#!/nonexistent/interpreter\n")
     code, out = run(world)
     assert code == 1
     assert out["ok"] is False
@@ -292,10 +292,10 @@ def test_unexpected_failure_is_helper_error(world):
     assert out["error"]["message"].startswith("The runs snapshot failed: ")
 
 
-def test_am_timeout_is_helper_error(world, monkeypatch, capsys):
-    # An am that hangs is cut off after AM_TIMEOUT and reported as HelperError
+def test_unlit_timeout_is_helper_error(world, monkeypatch, capsys):
+    # An unlit that hangs is cut off after AM_TIMEOUT and reported as HelperError
     # (shortened here so the test does not wait the real 60 s).
-    write_exec(world["bin"] / "am", "#!/usr/bin/env python3\nimport time\ntime.sleep(10)\n")
+    write_exec(world["bin"] / "unlit", "#!/usr/bin/env python3\nimport time\ntime.sleep(10)\n")
     helper = load_helper()
     monkeypatch.setattr(helper, "AM_TIMEOUT", 0.5)
     for key, value in env_for(world).items():
@@ -309,11 +309,11 @@ def test_am_timeout_is_helper_error(world, monkeypatch, capsys):
     assert out["error"]["type"] == "HelperError"
 
 
-def test_am_does_not_inherit_stdin(world):
-    # The helper's stdin is an open pipe that never sends EOF. An am that reads
+def test_unlit_does_not_inherit_stdin(world):
+    # The helper's stdin is an open pipe that never sends EOF. An unlit that reads
     # stdin must get EOF at once (stdin is /dev/null), not block on that pipe.
-    # synthetic: the captured am runs data with an empty run list.
-    write_exec(world["bin"] / "am",
+    # synthetic: the captured unlit runs data with an empty run list.
+    write_exec(world["bin"] / "unlit",
                "#!/usr/bin/env python3\nimport json, sys\nsys.stdin.read()\n"
                "print(json.dumps({'ok': True, 'data': {'as_of_seq': %d, 'runs': [], "
                "'store_id': %r}}))\n" % (RUNS_DATA["as_of_seq"], RUNS_DATA["store_id"]))
@@ -325,7 +325,7 @@ def test_am_does_not_inherit_stdin(world):
     except subprocess.TimeoutExpired:
         p.kill()
         p.wait()
-        pytest.fail("am blocked reading the helper's stdin")
+        pytest.fail("unlit blocked reading the helper's stdin")
     finally:
         p.stdin.close()
     lines = p.stdout.read().splitlines()
@@ -358,7 +358,7 @@ def test_fake_am_serves_the_captures(world):
     want = status_envelope("status-escalated.json")
     want["data"]["run"]["id"] = "e1"
     assert served == want
-    # Every row_for row, capture status or not, has a real am runs row's 13 keys,
+    # Every row_for row, capture status or not, has a real unlit runs row's 13 keys,
     # `project` among them.
     keys = set(runs[0])
     assert len(keys) == 13
@@ -450,7 +450,7 @@ def test_terminal_set_pinned(world, status, kept):
 
 
 def test_canceled_spelling_reported_verbatim(world):
-    # Both spellings pass through as am printed them: no rewriting either way.
+    # Both spellings pass through as unlit printed them: no rewriting either way.
     runs = [row_for("c1", "canceled"), row_for("c2", "cancelled")]
     seed(world, runs)
     code, out = run(world)
@@ -521,13 +521,13 @@ def test_status_without_as_of_seq_is_schema_mismatch(world, seq):
     assert calls(world) == [ALL, STATUS(runs[0]["id"]), STATUS(runs[1]["id"])]
 
 
-# --- am errors and bad output --------------------------------------------------
+# --- unlit errors and bad output --------------------------------------------------
 
 @pytest.mark.parametrize("envelope,exit_code,mode", [
     (UNKNOWN_RUN, 3, "all"), (REPO_DIR_ERROR, 0, "filter"),
 ])
-def test_am_error_envelope_passthrough_runs(world, envelope, exit_code, mode):
-    # The envelope's `ok` decides, not am's exit code: real `am runs --repo-dir`
+def test_unlit_error_envelope_passthrough_runs(world, envelope, exit_code, mode):
+    # The envelope's `ok` decides, not unlit's exit code: real `unlit runs --repo-dir`
     # exits 0 with ok:false for a RepoDirError.
     set_raw(world, "runs", json.dumps(envelope) + "\n", exit_code)
     root = str(world["proj"])
@@ -537,8 +537,8 @@ def test_am_error_envelope_passthrough_runs(world, envelope, exit_code, mode):
     assert calls(world) == [ALL if mode == "all" else FILTER(root)]
 
 
-def test_am_error_envelope_passthrough_status(world):
-    # The second run has no status fixture, so the fake am answers UnknownRunError,
+def test_unlit_error_envelope_passthrough_status(world):
+    # The second run has no status fixture, so the fake unlit answers UnknownRunError,
     # exit 3. The whole snapshot fails; no partial result is printed.
     runs = runs_rows()
     set_runs(world, runs)
@@ -549,7 +549,7 @@ def test_am_error_envelope_passthrough_status(world):
     assert calls(world) == [ALL, STATUS(runs[0]["id"]), STATUS(runs[1]["id"])]
 
 
-# synthetic: garbage and malformed `am runs` / `am status` output. The malformed
+# synthetic: garbage and malformed `unlit runs` / `unlit status` output. The malformed
 # run lists carry the capture's as_of_seq so they reach the run-list check.
 @pytest.mark.parametrize("target,text,exit_code", [
     ("runs", "not json\n", 0),
@@ -570,7 +570,7 @@ def test_am_error_envelope_passthrough_status(world):
         "data-not-object", "run-without-id", "run-without-status", "run-not-object",
         "run-empty-id", "run-id-not-string", "run-status-not-string",
         "status-data-not-object", "status-traceback"])
-def test_am_bad_output(world, target, text, exit_code):
+def test_unlit_bad_output(world, target, text, exit_code):
     if target == "runs":
         set_raw(world, "runs", text, exit_code)
     else:
@@ -580,8 +580,8 @@ def test_am_bad_output(world, target, text, exit_code):
     code, out = run(world)  # run() asserts exactly one JSON line
     assert code == 1
     assert out["ok"] is False
-    assert out["error"]["type"] == "AmBadOutput"
-    assert out["error"]["message"].startswith("am " + target)
+    assert out["error"]["type"] == "UnlitBadOutput"
+    assert out["error"]["message"].startswith("unlit " + target)
 
 
 # --- single run (--run RUN) ----------------------------------------------------
@@ -613,7 +613,7 @@ def test_single_run_id_is_one_argv_element(world):
 
 
 def test_single_run_unknown_is_passthrough(world):
-    # No status fixture for "nope": the fake am answers UnknownRunError, exit 3.
+    # No status fixture for "nope": the fake unlit answers UnknownRunError, exit 3.
     code, out = run(world, ["--run", "nope"])
     assert code == 1
     assert out == UNKNOWN_RUN
@@ -649,26 +649,26 @@ def test_single_run_without_as_of_seq_is_schema_mismatch(world, seq):
     assert calls(world) == [STATUS(run_id)]
 
 
-# synthetic: malformed `am status` output.
+# synthetic: malformed `unlit status` output.
 @pytest.mark.parametrize("text,exit_code", [
     ('{"ok": true, "data": [1]}\n', 0),
     ("Traceback (most recent call last):\n  boom\n", 1),
 ], ids=["status-data-not-object", "status-traceback"])
-def test_am_bad_output_single_run(world, text, exit_code):
+def test_unlit_bad_output_single_run(world, text, exit_code):
     set_raw(world, "status-R1", text, exit_code)
     code, out = run(world, ["--run", "R1"])
     assert code == 1
     assert out["ok"] is False
-    assert out["error"]["type"] == "AmBadOutput"
-    assert out["error"]["message"].startswith("am status")
+    assert out["error"]["type"] == "UnlitBadOutput"
+    assert out["error"]["message"].startswith("unlit status")
     assert calls(world) == [STATUS("R1")]
 
 
 # --- StoreBusyError ------------------------------------------------------------
 
-# synthetic: am's StoreBusyError envelope (the shape of am's error_envelope);
+# synthetic: unlit's StoreBusyError envelope (the shape of unlit's error_envelope);
 # no capture holds one.
-STORE_BUSY = {"error": {"message": "the am store is busy; try again",
+STORE_BUSY = {"error": {"message": "the unlit store is busy; try again",
                         "type": "StoreBusyError"}, "ok": False}
 
 

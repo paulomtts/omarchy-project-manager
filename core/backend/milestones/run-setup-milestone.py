@@ -95,10 +95,10 @@ def build_prompt(skill_text, rel_spec):
         + "\n\n## This run\n\n"
         + "The spec for this milestone is the file `" + rel_spec + "`, relative to the\n"
         + "current directory (the project root). Read it, apply the skill above, and\n"
-        + "create the milestone, its stories and its subtasks with `brd` here — `brd`\n"
+        + "create the milestone, its stories and its subtasks with `unlit` here — `unlit`\n"
         + "resolves the project from the current directory, so do not change directory.\n"
         + "Nothing else in the project may be modified: only cards are created.\n"
-        + "Finish by printing `brd tree <milestone id>` for the milestone you created.\n"
+        + "Finish by printing `unlit tree <milestone id>` for the milestone you created.\n"
     )
 
 
@@ -239,8 +239,8 @@ def main(argv):
         return fail("The spec file is outside the project.")
     if not os.path.isfile(spec_real):
         return fail("Spec file not found.")
-    if shutil.which("brd") is None:
-        return fail("brd is not installed.")
+    if shutil.which("unlit") is None:
+        return fail("unlit is not installed.")
     try:
         with open(PROMPT_FILE, encoding="utf-8") as f:
             skill_text = f.read()

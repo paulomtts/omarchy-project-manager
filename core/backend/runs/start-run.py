@@ -1,47 +1,47 @@
 #!/usr/bin/env python3
-"""Start a dispatch: `am run`, detached, and the id of the run it started.
+"""Start a dispatch: `unlit run`, detached, and the id of the run it started.
 
     start-run.py ROOT (milestone ID | story ID | card ID | board) [--base-branch B]
                  [--branch-prefix P] [--max-concurrent N] [--verify CMD]...
                  [--allow-no-verification]
 
-Spawns `am run (--milestone ID | --story ID | --card ID | --board) --repo-dir ROOT`,
+Spawns `unlit run (--milestone ID | --story ID | --card ID | --board) --repo-dir ROOT`,
 then the options given in a fixed order (--base-branch, --branch-prefix,
 --max-concurrent, every --verify pair in the order given, --allow-no-verification),
 as an argv list (no shell), ROOT made absolute. The target is a literal word:
 `story board` names the story "board". Every value is the next argument verbatim,
-even if it starts with `-`; am refuses bad ones itself. --dry-run, --detach and
+even if it starts with `-`; unlit refuses bad ones itself. --dry-run, --detach and
 --pretty are never sent.
 
 The child runs in ROOT, in its own session (so a signal to the helper's process
 group never reaches it), stdin /dev/null, stdout and stderr in a fresh log,
-<state>/omarchy-project-manager/am-runs/<UTC stamp>-<project>-<8 hex>.log (dir
+<state>/omarchy-project-manager/unlit-runs/<UTC stamp>-<project>-<8 hex>.log (dir
 0700, file 0600), <state> being XDG_STATE_HOME when absolute, else
-~/.local/state. am prints its envelope only when the run ends, so the helper
+~/.local/state. unlit prints its envelope only when the run ends, so the helper
 never blocks on it, signals it or ends it: the run outlives the helper, the
 panel and the shell. The helper only polls whether it has exited.
 
-For up to POLL_WINDOW seconds after the spawn it asks `am runs --repo-dir ROOT`
+For up to POLL_WINDOW seconds after the spawn it asks `unlit runs --repo-dir ROOT`
 every POLL_INTERVAL seconds for the run this launch started: a row with an id,
 started at or after the spawn (to the second), whose branch_prefix is the one
 given (for the board, also `<prefix>-<stem>`; any, when none was given) and, for
 a story, whose story_id is the story's ID, string for string; the earliest such
-row wins, on a tie the one listed last. A failing `am runs` is retried on the
+row wins, on a tie the one listed last. A failing `unlit runs` is retried on the
 next tick.
 
 Prints exactly one JSON line on EVERY path; pid, log and started_at are the
 child's pid, the absolute log path and the spawn time (YYYY-MM-DDTHH:MM:SSZ):
 - {"ok": true, "pid", "log", "started_at", "run_id": ID, "message": ""} when the
-  run was found (even if am has exited since);
+  run was found (even if unlit has exited since);
 - {"ok": true, "pid", "log", "started_at", "run_id": null, "message": "started,
-  run not visible yet"} when the window ended with am still running;
+  run not visible yet"} when the window ended with unlit still running;
 - {"ok": false, "error", "pid", "log", "started_at", "exit_code", "log_tail"}
-  when am exited before its run appeared: the error is am's own refusal (the
+  when unlit exited before its run appeared: the error is unlit's own refusal (the
   log's last non-empty line, if an {"ok": false, "error": {...}} envelope),
-  else {"type": "AmExited", ...}; log_tail is the end of the log;
-- {"ok": false, "error": {"type": "SpawnFailed", ...}, "log"} when am could not
-  be started (ROOT missing, am not executable); the log says why;
-- {"ok": false, "error": {"type": "AmMissing", ...}} when am is not on PATH;
+  else {"type": "UnlitExited", ...}; log_tail is the end of the log;
+- {"ok": false, "error": {"type": "SpawnFailed", ...}, "log"} when unlit could not
+  be started (ROOT missing, unlit not executable); the log says why;
+- {"ok": false, "error": {"type": "UnlitMissing", ...}} when unlit is not on PATH;
 - {"ok": false, "error": {"type": "HelperError", ...}} on any unexpected
   failure, with pid, log and started_at too if it came after the spawn;
 - {"ok": false, "error": {"type": "Usage", ...}} for any other command line.
@@ -72,13 +72,13 @@ POLL_INTERVAL = 0.5
 RUNS_TIMEOUT = 5
 TAIL_LINES = 20
 TAIL_CHARS = 2000
-LOG_DIR_NAME = "am-runs"
+LOG_DIR_NAME = "unlit-runs"
 STAMP = "%Y-%m-%dT%H:%M:%SZ"
 NOT_VISIBLE = "started, run not visible yet"
 
 
 class SpawnError(Exception):
-    """am could not be started; the message is the OS error's text."""
+    """unlit could not be started; the message is the OS error's text."""
 
 
 def failure(kind, message, code=0, **extra):
@@ -125,7 +125,7 @@ def parse(argv):
 
 
 def run_argv(root, target, ident, options):
-    """am's argv after the executable, in a fixed order whatever order the options came in."""
+    """unlit's argv after the executable, in a fixed order whatever order the options came in."""
     argv = ["run", "--board"] if target == "board" else ["run", "--" + target, ident]
     argv += ["--repo-dir", root]
     for flag in VALUED:
@@ -163,11 +163,11 @@ def utc_now():
     return datetime.datetime.now(datetime.timezone.utc)
 
 
-def list_runs(am, root):
-    """The rows of `am runs --repo-dir ROOT`, or [] when it gives none this tick
+def list_runs(unlit, root):
+    """The rows of `unlit runs --repo-dir ROOT`, or [] when it gives none this tick
     (a failure, a timeout, bad JSON, a refusal): the next tick asks again."""
     try:
-        proc = subprocess.run([am, "runs", "--repo-dir", root], capture_output=True,
+        proc = subprocess.run([unlit, "runs", "--repo-dir", root], capture_output=True,
                               encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL,
                               timeout=RUNS_TIMEOUT)
         envelope = json.loads(proc.stdout)
@@ -181,7 +181,7 @@ def list_runs(am, root):
 
 
 def matches(row, target, prefix, since, ident=None):
-    """Whether an `am runs` row can be the run this launch started: it has an id,
+    """Whether an `unlit runs` row can be the run this launch started: it has an id,
     started at or after `since`, carries the prefix given (the board's runs may
     carry `<prefix>-<stem>`; with no prefix given, any) and, for a story launch,
     carries a string story_id equal to `ident`. Other targets ignore story_id."""
@@ -203,7 +203,7 @@ def matches(row, target, prefix, since, ident=None):
 
 def find_run(rows, target, prefix, since, ident=None):
     """The id of the earliest matching row (on a tie, the one listed last: the
-    oldest in am's newest-first order), else None."""
+    oldest in unlit's newest-first order), else None."""
     best = None
     for row in rows:
         if matches(row, target, prefix, since, ident):
@@ -213,19 +213,19 @@ def find_run(rows, target, prefix, since, ident=None):
     return best[1] if best else None
 
 
-def spawn(am, argv, root, log):
-    """(proc, started) of the detached `am run`. started is the UTC time just before
-    the spawn, floored to the second as am stamps its runs, so a run am stamps in
+def spawn(unlit, argv, root, log):
+    """(proc, started) of the detached `unlit run`. started is the UTC time just before
+    the spawn, floored to the second as unlit stamps its runs, so a run unlit stamps in
     the same second still counts as started at or after it."""
     fd = os.open(log, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     try:
         os.fchmod(fd, 0o600)
         started = utc_now().replace(microsecond=0)
         try:
-            proc = subprocess.Popen([am, *argv], cwd=root, stdin=subprocess.DEVNULL, stdout=fd,
+            proc = subprocess.Popen([unlit, *argv], cwd=root, stdin=subprocess.DEVNULL, stdout=fd,
                                     stderr=subprocess.STDOUT, start_new_session=True)
         except OSError as e:
-            os.write(fd, ("start-run: could not start am: " + str(e) + "\n").encode("utf-8", "replace"))
+            os.write(fd, ("start-run: could not start unlit: " + str(e) + "\n").encode("utf-8", "replace"))
             raise SpawnError(str(e)) from e
         return proc, started
     finally:
@@ -238,14 +238,14 @@ def read_log(path):
 
 
 def log_tail(text):
-    """The end of the log, where am's refusal or a crash names its cause: at most
+    """The end of the log, where unlit's refusal or a crash names its cause: at most
     TAIL_LINES lines, and of those at most TAIL_CHARS characters."""
     lines = text.rstrip().splitlines()[-TAIL_LINES:]
     return "\n".join(lines)[-TAIL_CHARS:]
 
 
 def refusal_of(text):
-    """am's own error object when the log's last non-empty line is its refusal
+    """unlit's own error object when the log's last non-empty line is its refusal
     envelope ({"ok": false, "error": {...}}), else None."""
     lines = [line for line in text.splitlines() if line.strip()]
     if not lines:
@@ -261,25 +261,25 @@ def refusal_of(text):
 
 
 def early_exit(proc, launch):
-    """am exited before its run appeared: its refusal if it printed one (a
-    ClaimedError, a missing milestone, missing verification), else AmExited."""
+    """unlit exited before its run appeared: its refusal if it printed one (a
+    ClaimedError, a missing milestone, missing verification), else UnlitExited."""
     code = proc.returncode
     text = read_log(launch["log"])
-    error = refusal_of(text) or {"type": "AmExited", "message":
-                                 "am run exited " + str(code) + " before its run appeared."}
+    error = refusal_of(text) or {"type": "UnlitExited", "message":
+                                 "unlit run exited " + str(code) + " before its run appeared."}
     return emit({"ok": False, "error": error, **launch, "exit_code": code,
                  "log_tail": log_tail(text)})
 
 
-def watch(proc, am, root, target, ident, prefix, launch, started, deadline):
-    """Tick every POLL_INTERVAL until the run appears, am exits or the window ends;
-    one last tick runs at or after the deadline. Whether am has exited is read
-    before `am runs` is asked: an exit seen first means its row, if any, was
+def watch(proc, unlit, root, target, ident, prefix, launch, started, deadline):
+    """Tick every POLL_INTERVAL until the run appears, unlit exits or the window ends;
+    one last tick runs at or after the deadline. Whether unlit has exited is read
+    before `unlit runs` is asked: an exit seen first means its row, if any, was
     already written, so an exit during the query is never taken for an early exit."""
     while True:
         last = time.monotonic() >= deadline
         exited = proc.poll() is not None
-        run_id = find_run(list_runs(am, root), target, prefix, started, ident)
+        run_id = find_run(list_runs(unlit, root), target, prefix, started, ident)
         if run_id is not None:
             return emit({"ok": True, **launch, "run_id": run_id, "message": ""})
         if exited:
@@ -294,19 +294,19 @@ def main(argv, launch):
     if parsed is None:
         return failure("Usage", USAGE, 2)
     root, target, ident, options = parsed
-    # am run starts in ROOT, so a relative --repo-dir would name ROOT/ROOT to it.
+    # unlit run starts in ROOT, so a relative --repo-dir would name ROOT/ROOT to it.
     root = os.path.abspath(root)
-    am = shutil.which("am")
-    if am is None:
-        return failure("AmMissing", "am is not installed.")
+    unlit = shutil.which("unlit")
+    if unlit is None:
+        return failure("UnlitMissing", "unlit is not installed.")
     log = log_path(root)
     try:
-        proc, started = spawn(am, run_argv(root, target, ident, options), root, log)
+        proc, started = spawn(unlit, run_argv(root, target, ident, options), root, log)
     except SpawnError as e:
-        return failure("SpawnFailed", "Could not start am run: " + str(e), log=log)
+        return failure("SpawnFailed", "Could not start unlit run: " + str(e), log=log)
     deadline = time.monotonic() + POLL_WINDOW
     launch.update({"pid": proc.pid, "log": log, "started_at": started.strftime(STAMP)})
-    return watch(proc, am, root, target, ident, options.get("--branch-prefix"), launch, started,
+    return watch(proc, unlit, root, target, ident, options.get("--branch-prefix"), launch, started,
                  deadline)
 
 

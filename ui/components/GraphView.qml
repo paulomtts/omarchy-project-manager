@@ -29,7 +29,7 @@ Item {
   // of the story view, empty in the milestone view.
   property var groupEdges: []
   property string cursorId: ""
-  // ---- am run marks (5.3), handed in by GraphScreen, which reads the run
+  // ---- unlit run marks (5.3), handed in by GraphScreen, which reads the run
   // store: this view has no `app`. By card id -- runMarks: Runs.cardRunState,
   // runRollups: Runs.rollup -- plus the subtask pips to ring and whether the run
   // data is stale (drawn dimmed). A missing or inherited id draws nothing.
@@ -540,7 +540,7 @@ Item {
           }
         }
 
-        // The milestone's am run rollup; hides itself without one.
+        // The milestone's unlit run rollup; hides itself without one.
         UI.RunRollupBar {
           theme: view.theme
           rollup: view.runRollupOf(node.entry.id)
@@ -628,7 +628,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             model: storyNode.entry.pips || []
             more: storyNode.entry.morePips || 0
-            // The subtasks an am run is working on right now.
+            // The subtasks an unlit run is working on right now.
             ringedIds: view.runRinged
             // The section hides the whole view; a delegate inside the canvas is
             // not always told, so the verdict is handed down explicitly and the
@@ -649,7 +649,7 @@ Item {
           }
         }
 
-        // The story's am run rollup; hides itself without one.
+        // The story's unlit run rollup; hides itself without one.
         UI.RunRollupBar {
           theme: view.theme
           rollup: view.runRollupOf(storyNode.entry.id)

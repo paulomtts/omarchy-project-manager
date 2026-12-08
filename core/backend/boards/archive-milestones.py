@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Archive milestones: `brd update <id> --status archived`, once per id.
+"""Archive milestones: `unlit update <id> --status archived`, once per id.
 
     archive-milestones.py <root_path> <id> [<id> ...]
 
 Only the ids passed are touched, and only the card itself -- never its children.
-The caller decides which milestones qualify; brd has no atomic guard, so nothing
+The caller decides which milestones qualify; unlit has no atomic guard, so nothing
 is re-checked here. A failure for one id does not stop the others.
 
 Prints one JSON line -- {"ok": bool, "results": [{"id", "ok", "error"?}]} -- and
@@ -26,12 +26,12 @@ def archive_one(card_id, cwd):
     if card_id.startswith("-"):
         return {"id": card_id, "ok": False, "error": "not a card id"}
     try:
-        proc = subprocess.run(["brd", "update", card_id, "--status", "archived"], cwd=cwd,
+        proc = subprocess.run(["unlit", "update", card_id, "--status", "archived"], cwd=cwd,
                               capture_output=True, text=True, timeout=TIMEOUT_SECONDS)
     except FileNotFoundError:
-        return {"id": card_id, "ok": False, "error": "brd was not found on PATH"}
+        return {"id": card_id, "ok": False, "error": "unlit was not found on PATH"}
     except subprocess.TimeoutExpired:
-        return {"id": card_id, "ok": False, "error": "brd timed out"}
+        return {"id": card_id, "ok": False, "error": "unlit timed out"}
     try:
         payload = json.loads(proc.stdout)
     except ValueError:
@@ -41,7 +41,7 @@ def archive_one(card_id, cwd):
     message = ""
     if isinstance(payload, dict) and isinstance(payload.get("error"), dict):
         message = str(payload["error"].get("message") or "")
-    message = message or (proc.stderr or proc.stdout or "").strip() or "brd update failed"
+    message = message or (proc.stderr or proc.stdout or "").strip() or "unlit update failed"
     return {"id": card_id, "ok": False, "error": message}
 
 

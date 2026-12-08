@@ -150,7 +150,7 @@ TestCase {
   function test_is_closed_status_names_the_statuses_brd_has_closed() {
     compare(Board.isClosedStatus("merged"), true)
     compare(Board.isClosedStatus("canceled"), true)
-    compare(Board.isClosedStatus("archived"), true, "should brd ever report it")
+    compare(Board.isClosedStatus("archived"), true, "should unlit ever report it")
     var open = ["todo", "in_progress", "done", "blocked", "cancelled", "", null, undefined, 5, {}]
     for (var i = 0; i < open.length; i++)
       compare(Board.isClosedStatus(open[i]), false, "open " + i)

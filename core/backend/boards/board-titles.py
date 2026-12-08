@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
-"""One project's card titles, from `brd tree`.
+"""One project's card titles, from `unlit tree`.
 
     board-titles.py ROOT
 
 ROOT is non-empty and does not start with -; any other argv is a Usage error
-(exit 2) and brd is not run. ROOT must be an existing directory, else
-RootMissing and brd is not run. Runs `brd tree` once, as an argv list, with
-cwd ROOT, stdin /dev/null and a TIMEOUT_SECONDS bound. Never writes; brd's
+(exit 2) and unlit is not run. ROOT must be an existing directory, else
+RootMissing and unlit is not run. Runs `unlit tree` once, as an argv list, with
+cwd ROOT, stdin /dev/null and a TIMEOUT_SECONDS bound. Never writes; unlit's
 database is never read.
 
 Prints exactly one JSON line on EVERY path:
 {"ok": true, "titles": {<card id>: <title>}} for every card at any depth,
-or brd's own ok:false envelope unchanged, whatever brd's exit code,
+or unlit's own ok:false envelope unchanged, whatever unlit's exit code,
 or {"ok": false, "error": {"type", "message"}} with type Usage, RootMissing,
-BrdMissing, HelperError (brd tree timed out, or any other unexpected
-failure) or BrdBadOutput (stdout not a JSON object; ok neither true nor
+UnlitMissing, HelperError (unlit tree timed out, or any other unexpected
+failure) or UnlitBadOutput (stdout not a JSON object; ok neither true nor
 false; ok true with a non-zero exit; data not a list; a card at any depth not
 an object, its id not a non-empty string, its title not a string, or its
 children present, not null and not a list). Exit 0 ok, 1 failure, 2 usage.
@@ -75,32 +75,32 @@ def main(argv):
     if not os.path.isdir(root):
         return failure("RootMissing", "The project root is not an existing directory: " + root)
     try:
-        proc = subprocess.run(["brd", "tree"], cwd=root, stdin=subprocess.DEVNULL,
+        proc = subprocess.run(["unlit", "tree"], cwd=root, stdin=subprocess.DEVNULL,
                               capture_output=True, text=True, encoding="utf-8",
                               timeout=TIMEOUT_SECONDS)
     except FileNotFoundError:
-        return failure("BrdMissing", "brd is not installed.")
+        return failure("UnlitMissing", "unlit is not installed.")
     try:
         envelope = json.loads(proc.stdout)
     except ValueError:
-        return failure("BrdBadOutput", "brd tree did not print JSON (exit %d)." % proc.returncode)
+        return failure("UnlitBadOutput", "unlit tree did not print JSON (exit %d)." % proc.returncode)
     if not isinstance(envelope, dict):
-        return failure("BrdBadOutput", "brd tree printed JSON that is not an object.")
+        return failure("UnlitBadOutput", "unlit tree printed JSON that is not an object.")
     if envelope.get("ok") is False:
         return emit(envelope, 1)
     if envelope.get("ok") is not True:
-        return failure("BrdBadOutput", "brd tree printed an envelope whose ok is neither true nor false.")
+        return failure("UnlitBadOutput", "unlit tree printed an envelope whose ok is neither true nor false.")
     if proc.returncode != 0:
-        return failure("BrdBadOutput", "brd tree reported ok but exited with code %d." % proc.returncode)
+        return failure("UnlitBadOutput", "unlit tree reported ok but exited with code %d." % proc.returncode)
     titles = flatten_titles(envelope.get("data"))
     if titles is None:
-        return failure("BrdBadOutput", "brd tree printed cards that are not in the expected shape.")
+        return failure("UnlitBadOutput", "unlit tree printed cards that are not in the expected shape.")
     return emit({"ok": True, "titles": titles})
 
 
 def guarded(argv):
-    """main(argv), except that any exception but SystemExit - a brd tree past
-    TIMEOUT_SECONDS, a brd that cannot start - is a HelperError line."""
+    """main(argv), except that any exception but SystemExit - an unlit tree past
+    TIMEOUT_SECONDS, an unlit that cannot start - is a HelperError line."""
     try:
         return main(argv)
     except SystemExit:

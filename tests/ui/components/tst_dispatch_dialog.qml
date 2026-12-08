@@ -220,7 +220,7 @@ TestCase {
 
   function test_ready_shows_what_am_would_do() {
     var d = make()
-    compare(H.find(d, "dispatchPreviewHeading").text, "Preview  (am run --dry-run)")
+    compare(H.find(d, "dispatchPreviewHeading").text, "Preview  (unlit run --dry-run)")
     var summary = H.find(d, "dispatchSummary"), integrate = H.find(d, "dispatchIntegrate")
     verify(summary.visible, "the summary")
     compare(summary.text, "2 levels · 5 subtasks · 3 stories already done")
@@ -249,7 +249,7 @@ TestCase {
     var d = make({ preview: data.preview })
     var summary = H.find(d, "dispatchSummary")
     verify(summary.visible)
-    compare(summary.text, "am accepted the plan; it could not be summarised here")
+    compare(summary.text, "unlit accepted the plan; it could not be summarised here")
     verify(!H.find(d, "dispatchIntegrate").visible)
   }
 
@@ -265,8 +265,8 @@ TestCase {
 
   function test_the_preview_heading_names_the_dry_run_for_board_and_milestone_only_data() {
     return [
-      { tag: "board", level: "board", text: "Preview  (am run --dry-run)" },
-      { tag: "milestone", level: "milestone", text: "Preview  (am run --dry-run)" },
+      { tag: "board", level: "board", text: "Preview  (unlit run --dry-run)" },
+      { tag: "milestone", level: "milestone", text: "Preview  (unlit run --dry-run)" },
       { tag: "story", level: "story", text: "Preview" },
       { tag: "subtask", level: "subtask", text: "Preview" },
       { tag: "none", level: "", text: "Preview" }
@@ -321,9 +321,9 @@ TestCase {
   }
 
   function test_a_failed_launch_shows_the_exit_code_the_log_and_its_tail() {
-    var d = make({ dispatchState: "failed", error: "am exited before the run appeared", exitCode: 2,
+    var d = make({ dispatchState: "failed", error: "unlit exited before the run appeared", exitCode: 2,
                    logPath: "/tmp/x.log", logTail: "Traceback\nValueError: bad base" })
-    compare(H.find(d, "dispatchRefusal").text, "am exited before the run appeared")
+    compare(H.find(d, "dispatchRefusal").text, "unlit exited before the run appeared")
     verify(H.find(d, "dispatchRefusal").visible)
     verify(H.find(d, "dispatchExitCode").visible)
     compare(H.find(d, "dispatchExitCode").text, "Exit code 2")
@@ -352,7 +352,7 @@ TestCase {
   function test_a_twenty_line_tail_keeps_its_last_six_lines_and_the_buttons_in_the_card() {
     var lines = []
     for (var i = 1; i <= 20; i++) lines.push("line " + i)
-    var d = make({ dispatchState: "failed", error: "am exited", exitCode: 1, logPath: "/tmp/x.log",
+    var d = make({ dispatchState: "failed", error: "unlit exited", exitCode: 1, logPath: "/tmp/x.log",
                    logTail: lines.join("\n") })
     compare(H.find(d, "dispatchLogTail").text, "line 15\nline 16\nline 17\nline 18\nline 19\nline 20")
     var card = H.find(d, "dispatchCard"), cancel = H.find(d, "dispatchCancel")
@@ -366,13 +366,13 @@ TestCase {
                    storyTitle: "Control store", blockedText: "Blocked by 3.1 RunStore dispatch (done)" })
     var note = H.find(d, "dispatchSubtaskNote")
     verify(note.visible)
-    compare(note.text, "No preview: am has no dry run for one subtask")
+    compare(note.text, "No preview: unlit has no dry run for one subtask")
     verify(H.find(d, "dispatchStory").visible)
     compare(H.find(d, "dispatchStory").text, "Story   \"Control store\"")
     verify(H.find(d, "dispatchBlocked").visible)
     compare(H.find(d, "dispatchBlocked").text, "Blocked by 3.1 RunStore dispatch (done)")
     compare(H.find(d, "dispatchPreviewHeading").text, "Preview")
-    verify(!H.find(d, "dispatchSummary").visible, "no am summary for a subtask")
+    verify(!H.find(d, "dispatchSummary").visible, "no unlit summary for a subtask")
     compare(H.find(d, "dispatchStart").enabled, true)
   }
 
@@ -734,7 +734,7 @@ TestCase {
   // ---- the card's fit ---------------------------------------------------
 
   function test_the_buttons_stay_inside_the_card_with_four_commands_and_a_failure() {
-    var d = make({ dispatchState: "failed", error: "am exited before the run appeared", exitCode: 2,
+    var d = make({ dispatchState: "failed", error: "unlit exited before the run appeared", exitCode: 2,
                    logPath: "/tmp/x.log", logTail: "one\ntwo\nthree",
                    form: milestoneForm({ verify: ["a", "b", "c", "d"] }) })
     verify(H.find(d, "dispatchVerify3"), "four rows")
@@ -972,7 +972,7 @@ TestCase {
     return [
       { root: "/home/u/Code/omarchy-project-manager", name: "omarchy-project-manager", open: true,
         enabled: true, reason: "" },
-      { root: "/home/u/Code/agent-manager", name: "agent-manager", open: false, enabled: true, reason: "" },
+      { root: "/home/u/Code/unlit", name: "unlit", open: false, enabled: true, reason: "" },
       { root: "/home/u/Code/ori", name: "ori", open: false, enabled: true, reason: "" },
       { root: "/home/u/Code/py-ai-toolkit", name: "py-ai-toolkit", open: false, enabled: false,
         reason: "board unreachable: no .brd" }
@@ -998,7 +998,7 @@ TestCase {
   // back when the step leaves.
   function test_the_project_step_hides_the_form_steps_parts_data() {
     var refused = storyRefusal()
-    var failed = { dispatchState: "failed", error: "am exited before the run appeared", exitCode: 2,
+    var failed = { dispatchState: "failed", error: "unlit exited before the run appeared", exitCode: 2,
                    logPath: "/tmp/x.log", logTail: "Traceback" }
     var sub = { target: { level: "subtask", offered: true }, targetTitle: "Do it", preview: null,
                 storyTitle: "Control store", blockedText: "Blocked by 3.1 RunStore dispatch (done)" }
@@ -1227,7 +1227,7 @@ TestCase {
     keyClick(Qt.Key_Down)
     keyClick(data.key)
     compare(picks.count, 1)
-    compare(picks.signalArguments[0][0], "/home/u/Code/agent-manager")
+    compare(picks.signalArguments[0][0], "/home/u/Code/unlit")
     compare(cancels.count, 0)
     compare(starts.count, 0)
   }
@@ -1419,9 +1419,9 @@ TestCase {
 
   // 3
   function test_the_target_step_heads_the_card_with_back_and_cancel() {
-    var d = make({ step: "target", projectName: "agent-manager" })
+    var d = make({ step: "target", projectName: "unlit" })
     var heading = H.find(d, "dispatchHeading")
-    compare(heading.text, "Dispatch · 2 Target in agent-manager")
+    compare(heading.text, "Dispatch · 2 Target in unlit")
     verify(H.find(d, "dispatchBack").visible, "Back")
     verify(H.find(d, "dispatchBack").enabled, "Back is enabled")
     verify(H.find(d, "dispatchCancel").visible, "Cancel")
@@ -1529,7 +1529,7 @@ TestCase {
   // The dialog at the target step over targetFixture(); `over` replaces any
   // prop. The mouse is parked on the backdrop so no row is hovered.
   function targetStep(over) {
-    var d = make(Object.assign({ step: "target", targetRows: tc.targetFixture(), projectName: "agent-manager" },
+    var d = make(Object.assign({ step: "target", targetRows: tc.targetFixture(), projectName: "unlit" },
                                over || {}))
     mouseMove(d, 1, 1)
     return d

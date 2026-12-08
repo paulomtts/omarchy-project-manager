@@ -6,7 +6,7 @@ the prompt is the LAST argv element (either the command's positional prompt or t
 value of its prompt option); no adapter needs stdin, so the runner can close it.
 
 `restricted` is True only when the agent can be limited to reading the project plus
-running `brd` (a spec is untrusted text the agent follows). Everything else runs with
+running `unlit`'s board commands (a spec is untrusted text the agent follows). Everything else runs with
 full auto-approval and says so in `note`, which the dialog shows next to the name.
 
 Each adapter carries the exact `--help` lines that justify its argv in `help`. An agent
@@ -32,7 +32,12 @@ class Adapter:
 
 
 FULL = "runs with full auto-approval"
-RESTRICTED = "restricted to reading the project and running brd"
+RESTRICTED = "restricted to reading the project and running unlit's board commands"
+
+# `unlit` is also the run engine (`unlit run --verify CMD` runs CMD), so the
+# allow-list names board commands one by one and never `unlit *`.
+BOARD_COMMANDS = ("tree", "list", "show", "next", "add", "update", "block", "unblock")
+ALLOWED_TOOLS = " ".join(["Read", "Glob", "Grep"] + ["Bash(unlit %s *)" % c for c in BOARD_COMMANDS])
 
 ADAPTERS = {
     # claude 2.1.280 — `claude --help`:
@@ -44,7 +49,7 @@ ADAPTERS = {
     #    tool names to allow (e.g. "Bash(git *) Edit")"
     #   "--no-session-persistence  Disable session persistence ... (only works with --print)"
     "claude": Adapter(
-        ["claude", "--allowedTools", "Read Glob Grep Bash(brd *)",
+        ["claude", "--allowedTools", ALLOWED_TOOLS,
          "--permission-mode", "dontAsk", "--no-session-persistence", "-p"],
         True, RESTRICTED,
         "claude --help: -p/--print; --permission-mode dontAsk; "
@@ -56,7 +61,7 @@ ADAPTERS = {
     #   "--dangerously-bypass-approvals-and-sandbox  Skip all confirmation prompts and
     #    execute commands without sandboxing."
     #   "--skip-git-repo-check  Allow running Codex outside a Git repository"
-    # (the sandboxed modes cannot write brd's database outside the workspace, and
+    # (the sandboxed modes cannot write unlit's database outside the workspace, and
     # `codex exec` has no tool allow-list, so the run is unrestricted.)
     "codex": Adapter(
         ["codex", "exec", "--dangerously-bypass-approvals-and-sandbox",
@@ -94,7 +99,7 @@ ADAPTERS = {
     #   "--print, -p  Non-interactive mode: process prompt and exit"
     #   "--tools, -t <tools>  Comma-separated allowlist of tool names to enable"
     #   "--  End option parsing; treat remaining arguments as messages/files"
-    # (the allow-list can drop write/edit but `bash` cannot be narrowed to brd, so the
+    # (the allow-list can drop write/edit but `bash` cannot be narrowed to unlit, so the
     # run is not "restricted" in this table's sense.)
     "pi": Adapter(
         ["pi", "-p", "--tools", "read,grep,find,ls,bash", "--"],

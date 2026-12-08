@@ -9,7 +9,7 @@ import "../../core/domain/compat.js" as Compat
 // Why a stopped run stopped, for Run detail, top to bottom: "Why it stopped";
 // the headline (the state's glyph, Runs.stopReport's headline, the card as
 // "#<first 8>" with its story's title, and a dead run's phase), urgent for
-// escalated and dead; the detail; a dead run's "Last heartbeat <age> ago"; am's
+// escalated and dead; the detail; a dead run's "Last heartbeat <age> ago"; unlit's
 // note (a heading with its local time, then one indented "<key>  <value>" line
 // per field); the parked cards; the Open card and Relaunch buttons; and the
 // reasons of the shown disabled buttons, written out because a disabled shell
@@ -92,10 +92,10 @@ Column {
     return line
   }
 
-  // "am's note", with " · HH:mm" (local) when createdAt parses.
+  // "unlit's note", with " · HH:mm" (local) when createdAt parses.
   function noteHeadingOf(n) {
     var at = block.isObject(n) ? block.textOf(n.createdAt) : ""
-    return isFinite(Date.parse(at)) ? "am's note · " + Qt.formatTime(new Date(at), "hh:mm") : "am's note"
+    return isFinite(Date.parse(at)) ? "unlit's note · " + Qt.formatTime(new Date(at), "hh:mm") : "unlit's note"
   }
 
   function fieldText(f) { return block.isObject(f) ? block.textOf(f.key) + "  " + block.textOf(f.value) : "" }

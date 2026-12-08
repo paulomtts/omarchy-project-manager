@@ -22,10 +22,10 @@ TestCase {
     return { buffer: buffer, kinds: kinds }
   }
 
-  // Every non-empty line of tests/fixtures/am/<name>, JSON-parsed.
+  // Every non-empty line of tests/fixtures/unlit/<name>, JSON-parsed.
   function jsonLines(name) {
     var xhr = new XMLHttpRequest()
-    xhr.open("GET", Qt.resolvedUrl("../../fixtures/am/" + name), false)
+    xhr.open("GET", Qt.resolvedUrl("../../fixtures/unlit/" + name), false)
     xhr.send()
     var rows = xhr.responseText.split("\n")
     var out = []
@@ -174,7 +174,7 @@ TestCase {
 
   function test_fold_refusal() {
     var held = LS.foldLine(LS.emptyBuffer(1000), chunk(0, "a\nbc")).buffer
-    // synthetic: am's refusal envelope arriving after output.
+    // synthetic: unlit's refusal envelope arriving after output.
     var r = LS.foldLine(held, { ok: false, error: { type: "UnknownAttemptError", message: "m" } })
     compare(r.kind, "refusal")
     compare(r.buffer, held)

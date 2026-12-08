@@ -1,9 +1,9 @@
-"""dispatch-preview.py: an `am run --dry-run` passthrough and the repo's default
+"""dispatch-preview.py: an `unlit run --dry-run` passthrough and the repo's default
 branch, one JSON line on every path.
 
-Hermetic: a fake `am` lives on a temp PATH and serves hand-written fixtures from
+Hermetic: a fake `unlit` lives on a temp PATH and serves hand-written fixtures from
 FAKE_AM_DIR, appending each call's argv to calls.log; HOME and XDG_DATA_HOME are
-temp. The real `am` and real data are never touched.
+temp. The real `unlit` and real data are never touched.
 """
 import importlib.util
 import json
@@ -18,10 +18,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..", "..", "..", "..")
 SCRIPT = os.path.join(ROOT, "core", "backend", "runs", "dispatch-preview.py")
 
-# The fake am logs its argv, then (keyed on the subcommand, so "run") writes
+# The fake unlit logs its argv, then (keyed on the subcommand, so "run") writes
 # FAKE_AM_DIR/run.err to stderr if present, prints FAKE_AM_DIR/run.out verbatim
 # and exits with FAKE_AM_DIR/run.code (default 0). Fixtures are copied as bytes,
-# so they may hold invalid UTF-8. A missing .out fixture behaves like real am for
+# so they may hold invalid UTF-8. A missing .out fixture behaves like real unlit for
 # an unknown milestone: a MilestoneNotFoundError envelope and exit 3.
 FAKE_AM = '''#!/usr/bin/env python3
 import json, os, sys
@@ -50,7 +50,7 @@ USAGE_LINE = {"ok": False, "error": {"type": "Usage", "message":
               " [--branch-prefix P] [--max-concurrent N] [--verify CMD]..."
               " [--allow-no-verification] | dispatch-preview.py --defaults ROOT"}}
 
-# Recorded shapes of `am run --dry-run` data. Opaque to the helper: it must pass
+# Recorded shapes of `unlit run --dry-run` data. Opaque to the helper: it must pass
 # them through untouched (previewSummary in runs.js reads them).
 MILESTONE_PLAN = {"ok": True, "data": {
     "max_concurrent": 4,
@@ -93,11 +93,11 @@ def write_exec(path, text):
 
 @pytest.fixture
 def world(tmp_path):
-    """A temp PATH with a fake am, its fixture dir, and a temp HOME/XDG_DATA_HOME."""
+    """A temp PATH with a fake unlit, its fixture dir, and a temp HOME/XDG_DATA_HOME."""
     bindir = tmp_path / "bin"
     bindir.mkdir()
-    write_exec(bindir / "am", FAKE_AM)
-    amdir = tmp_path / "am"
+    write_exec(bindir / "unlit", FAKE_AM)
+    amdir = tmp_path / "unlit"
     amdir.mkdir()
     home = tmp_path / "home"
     home.mkdir()
@@ -126,7 +126,7 @@ def run(world, args, **extra):
 
 
 def set_raw(world, text, code=0, stderr=None):
-    """am run prints `text` (str or bytes), writes `stderr` and exits `code`."""
+    """unlit run prints `text` (str or bytes), writes `stderr` and exits `code`."""
     out = world["am"] / "run.out"
     out.write_bytes(text if isinstance(text, bytes) else text.encode())
     (world["am"] / "run.code").write_text(str(code))
@@ -163,7 +163,7 @@ def one_line(capsys):
     return json.loads(lines[0])
 
 
-# --- am argv -----------------------------------------------------------------
+# --- unlit argv -----------------------------------------------------------------
 
 def test_milestone_argv(world):
     set_envelope(world, MILESTONE_PLAN)
@@ -275,9 +275,9 @@ def test_board_with_branch_prefix(world):
 
 
 def test_environment_passed_to_am(world):
-    # am keeps its data under XDG_DATA_HOME/HOME, so it must see the helper's own;
+    # unlit keeps its data under XDG_DATA_HOME/HOME, so it must see the helper's own;
     # its cwd is the helper's too.
-    write_exec(world["bin"] / "am",
+    write_exec(world["bin"] / "unlit",
                "#!/usr/bin/env python3\nimport json, os\n"
                "with open(os.path.join(os.environ['FAKE_AM_DIR'], 'env.json'), 'w') as f:\n"
                "    json.dump({'HOME': os.environ.get('HOME'),"
@@ -336,7 +336,7 @@ def test_story_plan_passthrough(world):
 
 
 def test_default_fake_refusal(world):
-    # No run.out: the fake answers like real am for an unknown milestone.
+    # No run.out: the fake answers like real unlit for an unknown milestone.
     code, out = run(world, ["/p", "milestone", "nope"])
     assert code == 0
     assert out == NOT_FOUND
@@ -344,7 +344,7 @@ def test_default_fake_refusal(world):
 
 
 def test_ok_true_with_nonzero_exit_still_envelope(world):
-    # The envelope's ok decides, not am's exit code; stderr never reaches stdout.
+    # The envelope's ok decides, not unlit's exit code; stderr never reaches stdout.
     set_raw(world, json.dumps(BOARD_PLAN) + "\n", code=1, stderr="warning: noisy\n")
     code, out = run(world, ["/p", "board"])
     assert code == 0
@@ -360,13 +360,13 @@ def test_non_utf8_output_still_one_line(world):
     set_raw(world, b"", code=2, stderr=b"Error: bad \xff value\n")
     code, out = run(world, ["/p", "board"])
     assert code == 0
-    assert out == {"ok": False, "error": {"type": "AmFailed", "message": "Error: bad \ufffd value"}}
+    assert out == {"ok": False, "error": {"type": "UnlitFailed", "message": "Error: bad \ufffd value"}}
 
 
-def test_am_does_not_inherit_stdin(world):
-    # The helper's stdin is an open pipe that never sends EOF. An am that reads
+def test_unlit_does_not_inherit_stdin(world):
+    # The helper's stdin is an open pipe that never sends EOF. An unlit that reads
     # stdin must get EOF at once (stdin is /dev/null), not block on that pipe.
-    write_exec(world["bin"] / "am",
+    write_exec(world["bin"] / "unlit",
                "#!/usr/bin/env python3\nimport json, sys\nsys.stdin.read()\n"
                "print(json.dumps({'ok': True, 'data': {'board': True, 'levels': []}}))\n")
     p = subprocess.Popen([sys.executable, SCRIPT, "/p", "board"], stdin=subprocess.PIPE,
@@ -377,7 +377,7 @@ def test_am_does_not_inherit_stdin(world):
     except subprocess.TimeoutExpired:
         p.kill()
         p.wait()
-        pytest.fail("am blocked reading the helper's stdin")
+        pytest.fail("unlit blocked reading the helper's stdin")
     finally:
         p.stdin.close()
     lines = p.stdout.read().splitlines()
@@ -390,47 +390,47 @@ def test_am_does_not_inherit_stdin(world):
 
 # --- failures --------------------------------------------------------------------
 
-def test_am_failed_stderr_tail(world):
+def test_unlit_failed_stderr_tail(world):
     # click's own rejections (missing --branch-prefix, --max-concurrent 0) print no
     # envelope, only a usage box on stderr: the tail is the message.
     stderr = "".join("line %d\n" % i for i in range(30))
     set_raw(world, "", code=2, stderr=stderr)
     code, out = run(world, ["/p", "milestone", "m1"])
     assert code == 0
-    assert out == {"ok": False, "error": {"type": "AmFailed", "message":
+    assert out == {"ok": False, "error": {"type": "UnlitFailed", "message":
                    "\n".join("line %d" % i for i in range(10, 30))}}
     set_raw(world, "", code=2, stderr="a" * 3000 + "b" * 2000 + "\n")
     code, out = run(world, ["/p", "milestone", "m1"])
     assert code == 0
-    assert out == {"ok": False, "error": {"type": "AmFailed", "message": "b" * 2000}}
+    assert out == {"ok": False, "error": {"type": "UnlitFailed", "message": "b" * 2000}}
 
 
-def test_am_failed_no_output(world):
+def test_unlit_failed_no_output(world):
     set_raw(world, "", code=2)
     code, out = run(world, ["/p", "board"])
     assert code == 0
-    assert out == {"ok": False, "error": {"type": "AmFailed",
-                                          "message": "am run exited 2 with no output."}}
+    assert out == {"ok": False, "error": {"type": "UnlitFailed",
+                                          "message": "unlit run exited 2 with no output."}}
 
 
 @pytest.mark.parametrize("text,message", [
-    ("not json\n", "am run did not print JSON (exit 0)."),
-    ("[1]\n", "am run printed JSON that is not an object (exit 0)."),
-    ('{"ok": "yes"}\n', "am run printed an object without a boolean ok field (exit 0)."),
+    ("not json\n", "unlit run did not print JSON (exit 0)."),
+    ("[1]\n", "unlit run printed JSON that is not an object (exit 0)."),
+    ('{"ok": "yes"}\n', "unlit run printed an object without a boolean ok field (exit 0)."),
 ], ids=["not-json", "list", "ok-string"])
-def test_am_bad_output(world, text, message):
+def test_unlit_bad_output(world, text, message):
     set_raw(world, text, code=0)
     code, out = run(world, ["/p", "board"])
     assert code == 0
-    assert out == {"ok": False, "error": {"type": "AmBadOutput", "message": message}}
+    assert out == {"ok": False, "error": {"type": "UnlitBadOutput", "message": message}}
 
 
-def test_am_missing(world):
+def test_unlit_missing(world):
     empty = world["tmp"] / "empty-bin"
     empty.mkdir()
     code, out = run(world, ["/p", "board"], PATH=str(empty))
     assert code == 0
-    assert out == {"ok": False, "error": {"type": "AmMissing", "message": "am is not installed."}}
+    assert out == {"ok": False, "error": {"type": "UnlitMissing", "message": "unlit is not installed."}}
     assert calls(world) == []
     # Checked only after the arguments are valid: a bad command line is still Usage.
     code, out = run(world, ["/p"], PATH=str(empty))
@@ -439,9 +439,9 @@ def test_am_missing(world):
 
 
 def test_timeout_is_helper_error(world, monkeypatch, capsys):
-    # An am that hangs is cut off after AM_TIMEOUT (shortened here so the test does
+    # An unlit that hangs is cut off after AM_TIMEOUT (shortened here so the test does
     # not wait the real 60 s) and reported as HelperError.
-    write_exec(world["bin"] / "am", "#!/usr/bin/env python3\nimport time\ntime.sleep(10)\n")
+    write_exec(world["bin"] / "unlit", "#!/usr/bin/env python3\nimport time\ntime.sleep(10)\n")
     helper = load_helper()
     assert helper.AM_TIMEOUT == 60
     monkeypatch.setattr(helper, "AM_TIMEOUT", 0.5)
@@ -454,10 +454,10 @@ def test_timeout_is_helper_error(world, monkeypatch, capsys):
     assert out["error"]["message"].startswith("The dispatch preview failed: ")
 
 
-def test_am_that_cannot_start_is_helper_error(world):
+def test_unlit_that_cannot_start_is_helper_error(world):
     # Executable (so shutil.which finds it) but unstartable: subprocess raises
     # OSError and guarded() must still print exactly one JSON line.
-    write_exec(world["bin"] / "am", "#!/nonexistent/interpreter\n")
+    write_exec(world["bin"] / "unlit", "#!/nonexistent/interpreter\n")
     code, out = run(world, ["/p", "board"])
     assert code == 0
     assert out["ok"] is False
@@ -533,7 +533,7 @@ def set_origin_head(world, repo, branch):
 
 
 def ask_defaults(world, root, **extra):
-    """Run --defaults ROOT; assert am was never called; return (exit, payload)."""
+    """Run --defaults ROOT; assert unlit was never called; return (exit, payload)."""
     env = git_env(world)
     env.update(extra)
     code, out = run(world, ["--defaults", str(root)], **env)

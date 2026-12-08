@@ -11,7 +11,7 @@ import "../theme" as T
 // One card, opened from the Board or the Graph: its parent, its blockers and
 // its children as keyboard-navigable link rows (an issue blocker is shown with
 // its title and open/closed state and opens in the Issues section), plus the kind/status badges,
-// the description and the card's brd comments. It reads the board store and opens links through the
+// the description and the card's unlit comments. It reads the board store and opens links through the
 // navigator; it owns no state of its own.
 Column {
   id: detailCard
@@ -25,7 +25,7 @@ Column {
   // A run's Cancel was clicked. Cancelling needs a typed confirmation, which is
   // the owner's to ask for; nothing here cancels a run.
   signal cancelRequested(string runId)
-  // A run's Close was clicked. Closing (am's reset) asks first, in a dialog
+  // A run's Close was clicked. Closing (unlit's reset) asks first, in a dialog
   // that is the owner's; nothing here resets a run.
   signal closeRequested(string runId)
   // The card's Dispatch was clicked. Opening a dispatch is the owner's job;
@@ -37,9 +37,9 @@ Column {
 
   readonly property var card: detailCard.app.board.cardMap[detailCard.app.board.selectedCardId]
 
-  // The am runs that touch this card (5.3), in am's order: newest first. A
+  // The unlit runs that touch this card (5.3), in unlit's order: newest first. A
   // card's runs are its history, so a merged or canceled card still lists them;
-  // nothing is listed while am is not installed.
+  // nothing is listed while unlit is not installed.
   readonly property var touchingRuns: !detailCard.card || detailCard.app.runs.amStatus === "missing"
     ? [] : Runs.runsTouching(detailCard.app.runs.runs, detailCard.card.id)
   // Ages are read against the clock once per run snapshot: there is no timer.
@@ -88,7 +88,7 @@ Column {
       tone: detailCard.card ? Board.statusColor(detailCard.card.status, detailCard.theme.dim) : detailCard.theme.dim
     }
 
-    // Only on a card brd reports blocked, and only while an open issue blocks it.
+    // Only on a card unlit reports blocked, and only while an open issue blocks it.
     Badge {
       objectName: "cardDetailIssueBadge"
       visible: text !== ""
@@ -98,7 +98,7 @@ Column {
   }
 
   // Every card has it, and a click asks the owner to dispatch this card.
-  // Without am it is disabled, and the caption says why.
+  // Without unlit it is disabled, and the caption says why.
   Row {
     spacing: Style.space(8)
 
@@ -116,7 +116,7 @@ Column {
       variant: "caption"
       theme: detailCard.theme
       visible: detailCard.app.runs.amStatus === "missing"
-      text: "am is not installed or not on PATH"
+      text: "unlit is not installed or not on PATH"
     }
   }
 
@@ -227,7 +227,7 @@ Column {
   // One run that touches the card: its state glyph; its title, from the run's
   // own project's map in app.runTitles; its short id in dim; current phase and
   // age; and its RunControls under them. Mouse-activated only
-  // (`index` stays -1): the keyboard's link list is the card's brd links. A
+  // (`index` stays -1): the keyboard's link list is the card's unlit links. A
   // click opens Run detail, whose Back comes back here; a run that vanished
   // meanwhile opens nothing. A click on a control button never opens the run.
   component CardRunRow: UI.ListRow {

@@ -1,32 +1,32 @@
 #!/usr/bin/env python3
-"""Pause, resume, cancel or reset one run: an `am pause|resume|cancel|reset` passthrough.
+"""Pause, resume, cancel or reset one run: an `unlit pause|resume|cancel|reset` passthrough.
 
     run-control.py <pause|resume|cancel|reset> RUN REPO [--verify CMD]... [--allow-no-verification]
 
-Runs `am ACTION RUN --repo-dir REPO` as an argv list (no shell, stdin
+Runs `unlit ACTION RUN --repo-dir REPO` as an argv list (no shell, stdin
 /dev/null). Only resume takes options: every `--verify CMD` pair is forwarded
 in the order given (CMD is the next argument verbatim, even if it starts with
 `-`), then `--allow-no-verification`. --pretty is never sent. RUN, REPO and CMD
-reach am unaltered; am refuses a bad repo or an unknown run itself.
+reach unlit unaltered; unlit refuses a bad repo or an unknown run itself.
 
 pause, cancel and reset answer at once and run with a 60 s timeout. An accepted resume
-is the run itself and must outlive this helper, so am is started in its own
+is the run itself and must outlive this helper, so unlit is started in its own
 session with its output going to unlinked temp files: the helper waits up to
-RESUME_GRACE seconds and, if am is still going, reports it detached and leaves
+RESUME_GRACE seconds and, if unlit is still going, reports it detached and leaves
 it running (never killed, signalled or waited for).
 
 Prints exactly one JSON line on EVERY path:
-- am's envelope, unchanged, whether {"ok": true, "data": ...} or
-  {"ok": false, "error": ...}. The envelope's `ok` decides, not am's exit code;
+- unlit's envelope, unchanged, whether {"ok": true, "data": ...} or
+  {"ok": false, "error": ...}. The envelope's `ok` decides, not unlit's exit code;
 - {"ok": true, "data": {"action": "resume", "run_id": RUN, "detached": true}}
   when resume is still running after RESUME_GRACE;
-- {"ok": false, "error": {"type": "AmFailed", ...}} when am exited non-zero
-  without an envelope; the message is the tail of am's stderr;
-- {"ok": false, "error": {"type": "AmBadOutput", ...}} when am exited 0
+- {"ok": false, "error": {"type": "UnlitFailed", ...}} when unlit exited non-zero
+  without an envelope; the message is the tail of unlit's stderr;
+- {"ok": false, "error": {"type": "UnlitBadOutput", ...}} when unlit exited 0
   without an envelope;
-- {"ok": false, "error": {"type": "AmMissing", ...}} when am is not on PATH;
+- {"ok": false, "error": {"type": "UnlitMissing", ...}} when unlit is not on PATH;
 - {"ok": false, "error": {"type": "HelperError", ...}} on any unexpected
-  failure (a pause/cancel/reset timeout, an am that cannot start);
+  failure (a pause/cancel/reset timeout, an unlit that cannot start);
 - {"ok": false, "error": {"type": "Usage", ...}} for any other command line.
 Exit 0 whenever a line was printed, refusals and errors included; exit 2 for
 Usage only.
@@ -51,7 +51,7 @@ TAIL_CHARS = 2000
 
 
 class BadOutput(Exception):
-    """am printed something that is not an envelope; the message says what."""
+    """unlit printed something that is not an envelope; the message says what."""
 
 
 def failure(kind, message, code=0):
@@ -81,7 +81,7 @@ def parse(argv):
 
 
 def control_argv(action, run, repo, verify, allow):
-    """am's argv after the executable: every --verify pair, then --allow-no-verification."""
+    """unlit's argv after the executable: every --verify pair, then --allow-no-verification."""
     argv = [action, run, "--repo-dir", repo]
     for cmd in verify:
         argv += ["--verify", cmd]
@@ -91,8 +91,8 @@ def control_argv(action, run, repo, verify, allow):
 
 
 def envelope_of(action, stdout, returncode):
-    """am's envelope, checked only for shape: a JSON object with a boolean `ok`."""
-    name = "am " + action
+    """unlit's envelope, checked only for shape: a JSON object with a boolean `ok`."""
+    name = "unlit " + action
     exit_note = " (exit " + str(returncode) + ")."
     try:
         envelope = json.loads(stdout)
@@ -106,7 +106,7 @@ def envelope_of(action, stdout, returncode):
 
 
 def stderr_tail(stderr):
-    """The end of am's stderr, where a crash names its cause: at most TAIL_LINES
+    """The end of unlit's stderr, where a crash names its cause: at most TAIL_LINES
     lines, and of those at most TAIL_CHARS characters."""
     lines = stderr.rstrip().splitlines()[-TAIL_LINES:]
     return "\n".join(lines)[-TAIL_CHARS:]
@@ -117,28 +117,28 @@ def report(action, stdout, stderr, returncode):
         envelope = envelope_of(action, stdout, returncode)
     except BadOutput as e:
         if returncode == 0:
-            return failure("AmBadOutput", str(e))
+            return failure("UnlitBadOutput", str(e))
         tail = stderr_tail(stderr)
-        return failure("AmFailed", tail or "am " + action + " exited "
+        return failure("UnlitFailed", tail or "unlit " + action + " exited "
                        + str(returncode) + " with no output.")
     return emit(envelope)
 
 
-def run_am(am, argv):
-    """pause/cancel/reset: am answers at once. Returns (stdout, stderr, returncode)."""
-    proc = subprocess.run([am, *argv], capture_output=True, encoding="utf-8",
+def run_am(unlit, argv):
+    """pause/cancel/reset: unlit answers at once. Returns (stdout, stderr, returncode)."""
+    proc = subprocess.run([unlit, *argv], capture_output=True, encoding="utf-8",
                           errors="replace", stdin=subprocess.DEVNULL, timeout=AM_TIMEOUT)
     return proc.stdout, proc.stderr, proc.returncode
 
 
-def start_resume(am, argv):
-    """resume: (stdout, stderr, returncode) if am exits within RESUME_GRACE, else None.
+def start_resume(unlit, argv):
+    """resume: (stdout, stderr, returncode) if unlit exits within RESUME_GRACE, else None.
 
-    am gets its own session, so a signal to this helper's process group does not
+    unlit gets its own session, so a signal to this helper's process group does not
     reach it, and unlinked temp files instead of pipes, so it can keep writing
-    after this helper exits. On None am is left running, never killed or waited for."""
+    after this helper exits. On None unlit is left running, never killed or waited for."""
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
-        proc = subprocess.Popen([am, *argv], stdin=subprocess.DEVNULL, stdout=out,
+        proc = subprocess.Popen([unlit, *argv], stdin=subprocess.DEVNULL, stdout=out,
                                 stderr=err, start_new_session=True)
         try:
             returncode = proc.wait(timeout=RESUME_GRACE)
@@ -154,13 +154,13 @@ def main(argv):
     parsed = parse(argv)
     if parsed is None:
         return failure("Usage", USAGE, 2)
-    am = shutil.which("am")
-    if am is None:
-        return failure("AmMissing", "am is not installed.")
+    unlit = shutil.which("unlit")
+    if unlit is None:
+        return failure("UnlitMissing", "unlit is not installed.")
     action, run = parsed[0], parsed[1]
     if action != "resume":
-        return report(action, *run_am(am, control_argv(*parsed)))
-    result = start_resume(am, control_argv(*parsed))
+        return report(action, *run_am(unlit, control_argv(*parsed)))
+    result = start_resume(unlit, control_argv(*parsed))
     if result is None:
         return emit({"ok": True, "data": {"action": "resume", "run_id": run, "detached": True}})
     return report(action, *result)
@@ -168,7 +168,7 @@ def main(argv):
 
 def guarded(argv):
     """The store parses stdout for exactly one JSON line, so no path - not even an
-    unexpected exception (a timeout, an am that cannot start) - may end without one."""
+    unexpected exception (a timeout, an unlit that cannot start) - may end without one."""
     try:
         return main(argv)
     except SystemExit:

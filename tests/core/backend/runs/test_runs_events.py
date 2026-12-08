@@ -1,9 +1,9 @@
-"""runs-events.py: one run's events through a one-shot `am watch RUN`, one JSON line on every path.
+"""runs-events.py: one run's events through a one-shot `unlit watch RUN`, one JSON line on every path.
 
-Hermetic: a fake `am` lives on a temp PATH and serves, from FAKE_AM_DIR, the
-committed capture tests/fixtures/am/watch-events.json (a payload no capture holds
+Hermetic: a fake `unlit` lives on a temp PATH and serves, from FAKE_AM_DIR, the
+committed capture tests/fixtures/unlit/watch-events.json (a payload no capture holds
 is labelled `synthetic:`), appending each call's argv to calls.log; HOME and
-XDG_DATA_HOME are temp. The real `am` and real data are never touched.
+XDG_DATA_HOME are temp. The real `unlit` and real data are never touched.
 """
 import importlib.util
 import json
@@ -18,10 +18,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..", "..", "..", "..")
 SCRIPT = os.path.join(ROOT, "core", "backend", "runs", "runs-events.py")
 
-# The fake am logs its argv, then (keyed on the subcommand, so "watch") writes
+# The fake unlit logs its argv, then (keyed on the subcommand, so "watch") writes
 # FAKE_AM_DIR/watch.err to stderr if present, prints FAKE_AM_DIR/watch.out verbatim
 # and exits with FAKE_AM_DIR/watch.code (default 0). A missing .out fixture behaves
-# like real am for an unknown run: an UnknownRunError envelope and exit 3.
+# like real unlit for an unknown run: an UnknownRunError envelope and exit 3.
 FAKE_AM = '''#!/usr/bin/env python3
 import json, os, sys
 d = os.environ["FAKE_AM_DIR"]
@@ -44,27 +44,27 @@ sys.exit(int(open(code).read()) if os.path.exists(code) else 0)
 '''
 
 RUN = "20261008T143807Z-63060df3"
-FIXTURES = os.path.join(ROOT, "tests", "fixtures", "am")
+FIXTURES = os.path.join(ROOT, "tests", "fixtures", "unlit")
 USAGE_LINE = {"ok": False, "error": {
     "type": "Usage", "message": "usage: runs-events.py RUN [--since SEQ] [--tail N]"}}
-# synthetic: am's error envelope for an unknown run; no capture holds one.
+# synthetic: unlit's error envelope for an unknown run; no capture holds one.
 UNKNOWN_RUN = {"error": {"message": "unknown run", "type": "UnknownRunError"}, "ok": False}
 
 
 def fixture(name):
-    """A fresh json.load of tests/fixtures/am/<name>, so an edit never reaches
+    """A fresh json.load of tests/fixtures/unlit/<name>, so an edit never reaches
     another call."""
     with open(os.path.join(FIXTURES, name)) as f:
         return json.load(f)
 
 
 def watch_envelope():
-    """The captured `am watch RUN` envelope without the capture's `_note`."""
+    """The captured `unlit watch RUN` envelope without the capture's `_note`."""
     return {k: v for k, v in fixture("watch-events.json").items() if not k.startswith("_")}
 
 
 def watch_events():
-    """The captured run's 60 events, seq 1..60, in am's order."""
+    """The captured run's 60 events, seq 1..60, in unlit's order."""
     return watch_envelope()["data"]["events"]
 
 
@@ -75,11 +75,11 @@ def write_exec(path, text):
 
 @pytest.fixture
 def world(tmp_path):
-    """A temp PATH with a fake am, its fixture dir and a temp HOME/XDG_DATA_HOME."""
+    """A temp PATH with a fake unlit, its fixture dir and a temp HOME/XDG_DATA_HOME."""
     bindir = tmp_path / "bin"
     bindir.mkdir()
-    write_exec(bindir / "am", FAKE_AM)
-    amdir = tmp_path / "am"
+    write_exec(bindir / "unlit", FAKE_AM)
+    amdir = tmp_path / "unlit"
     amdir.mkdir()
     home = tmp_path / "home"
     home.mkdir()
@@ -136,7 +136,7 @@ def event(seq, **extra):
     return e
 
 
-# --- fixture and am's argv ------------------------------------------------------
+# --- fixture and unlit's argv ------------------------------------------------------
 
 def test_fixture_is_one_run_in_seq_order():
     events = watch_events()
@@ -178,8 +178,8 @@ def test_tail_is_not_passed_to_am(world, args):
 
 
 def test_since_leading_zeros(world):
-    # SEQ reaches am as typed; an empty match still reports it as an integer.
-    # synthetic: am's envelope when no event is newer than --since.
+    # SEQ reaches unlit as typed; an empty match still reports it as an integer.
+    # synthetic: unlit's envelope when no event is newer than --since.
     set_watch(world, {"ok": True, "data": {"events": []}})
     code, out = run(world, [RUN, "--since", "007"])
     assert code == 0
@@ -222,7 +222,7 @@ def test_tail_larger_than_match(world, tail):
 
 
 def test_last_seq_is_max_over_all_matched(world):
-    # synthetic: am order whose highest seq is not the last event.
+    # synthetic: unlit order whose highest seq is not the last event.
     set_watch(world, {"ok": True, "data": {"events": [event(5), event(9), event(7)]}})
     code, out = run(world, [RUN, "--tail", "1"])
     assert code == 0
@@ -235,7 +235,7 @@ def test_last_seq_is_max_over_all_matched(world):
     ([RUN, "--since", "42", "--tail", "3"], 42),
 ], ids=["since", "no-since", "since-and-tail"])
 def test_empty_match_last_seq(world, args, last_seq):
-    # synthetic: am's envelope when no event matched.
+    # synthetic: unlit's envelope when no event matched.
     set_watch(world, {"ok": True, "data": {"events": []}})
     code, out = run(world, args)
     assert code == 0
@@ -259,11 +259,11 @@ def test_pretty_output_is_one_line(world):
     assert out == {"ok": True, "events": watch_events(), "last_seq": 60, "total": 60}
 
 
-def test_am_does_not_inherit_stdin(world):
-    # The helper's stdin is an open pipe that never sends EOF. An am that reads
+def test_unlit_does_not_inherit_stdin(world):
+    # The helper's stdin is an open pipe that never sends EOF. An unlit that reads
     # stdin must get EOF at once (stdin is /dev/null), not block on that pipe.
     set_watch(world, watch_envelope())
-    write_exec(world["bin"] / "am",
+    write_exec(world["bin"] / "unlit",
                "#!/usr/bin/env python3\nimport os, sys\nsys.stdin.read()\n"
                "sys.stdout.write(open(os.path.join(os.environ['FAKE_AM_DIR'], 'watch.out')).read())\n")
     p = subprocess.Popen([sys.executable, SCRIPT, RUN], stdin=subprocess.PIPE,
@@ -274,7 +274,7 @@ def test_am_does_not_inherit_stdin(world):
     except subprocess.TimeoutExpired:
         p.kill()
         p.wait()
-        pytest.fail("am blocked reading the helper's stdin")
+        pytest.fail("unlit blocked reading the helper's stdin")
     finally:
         p.stdin.close()
     lines = p.stdout.read().splitlines()
@@ -325,9 +325,9 @@ def test_usage(world, args):
     assert calls(world) == []
 
 
-# --- am's refusal, corrupt journal, bad output -----------------------------------
+# --- unlit's refusal, corrupt journal, bad output -----------------------------------
 
-# synthetic: am refusals other than the fake's UnknownRunError default.
+# synthetic: unlit refusals other than the fake's UnknownRunError default.
 STORE_BUSY = {"ok": False, "error": {"type": "StoreBusyError", "message": "store is busy"}}
 CLI_ERROR = {"ok": False, "error": {"type": "CliError", "message": "--since must be >= 0"}}
 
@@ -350,7 +350,7 @@ def test_refusal_passthrough(world, envelope, exit_code):
 
 
 def test_refusal_with_stderr_is_not_corrupt(world):
-    # synthetic: a refusal at exit 3 with stderr noise stays am's refusal.
+    # synthetic: a refusal at exit 3 with stderr noise stays unlit's refusal.
     (world["am"] / "watch.err").write_text("warning: noisy\n")
     set_watch(world, STORE_BUSY, code=3)
     code, out = run(world)
@@ -359,10 +359,10 @@ def test_refusal_with_stderr_is_not_corrupt(world):
 
 
 def test_ok_wins_over_exit_code_and_stderr(world):
-    # The envelope's `ok` decides, not am's exit code; am's stderr never reaches
+    # The envelope's `ok` decides, not unlit's exit code; unlit's stderr never reaches
     # the helper's stdout line.
     for exit_code in (3, 1):
-        # synthetic: am stderr noise.
+        # synthetic: unlit stderr noise.
         set_raw(world, json.dumps(watch_envelope()) + "\n", code=exit_code,
                 stderr="warning: noisy\nmore noise\n")
         code, out = run(world, [RUN, "--tail", "2"])
@@ -370,15 +370,15 @@ def test_ok_wins_over_exit_code_and_stderr(world):
         assert out == {"ok": True, "events": watch_events()[-2:], "last_seq": 60, "total": 60}
 
 
-# synthetic: am exit 3 output that is not an envelope.
+# synthetic: unlit exit 3 output that is not an envelope.
 @pytest.mark.parametrize("text", [
     "",
     "store unreadable\n",
     "Traceback (most recent call last):\n  sqlite3.DatabaseError: file is not a database\n",
 ], ids=["empty", "text", "traceback"])
 @pytest.mark.parametrize("stderr,message", [
-    (None, "am watch exited 3."),
-    ("", "am watch exited 3."),
+    (None, "unlit watch exited 3."),
+    ("", "unlit watch exited 3."),
     ("  journal is corrupt\n\n", "journal is corrupt"),
 ], ids=["no-stderr", "empty-stderr", "stderr"])
 def test_corrupt_journal_exit_3(world, text, stderr, message):
@@ -388,22 +388,22 @@ def test_corrupt_journal_exit_3(world, text, stderr, message):
     assert out == {"ok": False, "error": {"type": "CorruptJournal", "message": message}}
 
 
-# synthetic: am failing without an envelope at an exit code other than 3.
+# synthetic: unlit failing without an envelope at an exit code other than 3.
 @pytest.mark.parametrize("text,exit_code", [
     ("boom\n", 1),
-    ("Usage: am watch [OPTIONS] [RUN]\nError: Invalid value\n", 2),
+    ("Usage: unlit watch [OPTIONS] [RUN]\nError: Invalid value\n", 2),
 ], ids=["exit-1", "exit-2"])
 def test_other_nonzero_without_envelope_is_bad_output(world, text, exit_code):
     set_raw(world, text, code=exit_code, stderr="error\n")
     code, out = run(world)
     assert code == 0
     assert out["ok"] is False
-    assert out["error"]["type"] == "AmBadOutput"
-    assert "am watch" in out["error"]["message"]
+    assert out["error"]["type"] == "UnlitBadOutput"
+    assert "unlit watch" in out["error"]["message"]
     assert "(exit %d)" % exit_code in out["error"]["message"]
 
 
-# synthetic: am output at exit 0 that is not a usable envelope.
+# synthetic: unlit output at exit 0 that is not a usable envelope.
 @pytest.mark.parametrize("text", [
     "not json\n",
     "",
@@ -428,25 +428,25 @@ def test_bad_output_at_exit_0(world, text):
     code, out = run(world)
     assert code == 0
     assert out["ok"] is False
-    assert out["error"]["type"] == "AmBadOutput"
-    assert "am watch" in out["error"]["message"]
+    assert out["error"]["type"] == "UnlitBadOutput"
+    assert "unlit watch" in out["error"]["message"]
     assert "(exit 0)" in out["error"]["message"]
 
 
-# --- am missing, catch-all ---------------------------------------------------------
+# --- unlit missing, catch-all ---------------------------------------------------------
 
-def test_am_missing(world):
+def test_unlit_missing(world):
     empty = world["tmp"] / "empty-bin"
     empty.mkdir()
     code, out = run(world, PATH=str(empty))
     assert code == 0
-    assert out == {"ok": False, "error": {"type": "AmMissing", "message": "am is not installed."}}
+    assert out == {"ok": False, "error": {"type": "UnlitMissing", "message": "unlit is not installed."}}
 
 
-def test_am_cannot_start_is_helper_error(world):
+def test_unlit_cannot_start_is_helper_error(world):
     # Executable (so shutil.which finds it) but unstartable: subprocess raises
     # OSError and guarded() must still print exactly one JSON line.
-    write_exec(world["bin"] / "am", "#!/nonexistent/interpreter\n")
+    write_exec(world["bin"] / "unlit", "#!/nonexistent/interpreter\n")
     code, out = run(world)
     assert code == 0
     assert out["ok"] is False
@@ -462,10 +462,10 @@ def load_helper():
     return module
 
 
-def test_am_timeout_is_helper_error(world, monkeypatch, capsys):
-    # An am that hangs is cut off after AM_TIMEOUT and reported as HelperError
+def test_unlit_timeout_is_helper_error(world, monkeypatch, capsys):
+    # An unlit that hangs is cut off after AM_TIMEOUT and reported as HelperError
     # (shortened here so the test does not wait the real 60 s).
-    write_exec(world["bin"] / "am", "#!/usr/bin/env python3\nimport time\ntime.sleep(10)\n")
+    write_exec(world["bin"] / "unlit", "#!/usr/bin/env python3\nimport time\ntime.sleep(10)\n")
     helper = load_helper()
     assert helper.AM_TIMEOUT == 60
     monkeypatch.setattr(helper, "AM_TIMEOUT", 0.5)

@@ -1,6 +1,6 @@
 .pragma library
 
-// The one glyph per am run state, shared by RunBadge and RunRollupBar so a
+// The one glyph per unlit run state, shared by RunBadge and RunRollupBar so a
 // state reads the same everywhere. Plain BMP characters, never a Nerd Font
 // code point. State is never shown by colour alone: every state has its glyph.
 var GLYPHS = {

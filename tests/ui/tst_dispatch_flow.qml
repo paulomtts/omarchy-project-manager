@@ -52,7 +52,7 @@ TestCase {
     var comp = Qt.createComponent("../../ui/Panel.qml")
     if (comp.status !== Component.Ready) { fail(comp.errorString()); return null }
     var p = comp.createObject(host)
-    // No helper may really run here (start-run.py starts am): every script
+    // No helper may really run here (start-run.py starts unlit): every script
     // path leads nowhere, and each launch a test cares about is answered
     // through reply() before the event loop could deliver its real exit.
     p.app.backendDir = "/plugin/core/backend/"
@@ -340,7 +340,7 @@ TestCase {
     compare(H.find(p, "dispatchDialog").visible, false)
   }
 
-  // ---- am missing
+  // ---- unlit missing
 
   // 31
   function test_without_am_the_card_dispatch_is_disabled_and_d_types() {
@@ -349,7 +349,7 @@ TestCase {
     p.navigator.openCard("m1")
     wait(50)
     compare(H.find(p, "cardDispatchButton").enabled, false)
-    compare(text(p, "cardDispatchMissing"), "am is not installed or not on PATH")
+    compare(text(p, "cardDispatchMissing"), "unlit is not installed or not on PATH")
     p.navigator.goBack()
     compare(p.app.nav.viewMode, "board")
     p.app.nav.cursorIndex = 0
@@ -371,7 +371,7 @@ TestCase {
     var button = H.find(p, "startRunButton")
     compare(button.visible, true)
     compare(button.enabled, true)
-    compare(String(button.tooltipText), "Start an am run")
+    compare(String(button.tooltipText), "Start an unlit run")
     button.clicked()
     var dialog = H.find(p, "dispatchDialog")
     compare(dialog.visible, true)
@@ -493,10 +493,10 @@ TestCase {
   // 27
   function test_a_failed_launch_keeps_the_dialog_and_goes_nowhere() {
     var p = make(); if (!p) return
-    startT1(p, '{"ok":false,"error":{"type":"Spawn","message":"no am"},"log":"/tmp/l","exit_code":2}')
+    startT1(p, '{"ok":false,"error":{"type":"Spawn","message":"no unlit"},"log":"/tmp/l","exit_code":2}')
     compare(p.app.runDispatch.dispatchState, "failed")
     compare(H.find(p, "dispatchDialog").visible, true)
-    compare(text(p, "dispatchRefusal"), "no am")
+    compare(text(p, "dispatchRefusal"), "no unlit")
     compare(p.app.nav.viewMode, "entry")
   }
 }

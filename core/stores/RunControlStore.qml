@@ -44,7 +44,7 @@ Scope {
   readonly property string stillWaitingText: "still waiting — the run may be between phases or dead"
   property string lastControlError: ""      // Runs.controlError sentence of the last failed request
   property string lastControlErrorRunId: "" // the run that sentence is about
-  property string lastControlErrorType: ""  // am's error type of that failure; "" when it carried none
+  property string lastControlErrorType: ""  // unlit's error type of that failure; "" when it carried none
 
   // The cancel confirmation: the run it asks about ("" = closed), the typed
   // word and why the last confirm was refused.
@@ -165,8 +165,8 @@ Scope {
     }
   }
 
-  // A request ended without am taking it: the buttons come back and the
-  // sentence shows under that run. `type` is am's error type when a string,
+  // A request ended without unlit taking it: the buttons come back and the
+  // sentence shows under that run. `type` is unlit's error type when a string,
   // else "".
   function failControl(runId, sentence, type) {
     control.settle(runId)
@@ -188,9 +188,9 @@ Scope {
   }
 
   // One run-control.py reply, whatever project is open. ok:true
-  // means am has the request: pending stays until a snapshot settles it, and
-  // the requested_at am gave it is remembered. Anything else ends it with a
-  // sentence (am's error through Runs.controlError with the request's action).
+  // means unlit has the request: pending stays until a snapshot settles it, and
+  // the requested_at unlit gave it is remembered. Anything else ends it with a
+  // sentence (unlit's error through Runs.controlError with the request's action).
   // Either way the runner goes, then refreshRequested("all"). A reply for a
   // request that is no longer the pending one changes nothing.
   function controlReplied(runner, stdout, exitCode) {
@@ -257,7 +257,7 @@ Scope {
 
   // After every good snapshot: an acknowledged request is settled when its run
   // is gone from `runs`, when the run's state moved since the request started,
-  // or (pause, cancel, reset) when am marks its request handled. A request
+  // or (pause, cancel, reset) when unlit marks its request handled. A request
   // still in flight is never settled by a snapshot: its buttons stay off until
   // the reply.
   function settleAfterSnapshot() {
@@ -273,8 +273,8 @@ Scope {
     }
   }
 
-  // The run's am request row for this request has a handled_at: the row with
-  // the requested_at am's reply gave, else the last row of the same command.
+  // The run's unlit request row for this request has a handled_at: the row with
+  // the requested_at unlit's reply gave, else the last row of the same command.
   function isHandled(run, req) {
     var list = Compat.isArray(run.requests) ? run.requests : []
     var match = null
@@ -647,7 +647,7 @@ Scope {
   // The control requests' own state; kept apart so consumers cannot write it.
   // `requests` is {runId: {token, action, baseline, launchedMs, acknowledged,
   // requestedAt}}: the run's state when the request started, when it started,
-  // whether am acknowledged it, and the requested_at am gave it.
+  // whether unlit acknowledged it, and the requested_at unlit gave it.
   QtObject {
     id: controlState
     property var runners: []

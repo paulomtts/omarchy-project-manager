@@ -190,7 +190,7 @@ TestCase {
     compare(find(find(s, "graphNodem1"), "graphNodeIssues").visible, false)
   }
 
-  // ---- 5.3: the am run marks the screen hands the view.
+  // ---- 5.3: the unlit run marks the screen hands the view.
 
   function mkRun(id, status, live, milestone, tree, rows) {
     return { id: id, repo_dir: "/home/u/a", milestone_id: milestone, status: status, started_at: "",
@@ -245,7 +245,7 @@ TestCase {
     s.navigator.showSection("graph")
     wait(100)
     var gv = find(s, "graphView")
-    compare(gv.runMarks.m2, undefined, "the brd-status gate decides visibility")
+    compare(gv.runMarks.m2, undefined, "the unlit-status gate decides visibility")
     compare(gv.runRollups.m2, undefined)
     compare(find(find(s, "graphNodem2"), "runMark").visible, false)
   }
@@ -266,7 +266,7 @@ TestCase {
     compare(gv.runMarks.s2, undefined, "a merged story is gated too")
   }
 
-  function test_am_missing_passes_no_run_marks() {
+  function test_unlit_missing_passes_no_run_marks() {
     var s = make(); if (!s) return
     withRuns(s)
     s.navigator.showSection("graph")

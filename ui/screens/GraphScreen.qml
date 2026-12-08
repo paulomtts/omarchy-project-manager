@@ -26,10 +26,10 @@ Item {
   visible: graphScreen.app.nav.viewMode === "graph" && !!graphScreen.app.projects.selectedProject
   height: Math.max(Style.space(240), graphScreen.viewportHeight - graphScreen.y - Style.space(12))
 
-  // ---- am run marks (5.3): computed here from the run store and handed to the
+  // ---- unlit run marks (5.3): computed here from the run store and handed to the
   // view, which has no `app`. A merged or canceled node (or archived, should
-  // brd ever report it) gets none -- a visibility rule only, never a run state
-  // -- and no node gets any while am is not installed. Maps by card id with no
+  // unlit ever report it) gets none -- a visibility rule only, never a run state
+  // -- and no node gets any while unlit is not installed. Maps by card id with no
   // prototype, so any card id is just a key.
   readonly property var runMarkData: graphScreen.buildRunMarks(graphScreen.app.graph.currentNodes,
                                                                graphScreen.app.runs.runs, graphScreen.app.runs.amStatus)
@@ -40,7 +40,7 @@ Item {
 
   // { marks: id -> Runs.cardRunState, rollups: id -> Runs.rollup, ringed: [pip id] }.
   // A pip is ringed when its run is live and running AND its own subtask status is in the
-  // running bucket: the subtask am is working on now, not every subtask of the run.
+  // running bucket: the subtask unlit is working on now, not every subtask of the run.
   function buildRunMarks(nodes, runs, amStatus) {
     var marks = Object.create(null)
     var rollups = Object.create(null)

@@ -18,7 +18,7 @@ def test_exists_and_has_no_frontmatter():
 
 def test_keeps_the_brd_guidance():
     t = text()
-    for needle in ("brd add", "--blocked-by", "brd block", "brd tree <milestone id>"):
+    for needle in ("unlit add", "--blocked-by", "unlit block", "unlit tree <milestone id>"):
         assert needle in t
 
 

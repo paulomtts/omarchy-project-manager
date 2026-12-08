@@ -1,5 +1,5 @@
 // tests/ui/components/tst_run_mark.qml
-// ui/components/RunMark.qml: one card's am run mark as the Board and the Graph
+// ui/components/RunMark.qml: one card's unlit run mark as the Board and the Graph
 // draw it -- a RunBadge inside the wrapper that dims it. A subtask shows its
 // glyph and phase; a milestone or story its non-zero counts, else its run's
 // glyph; nothing at all for no run. A dimmed winner or stale data is drawn at

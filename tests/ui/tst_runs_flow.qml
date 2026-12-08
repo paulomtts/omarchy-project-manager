@@ -43,7 +43,7 @@ TestCase {
     p.opened = true
     p.app.projects.stateLoaded = true
     p.app.projects.applyProjectsList([pA])
-    // Selecting the project starts a `brd export`, a runs snapshot and a run
+    // Selecting the project starts an `unlit export`, a runs snapshot and a run
     // settings read that cannot run here: all three are disarmed so their late
     // replies change nothing.
     if (p.app.extras.exportProc) {
@@ -278,7 +278,7 @@ TestCase {
     return p
   }
 
-  // A fresh logs-attempt.json `am logs` reply, as one JSON line, whose stdout
+  // A fresh logs-attempt.json `unlit logs` reply, as one JSON line, whose stdout
   // artifact text is `text`.
   function logsOk(text) {
     var envelope = F.load("logs-attempt.json")
@@ -342,8 +342,8 @@ TestCase {
     proc.exited(code)
   }
 
-  // One run of a runs-snapshot-all.py entry: the `am runs` summary whose
-  // `status` the helper replaced with the `am status` data. workflow "task"
+  // One run of a runs-snapshot-all.py entry: the `unlit runs` summary whose
+  // `status` the helper replaced with the `unlit status` data. workflow "task"
   // makes a resume skip the run-settings read.
   function snapEntry(id, runStatus, live, milestone) {
     var control = live === null ? {} : { lease: { pid: 1, host: "h", heartbeat_at: "", accepting: true, live: live } }
@@ -943,7 +943,7 @@ TestCase {
     return p
   }
 
-  // A project switch starts a `brd export` and two run-settings reads that
+  // A project switch starts an `unlit export` and two run-settings reads that
   // cannot run here: all are disarmed so their late replies change nothing.
   function disarmSwitch(p) {
     if (p.app.extras.exportProc) {
@@ -983,7 +983,7 @@ TestCase {
 
   // ---- the Runs dispatch (3.3)
 
-  // A brd card as board-tree.py lists it; blockedBy undefined leaves
+  // An unlit card as board-tree.py lists it; blockedBy undefined leaves
   // blocked_by out.
   function card(id, title, status, children, blockedBy) {
     var c = { id: id, title: title, status: status, description: "d", children: children || [] }
@@ -1084,12 +1084,12 @@ TestCase {
     wait(50)
     var button = H.find(p, "startRunButton")
     compare(button.enabled, false)
-    compare(String(button.tooltipText), "am is not installed or not on PATH")
+    compare(String(button.tooltipText), "unlit is not installed or not on PATH")
     p.app.projects.applyProjectsList([])
     p.app.runs.snapshotRunner.cancel()
     compare(p.app.runs.usableRoots().length, 0)
     compare(button.enabled, false)
-    compare(String(button.tooltipText), "am is not installed or not on PATH", "am missing wins over an empty registry")
+    compare(String(button.tooltipText), "unlit is not installed or not on PATH", "unlit missing wins over an empty registry")
   }
 
   // 4
@@ -1097,7 +1097,7 @@ TestCase {
     var p = makeDispatch([tc.pA], false); if (!p) return
     var button = H.find(p, "startRunButton")
     compare(button.enabled, true)
-    compare(String(button.tooltipText), "Start an am run")
+    compare(String(button.tooltipText), "Start an unlit run")
     startRun(p)
     compare(dialog(p).visible, true)
     compare(String(dialog(p).step), "project")
@@ -1214,7 +1214,7 @@ TestCase {
     var button = H.find(p, "startRunButton")
     compare(button.visible, true)
     compare(button.enabled, true)
-    compare(String(button.tooltipText), "Start an am run")
+    compare(String(button.tooltipText), "Start an unlit run")
     button.clicked()
     compare(dialog(p).visible, true)
     compare(p.app.runDispatch.dispatchStep, "project")

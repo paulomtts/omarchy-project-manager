@@ -1,5 +1,5 @@
 // tests/core/stores/tst_extras_store.qml
-// `brd export`: when it runs, what it fills, what a failure leaves behind, and
+// `unlit export`: when it runs, what it fills, what a failure leaves behind, and
 // the Issues list/detail bookkeeping -- driven through App so the wiring to the
 // project, board and navigation stores is exercised too.
 import QtQuick
@@ -12,7 +12,7 @@ TestCase {
   property var pA: ({ root_path: "/home/u/a", name: "alpha" })
   property var pB: ({ root_path: "/home/u/b", name: "beta" })
 
-  // Verbatim `brd export` shape: the issues carry no `blocks` and no `kind` --
+  // Verbatim `unlit export` shape: the issues carry no `blocks` and no `kind` --
   // the issue -> card blocking relation survives only on the nested `cards[]`
   // tree, as `blocked_by`. The whole export is handed to the parser, or the
   // issues' `blocks` would come back empty.
@@ -57,7 +57,7 @@ TestCase {
     var app = make(); if (!app) return
     var proc = app.extras.exportProc
     verify(proc, "exportProc exists")
-    compare(proc.command.join(" "), "brd export")
+    compare(proc.command.join(" "), "unlit export")
     compare(proc.workingDirectory, "/home/u/a")
     compare(proc.running, true)
     app.panelOpen = true
@@ -104,7 +104,7 @@ TestCase {
     first.runningChanged.connect(hold)
     app.extras.fetchExtras()
     wait(50)
-    compare(first.command.join(" "), "brd export", "still alive while it is stopping")
+    compare(first.command.join(" "), "unlit export", "still alive while it is stopping")
     first.runningChanged.disconnect(hold)
     first.running = false
     first.exited(15)
@@ -145,7 +145,7 @@ TestCase {
   function test_an_old_or_broken_brd_leaves_empty_extras_and_no_error() {
     var app = make(); if (!app) return
     var cases = ['{"ok": false, "error": {"type": "UsageError", "message": "no such command"}}',
-                 "Usage: brd [OPTIONS] COMMAND", "not json", ""]
+                 "Usage: unlit [OPTIONS] COMMAND", "not json", ""]
     for (var i = 0; i < cases.length; i++) {
       app.extras.applyExportResult(exportLine(), 0)
       finish(app, cases[i], 0)

@@ -35,7 +35,7 @@ TestCase {
       card("x1", "Other milestone", "in_progress", "x desc")]
   }
 
-  // roots() plus two more stories under m1: s2 (brd status blocked, blocked
+  // roots() plus two more stories under m1: s2 (unlit status blocked, blocked
   // by s1) and s3 (done). Applied only by the tests that need them, so
   // roots()'s shape stays what the other tests count on.
   function storyTree() {
@@ -268,7 +268,7 @@ TestCase {
   }
   function hoursAgo(h) { return new Date(Date.now() - h * 3600000).toISOString() }
 
-  // am's order, newest first:
+  // unlit's order, newest first:
   //   …a1 live, milestone m1, story s1 with subtask t1 in `implement`, 2 h old
   //   …b2 escalated, milestone x1 only
   //   …c3 done, milestone m1, story s1, 30 h old
@@ -331,7 +331,7 @@ TestCase {
     compare(H.find(s, "cardRunTitle0").text, "milestone …m1", "another project's map is not the run's")
   }
 
-  // A brd title of any length elides; the short id, phase and age stay on the row.
+  // An unlit title of any length elides; the short id, phase and age stay on the row.
   function test_a_long_runs_row_title_never_pushes_the_short_id_off_the_row() {
     var s = make(); if (!s) return
     withRuns(s)
@@ -424,7 +424,7 @@ TestCase {
     withRuns(s)
     s.navigator.openCard("m1")
     wait(50)
-    compare(H.find(s, "cardRunsHeader").visible, true, "history: the brd-status gate is the Board's and the Graph's only")
+    compare(H.find(s, "cardRunsHeader").visible, true, "history: the unlit-status gate is the Board's and the Graph's only")
     compare(s.touchingRuns.length, 2)
   }
 
@@ -618,7 +618,7 @@ TestCase {
     compare(dispatchSpy.count, 0)
     var caption = H.find(s, "cardDispatchMissing")
     compare(caption.visible, true)
-    compare(String(caption.text), "am is not installed or not on PATH")
+    compare(String(caption.text), "unlit is not installed or not on PATH")
     s.app.runs.amStatus = "ok"
     compare(caption.visible, false)
     compare(button.enabled, true)

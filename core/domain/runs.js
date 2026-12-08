@@ -2,15 +2,15 @@
 .import "board.js" as Board
 .import "compat.js" as Compat
 
-// Run domain model: one `am` orchestrator run, normalised from the CLI's
+// Run domain model: one `unlit` orchestrator run, normalised from the CLI's
 // output.
 //
 // Input of normalizeRun:
 //   raw = {
-//     row:    one `am runs` entry without its `status`:
+//     row:    one `unlit runs` entry without its `status`:
 //             { id, workflow, repo_dir, base_branch, branch_prefix, status, started_at,
 //               milestone_id, card_id, story_id, lease, progress, project: { id, repo_dir } }
-//     status: `am status` data, may be absent:
+//     status: `unlit status` data, may be absent:
 //             { as_of_seq, store_id,
 //               run: { id, workflow, repo_dir, base_branch, branch_prefix, status, started_at,
 //                      milestone_id, card_id, story_id },
@@ -24,26 +24,26 @@
 //               integrity }
 //   }
 // Output scalars: id, repo_dir, started_at, base_branch, branch_prefix and
-// workflow are the row's, else the am status run's; status and milestone_id are
-// the am status run's, else the row's; card_id and story_id are the row's, else
-// the am status run's. `lease` keeps pid, host, heartbeat_at,
-// accepting and live. `requests` are am's control requests in the order made;
+// workflow are the row's, else the unlit status run's; status and milestone_id are
+// the unlit status run's, else the row's; card_id and story_id are the row's, else
+// the unlit status run's. `lease` keeps pid, host, heartbeat_at,
+// accepting and live. `requests` are unlit's control requests in the order made;
 // handled_at "" means the run has not acted on it yet.
 // `project` is the row's { id, repo_dir }: id a finite number else null,
-// repo_dir text. It is null when the row has no project object; am status
+// repo_dir text. It is null when the row has no project object; unlit status
 // never supplies it, and the run's repo_dir is independent of it.
-// tree.stories: every object story in am's order, the synthetic `integrate` and
+// tree.stories: every object story in unlit's order, the synthetic `integrate` and
 // `bases` included; its `subtasks` is the card_id strings of its subtasks.
-// tree.subtasks: the subtasks of every other story, flattened in am's order,
+// tree.subtasks: the subtasks of every other story, flattened in unlit's order,
 // each with `story_id`, its story's card_id.
-// rows: { story_id, card_id, phase, attempt, status } from am's story, subtask,
-// phase, attempt and state, in am's order. A row under `integrate` or `bases`
+// rows: { story_id, card_id, phase, attempt, status } from unlit's story, subtask,
+// phase, attempt and state, in unlit's order. A row under `integrate` or `bases`
 // whose subtask is a real card id (an Integrate resolver) is dropped.
 //
 // as_of_seq and store_id are not kept: the store reads them. Keys not named
 // here are ignored. Only `row` and `status` are read; it takes no events.
-// The status always comes from `am`, never from a brd card. The output holds
-// copies, never am's objects. Never throws: anything missing or malformed
+// The status always comes from `unlit`, never from an unlit card. The output holds
+// copies, never unlit's objects. Never throws: anything missing or malformed
 // becomes its default, and a missing lease means the run is not live.
 function normalizeRun(raw) {
   function isObject(v) { return v !== null && typeof v === "object" && !Compat.isArray(v) }
@@ -168,7 +168,7 @@ function runState(run) {
 // ---- Card mapping, rollups, attention, error text (1.2) ----------------------------------
 //
 // Inputs are normalised runs (normalizeRun output), taken newest first. None of
-// these functions reads brd status, and none throws: garbage becomes the
+// these functions reads unlit status, and none throws: garbage becomes the
 // default. Card ids are compared with === on strings by linear scan, so ids such
 // as `__proto__` or `constructor` behave like any other id.
 
@@ -252,7 +252,7 @@ function _winningRun(runs, cardId) {
   return best === null ? null : { run: best, dimmed: !bestLive }
 }
 
-// The am run state of one card, separate from its brd status.
+// The unlit run state of one card, separate from its unlit status.
 // state: running | dead | parked | escalated | none. phase/attempt only for a subtask card.
 function cardRunState(runs, cardId) {
   var result = { state: "none", runId: "", dimmed: false, phase: "", attempt: 0 }
@@ -278,7 +278,7 @@ function cardRunState(runs, cardId) {
 }
 
 // Every run that touches a card (through its milestone, a story or a subtask --
-// never through rows alone), as the same objects in input order: am's order,
+// never through rows alone), as the same objects in input order: unlit's order,
 // newest first. [] for anything that is not a real card id, or for garbage runs.
 function runsTouching(runs, cardId) {
   if (!_isCardId(cardId)) return []
@@ -311,8 +311,8 @@ function _storyHas(story, subtask, storyId) {
   return false
 }
 
-// Run-progress counts for a brd card: the winning run's real subtasks, one each, by the
-// subtask's own status. Never rows, never brd status (Board.subtreeCounts is separate).
+// Run-progress counts for an unlit card: the winning run's real subtasks, one each, by the
+// subtask's own status. Never rows, never unlit status (Board.subtreeCounts is separate).
 function rollup(runs, card) {
   var counts = { running: 0, parked: 0, escalated: 0, done: 0, pending: 0, total: 0 }
   if (!_isObject(card)) return counts
@@ -586,7 +586,7 @@ function escalationReason(run) {
   return "escalated"
 }
 
-// Display text for an am error: the {ok:false, error:{type, message}} envelope or the bare
+// Display text for an unlit error: the {ok:false, error:{type, message}} envelope or the bare
 // {type, message}. "type: message", either alone, or "unknown error". ok:true gives "".
 function errorText(error) {
   if (!_isObject(error)) return "unknown error"
@@ -657,7 +657,7 @@ function _fallbackTitle(kind, id) { return kind + " …" + id.slice(-8) }
 
 // The run's title from titles, its {id: title} map (any non-plain-object is {}):
 // a card run (card_id an id) is the card's title, else "card …<8>"; else a
-// story run is the story's title, else am's own story title, else "story …<8>";
+// story run is the story's title, else unlit's own story title, else "story …<8>";
 // else a milestone run is the milestone's title, else "milestone …<8>"; else
 // shortId(run). No kind falls back to another kind's title.
 function runTitle(run, titles) {
@@ -684,7 +684,7 @@ function runSubtitle(run) { return shortId(run) }
 
 // The title of card id within run: titles' own usable title for id, else the
 // usable title of the first object in run.tree.stories whose card_id is id,
-// else "". "" when id is not a non-empty string. am has no subtask titles, so
+// else "". "" when id is not a non-empty string. unlit has no subtask titles, so
 // a subtask's title comes only from titles.
 function cardTitle(id, run, titles) {
   if (!_isTitleId(id)) return ""
@@ -895,7 +895,7 @@ function searchRuns(runs, q, titlesByRoot) {
 // ---- Run detail (5.2) --------------------------------------------------------------------
 //
 // The Run detail screen's tree, the attempt its output pane opens on, one
-// attempt's status, the tail of an `am logs` snapshot and that snapshot's age.
+// attempt's status, the tail of an `unlit logs` snapshot and that snapshot's age.
 // Pure and never throwing, like the rest of this file. The tree is read in the
 // shape the functions above read: flat tree.stories[] and tree.subtasks[], each
 // keyed by card_id; phases are { name, status, detail?, attempts[] } and
@@ -908,7 +908,7 @@ function _linesOf(text) {
   return t === "" ? [] : t.split("\n")
 }
 
-// The last `maxLines` lines of an `am logs` data object's
+// The last `maxLines` lines of an `unlit logs` data object's
 // artifacts.stdout.text, then the last `maxLines` of its artifacts.stderr.text,
 // as one string. A missing artifact or a text that is not a string is no lines.
 // `truncated` says lines were cut. A bad maxLines is 200.
@@ -936,7 +936,7 @@ function snapshotAgeText(fetchedMs, nowMs) {
   return Math.floor(diff / 86400000) + "d"
 }
 
-// The run-state name (a runGlyphs.js key) an am story, subtask, phase, attempt
+// The run-state name (a runGlyphs.js key) an unlit story, subtask, phase, attempt
 // or row status is drawn with: started is running; failed and the attempt
 // failures gate_failed, schema_invalid, harness_error are dead; both cancelled
 // and canceled are cancelled; the attempt outcome ok is done. "" for anything
@@ -953,7 +953,7 @@ function glyphStateOf(status) {
 }
 
 // An attempt's number: `attempt`, else `n`, when a finite number above 0; else
-// 0, an attempt `am logs` cannot be asked about.
+// 0, an attempt `unlit logs` cannot be asked about.
 function _attemptNumber(a) {
   if (!_isObject(a)) return 0
   if (_isFiniteNumber(a.attempt) && a.attempt > 0) return a.attempt
@@ -979,7 +979,7 @@ function _findPhase(subtask, name) {
   return null
 }
 
-// The status of the last am row for an id; "" when there is none.
+// The status of the last unlit row for an id; "" when there is none.
 function _lastRowStatus(run, id) {
   var rows = _isObject(run) ? _arrayOr(run.rows) : []
   for (var i = rows.length - 1; i >= 0; i--) {
@@ -994,13 +994,13 @@ function _syntheticLabel(id) {
   return id.length > 5 ? "Base " + id.slice(5) : "Base"
 }
 
-// am's phase statuses other than pending: the phase has started or finished.
+// unlit's phase statuses other than pending: the phase has started or finished.
 var _STARTED_OR_FINISHED = ["started", "done", "failed", "escalated", "stopped", "cancelled", "canceled"]
 
-// A phase am runs itself: kind exactly "deterministic".
+// A phase unlit runs itself: kind exactly "deterministic".
 function _isStepPhase(p) { return _isObject(p) && p.kind === "deterministic" }
 
-// One subtask as the detail tree shows it. Its own status, else its last am
+// One subtask as the detail tree shows it. Its own status, else its last unlit
 // row's; phases with a name only. Attempts in phase order: for a step phase
 // (kind "deterministic") that has started or finished, one step entry
 // {phase, attempt: 0, step: true, status}; then every attempt object of the
@@ -1038,7 +1038,7 @@ function _subtaskNode(run, subtask) {
   }
 }
 
-// The Run detail tree: the run's stories in am's order, each with the subtasks
+// The Run detail tree: the run's stories in unlit's order, each with the subtasks
 // it owns (a subtask goes to the first story that owns it), then an "Other"
 // group for subtasks of no story. Bookkeeping ids (integrate, bases, base-*)
 // from the stories, the subtasks or the rows become labelled rows of their own,
@@ -1158,7 +1158,7 @@ function isLiveSelection(run, sel) {
 
 // ---- Run controls (S2 1.1) ---------------------------------------------------------------
 //
-// Which of pause / resume / cancel a run allows, and the sentence for an am
+// Which of pause / resume / cancel a run allows, and the sentence for an unlit
 // control error. Pure and never throwing, like the rest of this file. Whether a
 // request is already outstanding is the store's business, not these functions'.
 
@@ -1195,7 +1195,7 @@ function _inIntegrate(run) {
 // close. The store (RunControlStore.control, refusalOf) and the backend
 // (run-control.py ACTIONS) say pause, resume, cancel and reset, and so does the
 // `action` argument of controlError(error, action). UI `close` is store, backend
-// and am `reset`. `relaunch` is UI only: it starts a fresh run, so it has no
+// and unlit `reset`. `relaunch` is UI only: it starts a fresh run, so it has no
 // controls() entry and no store control action.
 function controls(run) {
   var state = runState(run)
@@ -1271,26 +1271,26 @@ function visibleActions(run) {
   return out
 }
 
-// [type, sentence] for each am control error, matched with === by linear scan so
+// [type, sentence] for each unlit control error, matched with === by linear scan so
 // a type such as `constructor` or `__proto__` is just an unknown type.
 var _CONTROL_ERRORS = [
   ["UnknownRunError", "The run no longer exists"],
   ["NotRunningError", "The run is not running"],
   ["DeadRunError", "The run's process has died, so nobody can act on this request. Resume picks the run up."],
   ["NotAcceptingError", _REASON_INTEGRATE],
-  ["RunIsLiveError", "Another am process is still driving this run. Wait for it to stop, or pause it; resume only takes over a run whose process died."],
-  ["NotResumableError", "am cannot resume this run (cancelled, finished, or an escalated card run). Relaunch starts a new run of the same work."],
+  ["RunIsLiveError", "Another unlit process is still driving this run. Wait for it to stop, or pause it; resume only takes over a run whose process died."],
+  ["NotResumableError", "unlit cannot resume this run (cancelled, finished, or an escalated card run). Relaunch starts a new run of the same work."],
   ["CheckpointMismatchError", "The workflow changed since this run saved its progress, so it cannot be resumed. Relaunch starts those cards again from their first phase."],
   ["ClaimedError", "Another run has already claimed this work"],
-  ["LockTimeoutError", "am is busy; try again in a moment"],
+  ["LockTimeoutError", "unlit is busy; try again in a moment"],
   ["NotResettableError", "This run cannot be closed (it is finished or already cancelled)."]
 ]
 
 // RunIsLiveError's sentence on a reset: close takes a paused run, so pausing is
 // the way forward, not waiting or resuming.
-var _LIVE_ON_RESET = "Another am process is still driving this run. Pause it first."
+var _LIVE_ON_RESET = "Another unlit process is still driving this run. Pause it first."
 
-// The trimmed, case-sensitive type of an am control error, envelope or bare, the
+// The trimmed, case-sensitive type of an unlit control error, envelope or bare, the
 // way errorText reads it; "" when error is not an object or is ok:true.
 function _controlErrorType(error) {
   if (!_isObject(error) || error.ok === true) return ""
@@ -1299,7 +1299,7 @@ function _controlErrorType(error) {
 }
 
 // The sentence for a failed pause / resume / cancel / reset. A known type gives
-// its sentence without am's message; anything else gives errorText(error).
+// its sentence without unlit's message; anything else gives errorText(error).
 // `action` is the store's action name (pause, resume, cancel, reset) and is
 // optional. It is read only when it is a string, trimmed and case-sensitive:
 // on "reset", a RunIsLiveError gives its own sentence. Every other type, and
@@ -1326,7 +1326,7 @@ function offersRelaunch(error) {
 //
 // What Run detail says about a stopped run: its state, one headline, the card,
 // story and phase it names, the attempt the output pane opens, the parked cards
-// and the relaunch target. Reads only the normalised run, never brd status.
+// and the relaunch target. Reads only the normalised run, never unlit status.
 // Pure and never throwing, like the rest of this file.
 
 var _HEADLINE_ESCALATED = "Escalated"
@@ -1536,9 +1536,9 @@ function stopReport(run) {
   }
 }
 
-var _NOTE_AUTHOR = "am"
-var _NOTE_KEY_PREFIX = "am-key: "
-var _NOTE_KIND_PREFIX = "am \u00b7 "
+var _NOTE_AUTHOR = "unlit"
+var _NOTE_KEY_PREFIX = "unlit-key: "
+var _NOTE_KIND_PREFIX = "unlit \u00b7 "
 var _NOTE_SEPARATOR = " \u00b7 "
 var _NOTE_FIELD_KEYS = ["reason", "detail", "next", "why"]
 
@@ -1554,9 +1554,9 @@ function _noteLinesOf(body) {
   return out
 }
 
-// The body lines of entry when it is am's note for run id: an object whose
-// trimmed author is "am" and whose string body's last line is
-// "am-key: <id>/..."; else null.
+// The body lines of entry when it is unlit's note for run id: an object whose
+// trimmed author is "unlit" and whose string body's last line is
+// "unlit-key: <id>/..."; else null.
 function _noteLinesFor(entry, id) {
   if (!_isObject(entry) || typeof entry.author !== "string" || entry.author.trim() !== _NOTE_AUTHOR) return null
   if (typeof entry.body !== "string") return null
@@ -1567,8 +1567,8 @@ function _noteLinesFor(entry, id) {
   return last.substring(_NOTE_KEY_PREFIX.length).indexOf(id + "/") === 0 ? lines : null
 }
 
-// The kind a note's first line names: after "am \u00b7 ", up to the next " \u00b7 " or
-// the line's end, trimmed; "" when the line does not start with "am \u00b7 ".
+// The kind a note's first line names: after "unlit \u00b7 ", up to the next " \u00b7 " or
+// the line's end, trimmed; "" when the line does not start with "unlit \u00b7 ".
 function _noteKindOf(first) {
   if (first.indexOf(_NOTE_KIND_PREFIX) !== 0) return ""
   var rest = first.substring(_NOTE_KIND_PREFIX.length)
@@ -1594,10 +1594,10 @@ function _noteFieldsOf(lines) {
   return out
 }
 
-// am's note for run runId among one card's comments (oldest first, as
+// unlit's note for run runId among one card's comments (oldest first, as
 // ExtrasStore.commentsFor gives them): a fresh {createdAt, kind, fields} from
-// the newest entry by author "am" whose last body line is
-// "am-key: <runId>/...", else null. null when comments is not an array or
+// the newest entry by author "unlit" whose last body line is
+// "unlit-key: <runId>/...", else null. null when comments is not an array or
 // runId, trimmed, is not a non-empty string. Never mutates its inputs.
 function stopComment(comments, runId) {
   var id = typeof runId === "string" ? _textOf(runId) : ""
@@ -1684,7 +1684,7 @@ function alertNotification(run, state, project, runId) {
 //
 // What the dispatch dialog may start, and the form's starting values. Pure and
 // never throwing, like the rest of this file. The one exception to "every input
-// comes from am": these read a brd card as Board.indexTree() leaves it
+// comes from unlit": these read an unlit card as Board.indexTree() leaves it
 // ({id, title, status, parentId, depth}) and its {id: card} cardMap. Ids are
 // compared with === and looked up only as own keys of cardMap, so ids such as
 // `__proto__` behave like any absent id.
@@ -1692,7 +1692,7 @@ function alertNotification(run, state, project, runId) {
 var _DISPATCH_NO_CARD = "No card to dispatch"
 var _DISPATCH_UNKNOWN_LEVEL = "The card's level is unknown"
 
-// A card id am can take as a target: a non-empty string that cannot be read as a flag.
+// A card id unlit can take as a target: a non-empty string that cannot be read as a flag.
 function _isDispatchId(id) { return typeof id === "string" && id !== "" && id.charAt(0) !== "-" }
 
 // A finite number with no fractional part.
@@ -1717,7 +1717,7 @@ function _refusedPlan(level, reason, suggest) {
 }
 
 // What the dispatch dialog may start for card. "board" is the whole board;
-// otherwise card is a brd card: depth 0 milestone (--milestone), 1 story
+// otherwise card is an unlit card: depth 0 milestone (--milestone), 1 story
 // (--story), 2+ subtask (--card). A finished card is refused at every level.
 // cardMap is accepted and not read. Decision order and sentences are pinned in
 // docs/superpowers/specs/1-1-runs-js-5eb7ec0c.md and
@@ -1784,8 +1784,8 @@ function dispatchLabel(card, cardMap) {
   return "\"" + title + "\""
 }
 
-// The dispatch dialog's step-2 rows for one project's brd tree:
-// { key, level, card, label, depth }. roots: brd tree's top-level cards after
+// The dispatch dialog's step-2 rows for one project's unlit tree:
+// { key, level, card, label, depth }. roots: unlit tree's top-level cards after
 // Board.indexTree; cardMap: its {id: card} map, passed to dispatchPlan and
 // dispatchLabel and not read otherwise.
 // Row 0 is always { key: "board", level: "board", card: "board", label:
@@ -1920,7 +1920,7 @@ function dispatchDefaults(project, card, cardMap, runs) {
 
 // ---- Dispatch form and preview (S3 1.2) --------------------------------------------------
 //
-// The dispatch form's own checks, and the one-line summary of an `am run
+// The dispatch form's own checks, and the one-line summary of an `unlit run
 // --dry-run` payload (the envelope's data, milestone, story or board). Pure and
 // never throwing, like the rest of this file. Rules, sentences and payload
 // shapes are pinned in docs/superpowers/specs/1-2-runs-js-45cc9067.md and
@@ -1937,7 +1937,7 @@ function _formError(field, message) { return { field: field, message: message } 
 // failed. form has dispatchDefaults' keys; a non-object form is read as {}.
 // prefix must be a non-blank string; verify needs one non-blank string command
 // unless allowNoVerification is exactly true; parallelism must be a whole
-// number >= 1. base is not checked: am refuses a bad one through the preview.
+// number >= 1. base is not checked: unlit refuses a bad one through the preview.
 function validateDispatch(form) {
   var f = _isObject(form) ? form : {}
   var errors = []
@@ -1997,7 +1997,7 @@ function _firstPlanSubtask(plan) {
   return null
 }
 
-// The story preview of a readable `am run --story --dry-run` payload: "<S>
+// The story preview of a readable `unlit run --story --dry-run` payload: "<S>
 // subtask(s)", then " \u00b7 rooted on <base>" when the first object subtask's
 // base is a non-blank string (trimmed); "Nothing left to run" when S is 0.
 // integrate, already_done and board are not read.
@@ -2011,7 +2011,7 @@ function _storyPreview(plan) {
   return { board: false, integrate: "", summary: summary }
 }
 
-// The dispatch dialog's preview lines for `am run --dry-run` data (never the
+// The dispatch dialog's preview lines for `unlit run --dry-run` data (never the
 // {ok, data} envelope). level is the target's level: exactly "story" gives the
 // story preview ("<S> subtask(s) \u00b7 rooted on <base>", or "Nothing left to
 // run"; never an Integrate line, a done count or board true). Any other level

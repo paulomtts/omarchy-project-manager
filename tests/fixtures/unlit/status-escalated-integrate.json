@@ -22,12 +22,12 @@
       "repo_dir": "/home/user/Code/omarchy-project-manager"
     },
     "repo_dir": "/home/user/Code/omarchy-project-manager",
-    "started_at": "2026-10-08 14:38:00.358447+00:00",
+    "started_at": "2026-10-08T14:38:00.358447+00:00",
     "status": "escalated",
     "story_id": null,
     "workflow": "milestone"
   },
-  "_note": "Captured 2026-10-08 from agent-manager 0.2.0 (its hello reports am 0.1.0): the stdout of `am status 20261008T143800Z-76043cd6 --repo-dir /home/user/Code/omarchy-project-manager` on a scratch store (HOME, XDG_DATA_HOME and XDG_STATE_HOME under a fresh dir), a scratch git repo with a brd board at /home/user/Code/omarchy-project-manager, and agent-manager's tests/e2e/fake_claude.py first on PATH as claude; agent-manager's tests/e2e/test_integrate.py::test_a_clean_merge_that_breaks_the_suite_escalates_at_integrate board: escalated at the final Integrate verification. Only the scratch root is rewritten so paths read /home/user/...; `_am_runs_row` is this run's row from `am runs --repo-dir /home/user/Code/omarchy-project-manager` taken in the same capture session. Nothing else edited.",
+  "_note": "Captured 2026-10-08 from agent-manager 0.2.0 (its hello reports am 0.1.0): the stdout of `am status 20261008T143800Z-76043cd6 --repo-dir /home/user/Code/omarchy-project-manager` on a scratch store (HOME, XDG_DATA_HOME and XDG_STATE_HOME under a fresh dir), a scratch git repo with a brd board at /home/user/Code/omarchy-project-manager, and agent-manager's tests/e2e/fake_claude.py first on PATH as claude; agent-manager's tests/e2e/test_integrate.py::test_a_clean_merge_that_breaks_the_suite_escalates_at_integrate board: escalated at the final Integrate verification. Only the scratch root is rewritten so paths read /home/user/...; `_am_runs_row` is this run's row from `am runs --repo-dir /home/user/Code/omarchy-project-manager` taken in the same capture session. Nothing else edited. Rewritten for unlit, not recaptured: the data folder reads unlit, and started_at and ended_at are ISO 8601 with a T.",
   "data": {
     "as_of_seq": 1005,
     "control": {
@@ -243,7 +243,7 @@
       "branch_prefix": "m4",
       "id": "20261008T143800Z-76043cd6",
       "repo_dir": "/home/user/Code/omarchy-project-manager",
-      "started_at": "2026-10-08 14:38:00.358447+00:00",
+      "started_at": "2026-10-08T14:38:00.358447+00:00",
       "status": "escalated",
       "story_id": null,
       "workflow": "milestone"
@@ -263,10 +263,10 @@
               {
                 "attempts": [],
                 "detail": null,
-                "ended_at": "2026-10-08 14:38:00.497130+00:00",
+                "ended_at": "2026-10-08T14:38:00.497130+00:00",
                 "kind": "deterministic",
                 "name": "worktree",
-                "started_at": "2026-10-08 14:38:00.484715+00:00",
+                "started_at": "2026-10-08T14:38:00.484715+00:00",
                 "status": "done"
               },
               {
@@ -276,43 +276,43 @@
                       "cwd": "/home/user/Code/omarchy-project-manager/.claude/worktrees/m4/task-a1-only-subtask-of-c0002d97",
                       "harness": "claude",
                       "model": "sonnet",
-                      "prompt_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/explore.1/prompt.txt",
-                      "result_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/explore.1/result.json",
+                      "prompt_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/explore.1/prompt.txt",
+                      "result_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/explore.1/result.json",
                       "role": "explorer",
                       "timeout": 1800.0
                     },
                     "duration": 0.031475161988055333,
                     "exit_code": 0,
                     "n": 1,
-                    "prompt_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/explore.1/prompt.txt",
-                    "result_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/explore.1/result.json",
+                    "prompt_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/explore.1/prompt.txt",
+                    "result_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/explore.1/result.json",
                     "status": "ok",
-                    "stdout_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/explore.1/stdout.log"
+                    "stdout_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/explore.1/stdout.log"
                   }
                 ],
                 "detail": null,
-                "ended_at": "2026-10-08 14:38:00.531408+00:00",
+                "ended_at": "2026-10-08T14:38:00.531408+00:00",
                 "kind": "agent",
                 "name": "explore",
-                "started_at": "2026-10-08 14:38:00.498428+00:00",
+                "started_at": "2026-10-08T14:38:00.498428+00:00",
                 "status": "done"
               },
               {
                 "attempts": [],
                 "detail": null,
-                "ended_at": "2026-10-08 14:38:01.520231+00:00",
+                "ended_at": "2026-10-08T14:38:01.520231+00:00",
                 "kind": "deterministic",
                 "name": "mark_in_progress",
-                "started_at": "2026-10-08 14:38:00.532210+00:00",
+                "started_at": "2026-10-08T14:38:00.532210+00:00",
                 "status": "done"
               },
               {
                 "attempts": [],
                 "detail": null,
-                "ended_at": "2026-10-08 14:38:01.521962+00:00",
+                "ended_at": "2026-10-08T14:38:01.521962+00:00",
                 "kind": "deterministic",
                 "name": "plan_check",
-                "started_at": "2026-10-08 14:38:01.521646+00:00",
+                "started_at": "2026-10-08T14:38:01.521646+00:00",
                 "status": "done"
               },
               {
@@ -322,25 +322,25 @@
                       "cwd": "/home/user/Code/omarchy-project-manager/.claude/worktrees/m4/task-a1-only-subtask-of-c0002d97",
                       "harness": "claude",
                       "model": "opus",
-                      "prompt_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/spec.1/prompt.txt",
-                      "result_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/spec.1/result.json",
+                      "prompt_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/spec.1/prompt.txt",
+                      "result_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/spec.1/result.json",
                       "role": "spec_author",
                       "timeout": 1800.0
                     },
                     "duration": 0.03153152100276202,
                     "exit_code": 0,
                     "n": 1,
-                    "prompt_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/spec.1/prompt.txt",
-                    "result_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/spec.1/result.json",
+                    "prompt_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/spec.1/prompt.txt",
+                    "result_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/spec.1/result.json",
                     "status": "ok",
-                    "stdout_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/spec.1/stdout.log"
+                    "stdout_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/spec.1/stdout.log"
                   }
                 ],
                 "detail": null,
-                "ended_at": "2026-10-08 14:38:01.556361+00:00",
+                "ended_at": "2026-10-08T14:38:01.556361+00:00",
                 "kind": "agent",
                 "name": "spec",
-                "started_at": "2026-10-08 14:38:01.523303+00:00",
+                "started_at": "2026-10-08T14:38:01.523303+00:00",
                 "status": "done"
               },
               {
@@ -350,25 +350,25 @@
                       "cwd": "/home/user/Code/omarchy-project-manager/.claude/worktrees/m4/task-a1-only-subtask-of-c0002d97",
                       "harness": "claude",
                       "model": "sonnet",
-                      "prompt_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/validate_spec.1/prompt.txt",
-                      "result_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/validate_spec.1/result.json",
+                      "prompt_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/validate_spec.1/prompt.txt",
+                      "result_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/validate_spec.1/result.json",
                       "role": "spec_critic",
                       "timeout": 1800.0
                     },
                     "duration": 0.03155115098343231,
                     "exit_code": 0,
                     "n": 1,
-                    "prompt_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/validate_spec.1/prompt.txt",
-                    "result_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/validate_spec.1/result.json",
+                    "prompt_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/validate_spec.1/prompt.txt",
+                    "result_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/validate_spec.1/result.json",
                     "status": "ok",
-                    "stdout_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/validate_spec.1/stdout.log"
+                    "stdout_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/validate_spec.1/stdout.log"
                   }
                 ],
                 "detail": null,
-                "ended_at": "2026-10-08 14:38:01.590762+00:00",
+                "ended_at": "2026-10-08T14:38:01.590762+00:00",
                 "kind": "agent",
                 "name": "validate_spec",
-                "started_at": "2026-10-08 14:38:01.557703+00:00",
+                "started_at": "2026-10-08T14:38:01.557703+00:00",
                 "status": "done"
               },
               {
@@ -378,25 +378,25 @@
                       "cwd": "/home/user/Code/omarchy-project-manager/.claude/worktrees/m4/task-a1-only-subtask-of-c0002d97",
                       "harness": "claude",
                       "model": "opus",
-                      "prompt_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/plan.1/prompt.txt",
-                      "result_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/plan.1/result.json",
+                      "prompt_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/plan.1/prompt.txt",
+                      "result_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/plan.1/result.json",
                       "role": "planner",
                       "timeout": 1800.0
                     },
                     "duration": 0.03155382798286155,
                     "exit_code": 0,
                     "n": 1,
-                    "prompt_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/plan.1/prompt.txt",
-                    "result_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/plan.1/result.json",
+                    "prompt_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/plan.1/prompt.txt",
+                    "result_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/plan.1/result.json",
                     "status": "ok",
-                    "stdout_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/plan.1/stdout.log"
+                    "stdout_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/plan.1/stdout.log"
                   }
                 ],
                 "detail": null,
-                "ended_at": "2026-10-08 14:38:01.625335+00:00",
+                "ended_at": "2026-10-08T14:38:01.625335+00:00",
                 "kind": "agent",
                 "name": "plan",
-                "started_at": "2026-10-08 14:38:01.592247+00:00",
+                "started_at": "2026-10-08T14:38:01.592247+00:00",
                 "status": "done"
               },
               {
@@ -406,43 +406,43 @@
                       "cwd": "/home/user/Code/omarchy-project-manager/.claude/worktrees/m4/task-a1-only-subtask-of-c0002d97",
                       "harness": "claude",
                       "model": "sonnet",
-                      "prompt_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/validate_plan.1/prompt.txt",
-                      "result_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/validate_plan.1/result.json",
+                      "prompt_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/validate_plan.1/prompt.txt",
+                      "result_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/validate_plan.1/result.json",
                       "role": "plan_critic",
                       "timeout": 1800.0
                     },
                     "duration": 0.03151768699171953,
                     "exit_code": 0,
                     "n": 1,
-                    "prompt_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/validate_plan.1/prompt.txt",
-                    "result_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/validate_plan.1/result.json",
+                    "prompt_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/validate_plan.1/prompt.txt",
+                    "result_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/validate_plan.1/result.json",
                     "status": "ok",
-                    "stdout_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/validate_plan.1/stdout.log"
+                    "stdout_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/validate_plan.1/stdout.log"
                   }
                 ],
                 "detail": null,
-                "ended_at": "2026-10-08 14:38:01.659459+00:00",
+                "ended_at": "2026-10-08T14:38:01.659459+00:00",
                 "kind": "agent",
                 "name": "validate_plan",
-                "started_at": "2026-10-08 14:38:01.626597+00:00",
+                "started_at": "2026-10-08T14:38:01.626597+00:00",
                 "status": "done"
               },
               {
                 "attempts": [],
                 "detail": null,
-                "ended_at": "2026-10-08 14:38:01.660739+00:00",
+                "ended_at": "2026-10-08T14:38:01.660739+00:00",
                 "kind": "deterministic",
                 "name": "mark_validated",
-                "started_at": "2026-10-08 14:38:01.660441+00:00",
+                "started_at": "2026-10-08T14:38:01.660441+00:00",
                 "status": "done"
               },
               {
                 "attempts": [],
                 "detail": null,
-                "ended_at": "2026-10-08 14:38:01.675057+00:00",
+                "ended_at": "2026-10-08T14:38:01.675057+00:00",
                 "kind": "deterministic",
                 "name": "docs_commit",
-                "started_at": "2026-10-08 14:38:01.661545+00:00",
+                "started_at": "2026-10-08T14:38:01.661545+00:00",
                 "status": "done"
               },
               {
@@ -452,25 +452,25 @@
                       "cwd": "/home/user/Code/omarchy-project-manager/.claude/worktrees/m4/task-a1-only-subtask-of-c0002d97",
                       "harness": "claude",
                       "model": "sonnet",
-                      "prompt_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/implement.1/prompt.txt",
-                      "result_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/implement.1/result.json",
+                      "prompt_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/implement.1/prompt.txt",
+                      "result_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/implement.1/result.json",
                       "role": "coder",
                       "timeout": 1800.0
                     },
                     "duration": 0.06359979399712756,
                     "exit_code": 0,
                     "n": 1,
-                    "prompt_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/implement.1/prompt.txt",
-                    "result_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/implement.1/result.json",
+                    "prompt_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/implement.1/prompt.txt",
+                    "result_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/implement.1/result.json",
                     "status": "ok",
-                    "stdout_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/implement.1/stdout.log"
+                    "stdout_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/implement.1/stdout.log"
                   }
                 ],
                 "detail": null,
-                "ended_at": "2026-10-08 14:38:01.741659+00:00",
+                "ended_at": "2026-10-08T14:38:01.741659+00:00",
                 "kind": "agent",
                 "name": "implement",
-                "started_at": "2026-10-08 14:38:01.676644+00:00",
+                "started_at": "2026-10-08T14:38:01.676644+00:00",
                 "status": "done"
               },
               {
@@ -480,43 +480,43 @@
                       "cwd": "/home/user/Code/omarchy-project-manager/.claude/worktrees/m4/task-a1-only-subtask-of-c0002d97",
                       "harness": "claude",
                       "model": "opus",
-                      "prompt_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/review.1/prompt.txt",
-                      "result_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/review.1/result.json",
+                      "prompt_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/review.1/prompt.txt",
+                      "result_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/review.1/result.json",
                       "role": "reviewer",
                       "timeout": 1800.0
                     },
                     "duration": 0.06364672500058077,
                     "exit_code": 0,
                     "n": 1,
-                    "prompt_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/review.1/prompt.txt",
-                    "result_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/review.1/result.json",
+                    "prompt_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/review.1/prompt.txt",
+                    "result_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/review.1/result.json",
                     "status": "ok",
-                    "stdout_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/review.1/stdout.log"
+                    "stdout_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/c0002d97-875c-4d16-88a5-1e238f9bf758/review.1/stdout.log"
                   }
                 ],
                 "detail": null,
-                "ended_at": "2026-10-08 14:38:01.808176+00:00",
+                "ended_at": "2026-10-08T14:38:01.808176+00:00",
                 "kind": "agent",
                 "name": "review",
-                "started_at": "2026-10-08 14:38:01.743039+00:00",
+                "started_at": "2026-10-08T14:38:01.743039+00:00",
                 "status": "done"
               },
               {
                 "attempts": [],
                 "detail": null,
-                "ended_at": "2026-10-08 14:38:01.828368+00:00",
+                "ended_at": "2026-10-08T14:38:01.828368+00:00",
                 "kind": "deterministic",
                 "name": "verify",
-                "started_at": "2026-10-08 14:38:01.809191+00:00",
+                "started_at": "2026-10-08T14:38:01.809191+00:00",
                 "status": "done"
               },
               {
                 "attempts": [],
                 "detail": null,
-                "ended_at": "2026-10-08 14:38:02.509479+00:00",
+                "ended_at": "2026-10-08T14:38:02.509479+00:00",
                 "kind": "deterministic",
                 "name": "mark_done",
-                "started_at": "2026-10-08 14:38:01.829576+00:00",
+                "started_at": "2026-10-08T14:38:01.829576+00:00",
                 "status": "done"
               }
             ],
@@ -540,10 +540,10 @@
               {
                 "attempts": [],
                 "detail": null,
-                "ended_at": "2026-10-08 14:38:00.492953+00:00",
+                "ended_at": "2026-10-08T14:38:00.492953+00:00",
                 "kind": "deterministic",
                 "name": "worktree",
-                "started_at": "2026-10-08 14:38:00.483220+00:00",
+                "started_at": "2026-10-08T14:38:00.483220+00:00",
                 "status": "done"
               },
               {
@@ -553,43 +553,43 @@
                       "cwd": "/home/user/Code/omarchy-project-manager/.claude/worktrees/m4/task-b1-only-subtask-of-3a112ba4",
                       "harness": "claude",
                       "model": "sonnet",
-                      "prompt_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/explore.1/prompt.txt",
-                      "result_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/explore.1/result.json",
+                      "prompt_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/explore.1/prompt.txt",
+                      "result_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/explore.1/result.json",
                       "role": "explorer",
                       "timeout": 1800.0
                     },
                     "duration": 0.031489487999351695,
                     "exit_code": 0,
                     "n": 1,
-                    "prompt_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/explore.1/prompt.txt",
-                    "result_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/explore.1/result.json",
+                    "prompt_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/explore.1/prompt.txt",
+                    "result_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/explore.1/result.json",
                     "status": "ok",
-                    "stdout_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/explore.1/stdout.log"
+                    "stdout_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/explore.1/stdout.log"
                   }
                 ],
                 "detail": null,
-                "ended_at": "2026-10-08 14:38:00.528695+00:00",
+                "ended_at": "2026-10-08T14:38:00.528695+00:00",
                 "kind": "agent",
                 "name": "explore",
-                "started_at": "2026-10-08 14:38:00.494541+00:00",
+                "started_at": "2026-10-08T14:38:00.494541+00:00",
                 "status": "done"
               },
               {
                 "attempts": [],
                 "detail": null,
-                "ended_at": "2026-10-08 14:38:01.046074+00:00",
+                "ended_at": "2026-10-08T14:38:01.046074+00:00",
                 "kind": "deterministic",
                 "name": "mark_in_progress",
-                "started_at": "2026-10-08 14:38:00.529688+00:00",
+                "started_at": "2026-10-08T14:38:00.529688+00:00",
                 "status": "done"
               },
               {
                 "attempts": [],
                 "detail": null,
-                "ended_at": "2026-10-08 14:38:01.047714+00:00",
+                "ended_at": "2026-10-08T14:38:01.047714+00:00",
                 "kind": "deterministic",
                 "name": "plan_check",
-                "started_at": "2026-10-08 14:38:01.047391+00:00",
+                "started_at": "2026-10-08T14:38:01.047391+00:00",
                 "status": "done"
               },
               {
@@ -599,25 +599,25 @@
                       "cwd": "/home/user/Code/omarchy-project-manager/.claude/worktrees/m4/task-b1-only-subtask-of-3a112ba4",
                       "harness": "claude",
                       "model": "opus",
-                      "prompt_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/spec.1/prompt.txt",
-                      "result_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/spec.1/result.json",
+                      "prompt_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/spec.1/prompt.txt",
+                      "result_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/spec.1/result.json",
                       "role": "spec_author",
                       "timeout": 1800.0
                     },
                     "duration": 0.03156604099785909,
                     "exit_code": 0,
                     "n": 1,
-                    "prompt_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/spec.1/prompt.txt",
-                    "result_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/spec.1/result.json",
+                    "prompt_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/spec.1/prompt.txt",
+                    "result_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/spec.1/result.json",
                     "status": "ok",
-                    "stdout_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/spec.1/stdout.log"
+                    "stdout_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/spec.1/stdout.log"
                   }
                 ],
                 "detail": null,
-                "ended_at": "2026-10-08 14:38:01.081902+00:00",
+                "ended_at": "2026-10-08T14:38:01.081902+00:00",
                 "kind": "agent",
                 "name": "spec",
-                "started_at": "2026-10-08 14:38:01.049038+00:00",
+                "started_at": "2026-10-08T14:38:01.049038+00:00",
                 "status": "done"
               },
               {
@@ -627,25 +627,25 @@
                       "cwd": "/home/user/Code/omarchy-project-manager/.claude/worktrees/m4/task-b1-only-subtask-of-3a112ba4",
                       "harness": "claude",
                       "model": "sonnet",
-                      "prompt_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/validate_spec.1/prompt.txt",
-                      "result_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/validate_spec.1/result.json",
+                      "prompt_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/validate_spec.1/prompt.txt",
+                      "result_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/validate_spec.1/result.json",
                       "role": "spec_critic",
                       "timeout": 1800.0
                     },
                     "duration": 0.03157602497958578,
                     "exit_code": 0,
                     "n": 1,
-                    "prompt_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/validate_spec.1/prompt.txt",
-                    "result_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/validate_spec.1/result.json",
+                    "prompt_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/validate_spec.1/prompt.txt",
+                    "result_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/validate_spec.1/result.json",
                     "status": "ok",
-                    "stdout_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/validate_spec.1/stdout.log"
+                    "stdout_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/validate_spec.1/stdout.log"
                   }
                 ],
                 "detail": null,
-                "ended_at": "2026-10-08 14:38:01.116061+00:00",
+                "ended_at": "2026-10-08T14:38:01.116061+00:00",
                 "kind": "agent",
                 "name": "validate_spec",
-                "started_at": "2026-10-08 14:38:01.083110+00:00",
+                "started_at": "2026-10-08T14:38:01.083110+00:00",
                 "status": "done"
               },
               {
@@ -655,25 +655,25 @@
                       "cwd": "/home/user/Code/omarchy-project-manager/.claude/worktrees/m4/task-b1-only-subtask-of-3a112ba4",
                       "harness": "claude",
                       "model": "opus",
-                      "prompt_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/plan.1/prompt.txt",
-                      "result_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/plan.1/result.json",
+                      "prompt_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/plan.1/prompt.txt",
+                      "result_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/plan.1/result.json",
                       "role": "planner",
                       "timeout": 1800.0
                     },
                     "duration": 0.03153495100559667,
                     "exit_code": 0,
                     "n": 1,
-                    "prompt_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/plan.1/prompt.txt",
-                    "result_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/plan.1/result.json",
+                    "prompt_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/plan.1/prompt.txt",
+                    "result_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/plan.1/result.json",
                     "status": "ok",
-                    "stdout_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/plan.1/stdout.log"
+                    "stdout_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/plan.1/stdout.log"
                   }
                 ],
                 "detail": null,
-                "ended_at": "2026-10-08 14:38:01.150446+00:00",
+                "ended_at": "2026-10-08T14:38:01.150446+00:00",
                 "kind": "agent",
                 "name": "plan",
-                "started_at": "2026-10-08 14:38:01.117578+00:00",
+                "started_at": "2026-10-08T14:38:01.117578+00:00",
                 "status": "done"
               },
               {
@@ -683,43 +683,43 @@
                       "cwd": "/home/user/Code/omarchy-project-manager/.claude/worktrees/m4/task-b1-only-subtask-of-3a112ba4",
                       "harness": "claude",
                       "model": "sonnet",
-                      "prompt_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/validate_plan.1/prompt.txt",
-                      "result_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/validate_plan.1/result.json",
+                      "prompt_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/validate_plan.1/prompt.txt",
+                      "result_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/validate_plan.1/result.json",
                       "role": "plan_critic",
                       "timeout": 1800.0
                     },
                     "duration": 0.03151356099988334,
                     "exit_code": 0,
                     "n": 1,
-                    "prompt_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/validate_plan.1/prompt.txt",
-                    "result_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/validate_plan.1/result.json",
+                    "prompt_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/validate_plan.1/prompt.txt",
+                    "result_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/validate_plan.1/result.json",
                     "status": "ok",
-                    "stdout_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/validate_plan.1/stdout.log"
+                    "stdout_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/validate_plan.1/stdout.log"
                   }
                 ],
                 "detail": null,
-                "ended_at": "2026-10-08 14:38:01.184610+00:00",
+                "ended_at": "2026-10-08T14:38:01.184610+00:00",
                 "kind": "agent",
                 "name": "validate_plan",
-                "started_at": "2026-10-08 14:38:01.151737+00:00",
+                "started_at": "2026-10-08T14:38:01.151737+00:00",
                 "status": "done"
               },
               {
                 "attempts": [],
                 "detail": null,
-                "ended_at": "2026-10-08 14:38:01.186039+00:00",
+                "ended_at": "2026-10-08T14:38:01.186039+00:00",
                 "kind": "deterministic",
                 "name": "mark_validated",
-                "started_at": "2026-10-08 14:38:01.185648+00:00",
+                "started_at": "2026-10-08T14:38:01.185648+00:00",
                 "status": "done"
               },
               {
                 "attempts": [],
                 "detail": null,
-                "ended_at": "2026-10-08 14:38:01.201634+00:00",
+                "ended_at": "2026-10-08T14:38:01.201634+00:00",
                 "kind": "deterministic",
                 "name": "docs_commit",
-                "started_at": "2026-10-08 14:38:01.186795+00:00",
+                "started_at": "2026-10-08T14:38:01.186795+00:00",
                 "status": "done"
               },
               {
@@ -729,25 +729,25 @@
                       "cwd": "/home/user/Code/omarchy-project-manager/.claude/worktrees/m4/task-b1-only-subtask-of-3a112ba4",
                       "harness": "claude",
                       "model": "sonnet",
-                      "prompt_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/implement.1/prompt.txt",
-                      "result_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/implement.1/result.json",
+                      "prompt_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/implement.1/prompt.txt",
+                      "result_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/implement.1/result.json",
                       "role": "coder",
                       "timeout": 1800.0
                     },
                     "duration": 0.06359361100476235,
                     "exit_code": 0,
                     "n": 1,
-                    "prompt_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/implement.1/prompt.txt",
-                    "result_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/implement.1/result.json",
+                    "prompt_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/implement.1/prompt.txt",
+                    "result_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/implement.1/result.json",
                     "status": "ok",
-                    "stdout_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/implement.1/stdout.log"
+                    "stdout_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/implement.1/stdout.log"
                   }
                 ],
                 "detail": null,
-                "ended_at": "2026-10-08 14:38:01.268425+00:00",
+                "ended_at": "2026-10-08T14:38:01.268425+00:00",
                 "kind": "agent",
                 "name": "implement",
-                "started_at": "2026-10-08 14:38:01.203323+00:00",
+                "started_at": "2026-10-08T14:38:01.203323+00:00",
                 "status": "done"
               },
               {
@@ -757,43 +757,43 @@
                       "cwd": "/home/user/Code/omarchy-project-manager/.claude/worktrees/m4/task-b1-only-subtask-of-3a112ba4",
                       "harness": "claude",
                       "model": "opus",
-                      "prompt_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/review.1/prompt.txt",
-                      "result_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/review.1/result.json",
+                      "prompt_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/review.1/prompt.txt",
+                      "result_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/review.1/result.json",
                       "role": "reviewer",
                       "timeout": 1800.0
                     },
                     "duration": 0.06360675400355831,
                     "exit_code": 0,
                     "n": 1,
-                    "prompt_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/review.1/prompt.txt",
-                    "result_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/review.1/result.json",
+                    "prompt_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/review.1/prompt.txt",
+                    "result_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/review.1/result.json",
                     "status": "ok",
-                    "stdout_path": "/home/user/.local/share/agent-manager/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/review.1/stdout.log"
+                    "stdout_path": "/home/user/.local/share/unlit/runs/20261008T143800Z-76043cd6/3a112ba4-86b2-4df7-8e86-e4e60b96334e/review.1/stdout.log"
                   }
                 ],
                 "detail": null,
-                "ended_at": "2026-10-08 14:38:01.334880+00:00",
+                "ended_at": "2026-10-08T14:38:01.334880+00:00",
                 "kind": "agent",
                 "name": "review",
-                "started_at": "2026-10-08 14:38:01.269780+00:00",
+                "started_at": "2026-10-08T14:38:01.269780+00:00",
                 "status": "done"
               },
               {
                 "attempts": [],
                 "detail": null,
-                "ended_at": "2026-10-08 14:38:01.355642+00:00",
+                "ended_at": "2026-10-08T14:38:01.355642+00:00",
                 "kind": "deterministic",
                 "name": "verify",
-                "started_at": "2026-10-08 14:38:01.335913+00:00",
+                "started_at": "2026-10-08T14:38:01.335913+00:00",
                 "status": "done"
               },
               {
                 "attempts": [],
                 "detail": null,
-                "ended_at": "2026-10-08 14:38:01.990873+00:00",
+                "ended_at": "2026-10-08T14:38:01.990873+00:00",
                 "kind": "deterministic",
                 "name": "mark_done",
-                "started_at": "2026-10-08 14:38:01.356785+00:00",
+                "started_at": "2026-10-08T14:38:01.356785+00:00",
                 "status": "done"
               }
             ],

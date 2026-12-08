@@ -154,7 +154,7 @@ TestCase {
     compare(list[1].hasCursor, true)
   }
 
-  // ---- 5.3: am run marks on the board's cards.
+  // ---- 5.3: unlit run marks on the board's cards.
 
   // A normalised run (runs.js normalizeRun's shape), built directly. live === null: no lease.
   function mkRun(id, status, live, milestone, tree, rows) {
@@ -166,9 +166,9 @@ TestCase {
 
   // The roots and the runs that touch them:
   //   m1 milestone of a live run with one running subtask row -> counts + bar
-  //   m2 a root am runs as a subtask, phase `review`          -> glyph + phase
+  //   m2 a root unlit runs as a subtask, phase `review`          -> glyph + phase
   //   m3 touched by nothing                                    -> nothing
-  //   m4 merged, yet the milestone of a live run               -> nothing (brd-status gate)
+  //   m4 merged, yet the milestone of a live run               -> nothing (unlit-status gate)
   //   m5 milestone of a parked run                             -> dimmed counts
   function withRuns() {
     var s = make(); if (!s) return null
@@ -254,7 +254,7 @@ TestCase {
     verify(H.find(c, "runRollupBar").opacity < 1, "its rollup bar is dimmed with it")
   }
 
-  function test_am_missing_hides_every_run_mark() {
+  function test_unlit_missing_hides_every_run_mark() {
     var s = withRuns(); if (!s) return
     s.app.runs.amStatus = "missing"
     wait(50)

@@ -1,4 +1,4 @@
-"""board-titles.py against a fake `brd` on PATH: one `brd tree` in ROOT, one
+"""board-titles.py against a fake `unlit` on PATH: one `unlit tree` in ROOT, one
 JSON line on every path, {id: title} for every card at any depth."""
 import importlib.util
 import json
@@ -15,7 +15,7 @@ SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".
 # $BRD_SLEEP is set, when it becomes `sleep $BRD_SLEEP`) prints $BRD_OUT and
 # exits ${BRD_EXIT:-0}.
 FAKE_BRD = """#!/bin/sh
-echo "brd $* (cwd=$(pwd))" >> "$CALLS"
+echo "unlit $* (cwd=$(pwd))" >> "$CALLS"
 cat > "$STDIN_LOG"
 if [ -n "$BRD_SLEEP" ]; then exec sleep "$BRD_SLEEP"; fi
 cat "$BRD_OUT"
@@ -29,16 +29,16 @@ EMPTY_BOARD = {"ok": True, "data": []}
 def box(tmp_path):
     bindir = tmp_path / "bin"
     bindir.mkdir()
-    brd = bindir / "brd"
-    brd.write_text(FAKE_BRD)
-    brd.chmod(brd.stat().st_mode | stat.S_IEXEC)
+    unlit = bindir / "unlit"
+    unlit.write_text(FAKE_BRD)
+    unlit.chmod(unlit.stat().st_mode | stat.S_IEXEC)
     project = tmp_path / "my project"
     project.mkdir()
     calls_log = tmp_path / "calls.log"
     calls_log.write_text("")
     stdin_log = tmp_path / "stdin.log"
     stdin_log.write_text("")
-    brd_out = tmp_path / "brd.out"
+    brd_out = tmp_path / "unlit.out"
     box = {
         "env": {"PATH": "%s:/usr/bin:/bin" % bindir, "CALLS": str(calls_log),
                 "STDIN_LOG": str(stdin_log), "BRD_OUT": str(brd_out)},
@@ -50,7 +50,7 @@ def box(tmp_path):
 
 
 def set_out(box, payload):
-    """What the fake brd prints: a str verbatim, anything else as JSON."""
+    """What the fake unlit prints: a str verbatim, anything else as JSON."""
     text = payload if isinstance(payload, str) else json.dumps(payload, ensure_ascii=False) + "\n"
     box["out"].write_text(text, encoding="utf-8")
 
@@ -89,17 +89,17 @@ def test_runs_brd_tree_once_in_root(box):
     code, out = run(box, str(box["project"]))
     assert code == 0
     assert out == {"ok": True, "titles": {}}
-    assert calls(box) == ["brd tree (cwd=%s)" % box["project"].resolve()]
+    assert calls(box) == ["unlit tree (cwd=%s)" % box["project"].resolve()]
 
 
-def test_brd_stdin_is_dev_null(box):
+def test_unlit_stdin_is_dev_null(box):
     code, out = run(box, str(box["project"]), stdin_text="LEAK\n")
     assert code == 0
     assert box["stdin"].read_text() == ""
 
 
-def test_brd_does_not_block_on_the_helpers_open_stdin(box):
-    # The helper's stdin is a pipe that never sends EOF; brd reads its own stdin
+def test_unlit_does_not_block_on_the_helpers_open_stdin(box):
+    # The helper's stdin is a pipe that never sends EOF; unlit reads its own stdin
     # to the end, so it finishes only if that stdin is /dev/null.
     p = subprocess.Popen([sys.executable, SCRIPT, str(box["project"])], stdin=subprocess.PIPE,
                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=box["env"])
@@ -108,7 +108,7 @@ def test_brd_does_not_block_on_the_helpers_open_stdin(box):
     except subprocess.TimeoutExpired:
         p.kill()
         p.wait()
-        pytest.fail("brd blocked reading the helper's stdin")
+        pytest.fail("unlit blocked reading the helper's stdin")
     finally:
         p.stdin.close()
     lines = p.stdout.read().splitlines()
@@ -178,9 +178,9 @@ def test_repeated_id_keeps_the_last_in_pre_order(box):
     assert out["titles"]["d"] == "under m2"
 
 
-def test_brd_stderr_is_ignored(box):
+def test_unlit_stderr_is_ignored(box):
     set_out(box, {"ok": True, "data": [{"id": "m1", "title": "One", "children": []}]})
-    noisy = box["bin"] / "brd"
+    noisy = box["bin"] / "unlit"
     noisy.write_text(FAKE_BRD.replace("#!/bin/sh\n", "#!/bin/sh\necho 'warning: something' >&2\n"))
     code, out = run(box, str(box["project"]))
     assert code == 0
@@ -191,16 +191,16 @@ def test_relative_root_is_resolved_against_the_helpers_cwd(box):
     code, out = run(box, "my project", cwd=str(box["tmp"]))
     assert code == 0
     assert out == {"ok": True, "titles": {}}
-    assert calls(box) == ["brd tree (cwd=%s)" % box["project"].resolve()]
+    assert calls(box) == ["unlit tree (cwd=%s)" % box["project"].resolve()]
 
 
-def test_brd_missing(box):
+def test_unlit_missing(box):
     empty = box["tmp"] / "empty"
     empty.mkdir()
     code, out = run(box, str(box["project"]), extra_env={"PATH": str(empty)})
     assert code == 1
     assert out["ok"] is False
-    assert out["error"]["type"] == "BrdMissing"
+    assert out["error"]["type"] == "UnlitMissing"
     assert out["error"]["message"]
 
 
@@ -235,21 +235,21 @@ def test_never_writes(box):
     logs = {"calls.log", "stdin.log"}
     assert set(after) == set(before)
     assert {k: v for k, v in after.items() if k not in logs} == {k: v for k, v in before.items() if k not in logs}
-    assert calls(box) == ["brd tree (cwd=%s)" % box["project"].resolve()]
+    assert calls(box) == ["unlit tree (cwd=%s)" % box["project"].resolve()]
 
 
 NOT_FOUND = {"ok": False, "error": {"type": "ProjectNotFoundError",
-                                    "message": "no registered project at or above /x; run `brd init` there"}}
+                                    "message": "no registered project at or above /x; run `unlit init` there"}}
 
 
-def test_brd_envelope_is_passed_through_unchanged(box):
+def test_unlit_envelope_is_passed_through_unchanged(box):
     set_out(box, NOT_FOUND)
     code, out = run(box, str(box["project"]), extra_env={"BRD_EXIT": "1"})
     assert code == 1
     assert out == NOT_FOUND
 
 
-def test_brd_envelope_passthrough_ignores_brd_exit_code(box):
+def test_unlit_envelope_passthrough_ignores_brd_exit_code(box):
     set_out(box, NOT_FOUND)
     code, out = run(box, str(box["project"]), extra_env={"BRD_EXIT": "0"})
     assert code == 1
@@ -288,7 +288,7 @@ def test_bad_output(box, name):
     code, out = run(box, str(box["project"]))
     assert code == 1
     assert out["ok"] is False
-    assert out["error"]["type"] == "BrdBadOutput"
+    assert out["error"]["type"] == "UnlitBadOutput"
     assert out["error"]["message"]
     assert "garbage" not in out["error"]["message"]
     assert "titles" not in out
@@ -299,7 +299,7 @@ def test_ok_envelope_with_nonzero_exit_is_bad_output(box):
     code, out = run(box, str(box["project"]), extra_env={"BRD_EXIT": "3"})
     assert code == 1
     assert out["ok"] is False
-    assert out["error"]["type"] == "BrdBadOutput"
+    assert out["error"]["type"] == "UnlitBadOutput"
     assert out["error"]["message"]
 
 
@@ -325,7 +325,7 @@ def one_line(capsys):
 
 
 def test_timeout_is_helper_error(box, monkeypatch, capsys):
-    # In-process: a brd that runs past TIMEOUT_SECONDS (shortened here so the
+    # In-process: an unlit that runs past TIMEOUT_SECONDS (shortened here so the
     # test does not wait the real 30 s) is cut off and reported as HelperError.
     helper = load_helper()
     monkeypatch.setattr(helper, "TIMEOUT_SECONDS", 0.5)
@@ -341,7 +341,7 @@ def test_timeout_is_helper_error(box, monkeypatch, capsys):
 
 
 def test_unexpected_exception_is_helper_error(box, monkeypatch, capsys):
-    # In-process: no external input makes valid code raise, so the brd call is
+    # In-process: no external input makes valid code raise, so the unlit call is
     # replaced with one that does.
     helper = load_helper()
 
@@ -358,8 +358,8 @@ def test_unexpected_exception_is_helper_error(box, monkeypatch, capsys):
 
 
 def test_unexecutable_brd_is_helper_error(box):
-    brd = box["bin"] / "brd"
-    brd.chmod(0o644)
+    unlit = box["bin"] / "unlit"
+    unlit.chmod(0o644)
     code, out = run(box, str(box["project"]), extra_env={"PATH": str(box["bin"])})
     assert code == 1
     assert out["ok"] is False

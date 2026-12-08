@@ -1,10 +1,10 @@
 import QtQuick
 import "runGlyphs.js" as RunGlyphs
 
-// One card's am run mark, as the Board and the Graph draw it: a RunBadge inside
+// One card's unlit run mark, as the Board and the Graph draw it: a RunBadge inside
 // the wrapper that dims it. Presentation only: the owner hands in what runs.js
 // said -- `runState` (cardRunState) and `rollup` (rollup), or null for "no
-// mark" (a merged or canceled card, am not installed) -- and never brd status.
+// mark" (a merged or canceled card, unlit not installed) -- and never unlit status.
 // A subtask shows its glyph and phase; a milestone or story its non-zero
 // counts, else its run's glyph. A dimmed winner (a finished run speaking for
 // the card) or stale run data is drawn at half opacity and never pulses. The

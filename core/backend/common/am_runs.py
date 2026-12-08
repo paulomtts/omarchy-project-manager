@@ -1,9 +1,9 @@
-"""The am calls, the run snapshot and the time parser shared by the run helpers.
+"""The unlit calls, the run snapshot and the time parser shared by the run helpers.
 
-Runs only `am runs <scope> --limit LIST_LIMIT` and `am status RUN` (never with
+Runs only `unlit runs <scope> --limit LIST_LIMIT` and `unlit status RUN` (never with
 --repo-dir), as argv lists, each bounded by the caller's `timeout`; reads
-nothing but am's stdout. Every failure is an AmFailure whose `payload` is the
-one line to print, except subprocess.TimeoutExpired and OSError (am hangs or
+nothing but unlit's stdout. Every failure is an AmFailure whose `payload` is the
+one line to print, except subprocess.TimeoutExpired and OSError (unlit hangs or
 cannot start), which propagate. Prints nothing and never exits.
 """
 import datetime
@@ -21,27 +21,27 @@ TERMINAL_LIMIT = 10
 
 
 class AmFailure(Exception):
-    """An am call that gave no usable data; `payload` is the one line to emit."""
+    """An unlit call that gave no usable data; `payload` is the one line to emit."""
 
     def __init__(self, payload):
-        super().__init__("am call failed")
+        super().__init__("unlit call failed")
         self.payload = payload
 
 
 def bad_output(message):
-    return AmFailure({"ok": False, "error": {"type": "AmBadOutput", "message": message}})
+    return AmFailure({"ok": False, "error": {"type": "UnlitBadOutput", "message": message}})
 
 
 def schema_mismatch(what):
     return AmFailure({"ok": False, "error": {
         "type": "SchemaMismatch",
         "message": what + " sent no non-negative integer as_of_seq; "
-                          "the plugin needs the newer am."}})
+                          "the plugin needs the newer unlit."}})
 
 
 def as_of_seq(data, what):
     """`data`'s as_of_seq, a non-negative JSON integer (not a bool, float or
-    string); else SchemaMismatch, naming the am command `what`."""
+    string); else SchemaMismatch, naming the unlit command `what`."""
     seq = data.get("as_of_seq")
     if not (type(seq) is int and seq >= 0):
         raise schema_mismatch(what)
@@ -56,8 +56,8 @@ def store_id(data):
 
 def data_dir():
     """XDG_DATA_HOME, but only when it is absolute (like `state_home()` in
-    run-setup-milestone.py); otherwise ~/.local/share. No am subdirectory: that
-    would assume am's on-disk layout."""
+    run-setup-milestone.py); otherwise ~/.local/share. No unlit subdirectory: that
+    would assume unlit's on-disk layout."""
     data = os.environ.get("XDG_DATA_HOME") or ""
     if not os.path.isabs(data):
         return os.path.join(os.path.expanduser("~"), ".local", "share")
@@ -78,14 +78,14 @@ def parse_time(value):
     return when
 
 
-def call_am(am, args, timeout):
-    """Run one am command (at most `timeout` seconds) and return its envelope's
+def call_am(unlit, args, timeout):
+    """Run one unlit command (at most `timeout` seconds) and return its envelope's
     `data`. The envelope's `ok` decides, not the exit code: an `ok:false`
     envelope is raised as-is (to be re-emitted unchanged); anything that is not
-    an envelope is AmBadOutput."""
-    proc = subprocess.run([am, *args], capture_output=True, text=True,
+    an envelope is UnlitBadOutput."""
+    proc = subprocess.run([unlit, *args], capture_output=True, text=True,
                           stdin=subprocess.DEVNULL, timeout=timeout)
-    what = "am " + args[0]
+    what = "unlit " + args[0]
     try:
         envelope = json.loads(proc.stdout)
     except ValueError:
@@ -100,19 +100,19 @@ def call_am(am, args, timeout):
 
 
 def run_list(data):
-    """`am runs` data's run list, checked: a list of objects with string id/status."""
+    """`unlit runs` data's run list, checked: a list of objects with string id/status."""
     runs = data.get("runs") if isinstance(data, dict) else None
     if not isinstance(runs, list):
-        raise bad_output("am runs data has no runs list.")
+        raise bad_output("unlit runs data has no runs list.")
     for run in runs:
         if not (isinstance(run, dict) and isinstance(run.get("id"), str) and run["id"]
                 and isinstance(run.get("status"), str)):
-            raise bad_output("am runs listed a run without an id or status.")
+            raise bad_output("unlit runs listed a run without an id or status.")
     return runs
 
 
 def select_runs(runs):
-    """Every non-terminal run plus the first TERMINAL_LIMIT terminal ones, in am's
+    """Every non-terminal run plus the first TERMINAL_LIMIT terminal ones, in unlit's
     (newest-first) order."""
     picked, terminal = [], 0
     for run in runs:
@@ -124,35 +124,35 @@ def select_runs(runs):
     return picked
 
 
-def run_status(am, run_id, timeout):
-    """`am status RUN` data (never with --repo-dir), checked: an object
-    (else AmBadOutput) with an as_of_seq (else SchemaMismatch)."""
-    status = call_am(am, ["status", run_id], timeout)
+def run_status(unlit, run_id, timeout):
+    """`unlit status RUN` data (never with --repo-dir), checked: an object
+    (else UnlitBadOutput) with an as_of_seq (else SchemaMismatch)."""
+    status = call_am(unlit, ["status", run_id], timeout)
     if not isinstance(status, dict):
-        raise bad_output("am status " + run_id + " data is not an object.")
-    as_of_seq(status, "am status " + run_id)
+        raise bad_output("unlit status " + run_id + " data is not an object.")
+    as_of_seq(status, "unlit status " + run_id)
     return status
 
 
-def list_snapshot(am, scope, timeout):
-    """`am runs <scope> --limit LIST_LIMIT`, checked before any status call, then
-    each selected run's row with `status` replaced by its `am status` data; every
-    am call gets `timeout`."""
-    data = call_am(am, ["runs", *scope, "--limit", str(LIST_LIMIT)], timeout)
+def list_snapshot(unlit, scope, timeout):
+    """`unlit runs <scope> --limit LIST_LIMIT`, checked before any status call, then
+    each selected run's row with `status` replaced by its `unlit status` data; every
+    unlit call gets `timeout`."""
+    data = call_am(unlit, ["runs", *scope, "--limit", str(LIST_LIMIT)], timeout)
     runs = run_list(data)
-    seq = as_of_seq(data, "am runs")
+    seq = as_of_seq(data, "unlit runs")
     out = []
     for run in select_runs(runs):
         entry = dict(run)
-        entry["status"] = run_status(am, run["id"], timeout)
+        entry["status"] = run_status(unlit, run["id"], timeout)
         out.append(entry)
     return {"ok": True, "as_of_seq": seq, "store_id": store_id(data), "runs": out,
             "data_dir": data_dir()}
 
 
-def single_snapshot(am, run_id, timeout):
-    """`am status RUN` alone: the run id as given, its status data verbatim and
+def single_snapshot(unlit, run_id, timeout):
+    """`unlit status RUN` alone: the run id as given, its status data verbatim and
     that data's as_of_seq and store_id."""
-    status = run_status(am, run_id, timeout)
+    status = run_status(unlit, run_id, timeout)
     return {"ok": True, "run": run_id, "as_of_seq": status["as_of_seq"],
             "store_id": store_id(status), "status": status, "data_dir": data_dir()}

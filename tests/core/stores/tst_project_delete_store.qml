@@ -73,7 +73,7 @@ TestCase {
     del.exited(0)
     compare(d.deleteTarget, null)
     compare(d.lastSnapshot, "/home/u/Snapshots/omarchy-project-manager/beta-1")
-    p.applyProjectsList([pA])                       // what `brd projects` returns next
+    p.applyProjectsList([pA])                       // what `unlit projects` returns next
     compare(p.selectedProject.root_path, "/home/u/a")
     compare(d.lastSnapshot, "/home/u/Snapshots/omarchy-project-manager/beta-1")   // the note survives the reselection
     compare(p.saveStateProc.command[3], "/home/u/a")

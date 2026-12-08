@@ -1,6 +1,5 @@
-"""snapshot-and-forget.py against a fake `brd`, in a throwaway HOME: the real
-brd, the real registry, and the user's real ~/Snapshots are never touched."""
-import hashlib
+"""snapshot-and-forget.py against a fake `unlit`, in a throwaway HOME: the real
+unlit, the real registry, and the user's real ~/Snapshots are never touched."""
 import json
 import os
 import shutil
@@ -13,16 +12,18 @@ import pytest
 
 SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..", "core", "backend", "projects", "snapshot-and-forget.py")
 
-FAKE_BRD = """#!/bin/sh
-echo "brd $* (cwd=$(pwd))" >> "$CALLS"
-case "$1" in
-  export)
+FAKE_UNLIT = """#!/bin/sh
+echo "unlit $* (cwd=$(pwd))" >> "$CALLS"
+case "$1 $2" in
+  "export --all")
+    cat "$FAKE_ALL" ;;
+  "export ")
     if [ "$FAKE_EXPORT_FAIL" = 1 ]; then
       echo '{"ok": false, "error": {"type": "ProjectNotFoundError", "message": "boom"}}'; exit 1
     fi
     echo '{"ok": true, "data": {"brd_export": 2, "projects": [{"project": {"id": "p"}, "cards": [{"id": "a", "title": "T"}], "issues": [], "documents": [], "comments": [], "tags": [], "refs": []}]}}' ;;
-  forget)
-    echo "snapshot_files_at_forget=$(ls "$OMARCHY_PROJECT_MANAGER_SNAPSHOT_DIR"/*/export.json "$OMARCHY_PROJECT_MANAGER_SNAPSHOT_DIR"/*/project.db 2>/dev/null | wc -l)" >> "$CALLS"
+  forget*)
+    echo "snapshot_files_at_forget=$(ls "$OMARCHY_PROJECT_MANAGER_SNAPSHOT_DIR"/*/export.json 2>/dev/null | wc -l)" >> "$CALLS"
     if [ "$FAKE_FORGET_FAIL" = 1 ]; then
       echo '{"ok": false, "error": {"type": "ProjectNotFoundError", "message": "nope"}}'; exit 1
     fi
@@ -35,10 +36,10 @@ esac
 def box(tmp_path):
     bindir = tmp_path / "bin"
     bindir.mkdir()
-    brd = bindir / "brd"
-    brd.write_text(FAKE_BRD)
-    brd.chmod(brd.stat().st_mode | stat.S_IEXEC)
-    for tool in ("ls", "wc"):  # used by the fake brd itself
+    fake = bindir / "unlit"
+    fake.write_text(FAKE_UNLIT)
+    fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+    for tool in ("cat", "ls", "wc"):  # used by the fake unlit itself
         (bindir / tool).symlink_to(shutil.which(tool))
     home = tmp_path / "home"
     home.mkdir()
@@ -47,14 +48,18 @@ def box(tmp_path):
     project.mkdir()
     calls = tmp_path / "calls.log"
     calls.write_text("")
+    everything = tmp_path / "export-all.json"
+    everything.write_text(json.dumps({"ok": True, "data": {"brd_export": 2, "projects": []}}) + "\n")
     env = {
         "HOME": str(home),
         "XDG_DATA_HOME": str(tmp_path / "xdg"),
         "PATH": str(bindir),
         "CALLS": str(calls),
+        "FAKE_ALL": str(everything),
         "OMARCHY_PROJECT_MANAGER_SNAPSHOT_DIR": str(snaps),
     }
-    return {"env": env, "tmp": tmp_path, "snaps": snaps, "project": project, "calls": calls, "home": home}
+    return {"env": env, "tmp": tmp_path, "snaps": snaps, "project": project, "calls": calls, "home": home,
+            "all": everything}
 
 
 def run(box, *args, extra_env=None):
@@ -68,12 +73,13 @@ def calls(box):
     return box["calls"].read_text().splitlines()
 
 
-def project_db(box, root):
-    digest = hashlib.sha256(str(Path(root).resolve()).encode()).hexdigest()
-    path = Path(box["env"]["XDG_DATA_HOME"]) / "brd" / "projects" / ("%s.db" % digest)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(b"SQLITE-FAKE")
-    return path
+def register(box, *roots):
+    """`unlit export --all` answers one entry per root, each holding one card named after it."""
+    entries = [{"project": {"id": "p%d" % i, "name": "n", "root_path": str(root)},
+                "cards": [{"id": "card-of-%s" % Path(root).name, "title": "T"}], "issues": [],
+                "documents": [], "comments": [], "tags": [], "refs": []}
+               for i, root in enumerate(roots)]
+    box["all"].write_text(json.dumps({"ok": True, "data": {"brd_export": 2, "projects": entries}}) + "\n")
 
 
 def test_snapshots_then_forgets(box):
@@ -86,10 +92,10 @@ def test_snapshots_then_forgets(box):
     assert not (snap / "tree.json").exists()
     meta = json.loads((snap / "project.json").read_text())
     assert meta["name"] == "My Project" and meta["root_path"] == str(box["project"])
-    assert 'brd import "%s"' % (snap / "export.json") in (snap / "RESTORE.txt").read_text()
+    assert 'unlit import "%s"' % (snap / "export.json") in (snap / "RESTORE.txt").read_text()
     log = calls(box)
-    assert any(c.startswith("brd export") and c.endswith("(cwd=%s)" % box["project"]) for c in log)
-    assert any(c.startswith("brd forget %s" % box["project"]) for c in log)
+    assert any(c.startswith("unlit export") and c.endswith("(cwd=%s)" % box["project"]) for c in log)
+    assert any(c.startswith("unlit forget %s" % box["project"]) for c in log)
 
 
 def test_snapshot_exists_before_forget_runs(box):
@@ -98,53 +104,38 @@ def test_snapshot_exists_before_forget_runs(box):
     assert "snapshot_files_at_forget=1" in calls(box)
 
 
-def test_falls_back_to_raw_db_copy_when_export_fails(box):
-    db = project_db(box, box["project"])
+def only_entry(snapshot):
+    [entry] = json.loads((snapshot / "export.json").read_text())["data"]["projects"]
+    return entry
+
+
+def test_falls_back_to_the_projects_entry_of_export_all_when_export_fails(box):
+    register(box, box["tmp"] / "other", box["project"])
     code, result, err = run(box, str(box["project"]), "p", extra_env={"FAKE_EXPORT_FAIL": "1"})
     assert code == 0 and result["ok"] is True, (result, err)
     snap = Path(result["snapshot"])
-    assert (snap / "project.db").read_bytes() == db.read_bytes()
-    assert not (snap / "export.json").exists()
-    assert not (snap / "project.docs").exists()
-    restore = (snap / "RESTORE.txt").read_text()
-    assert 'cp "%s" "%s"' % (snap / "project.db", db) in restore
-    assert ".docs" not in restore
-    assert any(c.startswith("brd forget") for c in calls(box))
+    assert only_entry(snap)["project"]["root_path"] == str(box["project"])
+    assert json.loads((snap / "export.json").read_text())["data"]["brd_export"] == 2
+    assert 'unlit import "%s"' % (snap / "export.json") in (snap / "RESTORE.txt").read_text()
+    assert "snapshot_files_at_forget=1" in calls(box)
+    assert any(c.startswith("unlit forget") for c in calls(box))
 
 
-def test_missing_project_dir_uses_the_db_copy(box):
+def test_missing_project_dir_is_taken_from_export_all(box):
     gone = box["tmp"] / "deleted-dir"
-    db = project_db(box, gone)
+    register(box, gone, box["project"])
     code, result, err = run(box, str(gone), "gone")
     assert code == 0 and result["ok"] is True, (result, err)
-    assert (Path(result["snapshot"]) / "project.db").read_bytes() == db.read_bytes()
-    assert not any(c.startswith("brd export") for c in calls(box))
-
-
-def test_the_fallback_also_copies_the_document_backups(box):
-    db = project_db(box, box["project"])
-    docs = db.with_suffix(".docs")
-    (docs / "nested").mkdir(parents=True)
-    (docs / "spec.md").write_text("# spec")
-    (docs / "nested" / "note.md").write_text("note")
-    code, result, err = run(box, str(box["project"]), "p", extra_env={"FAKE_EXPORT_FAIL": "1"})
-    assert code == 0 and result["ok"] is True, (result, err)
-    snap = Path(result["snapshot"])
-    assert (snap / "project.db").read_bytes() == db.read_bytes()
-    assert (snap / "project.docs" / "spec.md").read_text() == "# spec"
-    assert (snap / "project.docs" / "nested" / "note.md").read_text() == "note"
-    restore = (snap / "RESTORE.txt").read_text()
-    assert 'cp "%s" "%s"' % (snap / "project.db", db) in restore
-    # Copies the contents, so an existing docs dir is filled, not nested into.
-    assert 'mkdir -p "%s"' % docs in restore
-    assert 'cp -r "%s/." "%s/"' % (snap / "project.docs", docs) in restore
-    assert 'cp -r "%s" ' % (snap / "project.docs") not in restore
+    assert only_entry(Path(result["snapshot"]))["cards"][0]["id"] == "card-of-deleted-dir"
+    assert not any(c.startswith("unlit export (") for c in calls(box))
+    assert any(c.startswith("unlit forget %s" % gone) for c in calls(box))
 
 
 def test_refuses_to_forget_when_nothing_can_be_snapshotted(box):
+    register(box, box["tmp"] / "other")
     code, result, _ = run(box, str(box["project"]), "p", extra_env={"FAKE_EXPORT_FAIL": "1"})
     assert code != 0 and result["ok"] is False
-    assert not any(c.startswith("brd forget") for c in calls(box))
+    assert not any(c.startswith("unlit forget") for c in calls(box))
     assert not box["snaps"].exists() or not any(box["snaps"].iterdir())
 
 

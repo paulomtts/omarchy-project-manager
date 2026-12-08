@@ -8,9 +8,9 @@ import "../components" as UI
 import "../theme" as T
 import "../../core/domain/compat.js" as Compat
 
-// One am run (the "run" view): a header with its state, milestone, branch
+// One unlit run (the "run" view): a header with its state, milestone, branch
 // prefix and base and lease; for a stopped run, Why it stopped
-// (StopReasonBlock: Runs.stopReport, am's note from the open project's
+// (StopReasonBlock: Runs.stopReport, unlit's note from the open project's
 // comments, Open card and Relaunch); its story > subtask > phase > attempt
 // tree (a step row reads its phase and selects the step), with the
 // orchestrator's own Integrate / Bases / Base rows when it has them; and a
@@ -19,15 +19,15 @@ import "../../core/domain/compat.js" as Compat
 // followStatus is connecting, following, ended or error it is live:
 // app.runOutput's text in a TailScroll under a live / ended label, closed by
 // an end line once ended, and no Refresh. Otherwise (idle, unsupported, or no
-// app.runOutput) it is the selection's `am logs` snapshot labelled with its
+// app.runOutput) it is the selection's `unlit logs` snapshot labelled with its
 // age, with Refresh. Events is the run's event timeline (EventsPane over
 // app.runs.events); its filter chips set app.runs.eventsFilter, and a row
 // naming an attempt selects that attempt and shows Output. The Events chip
 // counts the rows held plus app.runs.eventsDropped. Run state always comes
-// from am (the run store), never from a brd status. Titles come from the
+// from unlit (the run store), never from an unlit status. Titles come from the
 // run's own project map in app.runTitles: the header reads the run's title,
 // then its short id in dim; each tree card its title, else its short card
-// id. brd's board only dims the cards it has closed and holds the card
+// id. unlit's board only dims the cards it has closed and holds the card
 // Relaunch opens. It reads the run store, app.runControl and app.runOutput,
 // asks the run store to show another attempt or tab or fetch again, run
 // control to pause or resume and the dispatch (app.runDispatch) to open a
@@ -48,7 +48,7 @@ Column {
   // The run's Cancel was clicked. Cancelling needs a typed confirmation, which
   // is the owner's to ask for; nothing here cancels a run.
   signal cancelRequested(string runId)
-  // The run's Close was clicked. Closing (am's reset) asks first, in a
+  // The run's Close was clicked. Closing (unlit's reset) asks first, in a
   // dialog that is the owner's; nothing here resets a run.
   signal closeRequested(string runId)
 
@@ -106,7 +106,7 @@ Column {
     return parts.join(" · ")
   }
 
-  // The brd card behind an id on the open board, or null. Own keys only, so
+  // The unlit card behind an id on the open board, or null. Own keys only, so
   // "__proto__" is no card.
   function cardOf(id) {
     var map = screen.app.board ? screen.app.board.cardMap : null
@@ -122,7 +122,7 @@ Column {
     return typeof id === "string" && id !== "" ? "…" + id.slice(-8) : ""
   }
 
-  // brd has closed this card: it is listed dimmed, never hidden.
+  // unlit has closed this card: it is listed dimmed, never hidden.
   function isClosed(id) {
     var card = screen.cardOf(id)
     return !!card && Board.isClosedStatus(card.status)
@@ -283,7 +283,7 @@ Column {
     return typeof root === "string" && root !== "" && root === Runs.withProject({}, openRoot, "").project.root
   }
 
-  // am's note on the stopped run, {note, cardId}: from the report's card, else
+  // unlit's note on the stopped run, {note, cardId}: from the report's card, else
   // from the milestone card; {null, ""} outside the open project or without
   // an extras store.
   function noteOf(run, report, inProject) {
@@ -308,7 +308,7 @@ Column {
   }
 
   // Relaunch shows for a run with a relaunch target that cannot be resumed,
-  // or whose last resume am refused with a type relaunching answers.
+  // or whose last resume unlit refused with a type relaunching answers.
   function offersRelaunch(run, report) {
     if (!report || report.relaunch === null || typeof report.relaunch !== "object") return false
     if (!Runs.controls(run).resume.enabled) return true

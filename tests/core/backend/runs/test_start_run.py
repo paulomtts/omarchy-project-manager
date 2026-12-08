@@ -1,9 +1,9 @@
-"""start-run.py: `am run` detached, the run id it started found through `am runs`,
+"""start-run.py: `unlit run` detached, the run id it started found through `unlit runs`,
 one JSON line on every path.
 
-Hermetic: a fake `am` lives on a temp PATH and is driven by fixture files in
+Hermetic: a fake `unlit` lives on a temp PATH and is driven by fixture files in
 FAKE_AM_DIR, appending each call's argv to calls.log; HOME, XDG_DATA_HOME and
-XDG_STATE_HOME are temp. The real `am` and real data are never touched, and no
+XDG_STATE_HOME are temp. The real `unlit` and real data are never touched, and no
 fake outlives its test (the world fixture SIGKILLs a still-running fake's group).
 """
 import datetime
@@ -24,7 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..", "..", "..", "..")
 SCRIPT = os.path.join(ROOT, "core", "backend", "runs", "start-run.py")
 
-# The fake am logs its argv to calls.log, then:
+# The fake unlit logs its argv to calls.log, then:
 # - `run`: writes run.pid, run.sid (its session id), run.cwd and run.stdin (what
 #   fd 0 points at); copies run.out to stdout and run.err to stderr (flushed at
 #   once, so they are in the log while it sleeps); if run.rows exists, writes it
@@ -85,7 +85,7 @@ if args[:1] == ["runs"]:
     count = int(read("runs.count", "0")) + 1
     write("runs.count", str(count))
     if count <= int(read("runs.fail", "0")):
-        sys.stderr.write("am runs: database is locked\\n")
+        sys.stderr.write("unlit runs: database is locked\\n")
         sys.exit(1)
     out = read("runs.out")
     if out is None:
@@ -113,11 +113,11 @@ def write_exec(path, text):
 
 @pytest.fixture
 def world(tmp_path):
-    """A temp PATH with a fake am, its fixture dir, temp HOME/XDG dirs and a project dir."""
+    """A temp PATH with a fake unlit, its fixture dir, temp HOME/XDG dirs and a project dir."""
     bindir = tmp_path / "bin"
     bindir.mkdir()
-    write_exec(bindir / "am", FAKE_AM)
-    amdir = tmp_path / "am"
+    write_exec(bindir / "unlit", FAKE_AM)
+    amdir = tmp_path / "unlit"
     amdir.mkdir()
     home = tmp_path / "home"
     home.mkdir()
@@ -206,7 +206,7 @@ def read_pid(world):
     return int((world["am"] / "run.pid").read_text())
 
 
-# --- am argv -----------------------------------------------------------------
+# --- unlit argv -----------------------------------------------------------------
 
 def test_milestone_argv(world):
     root = str(world["project"])
@@ -281,8 +281,8 @@ def test_options_forwarded_in_fixed_order(world):
 
 
 def test_relative_root_names_one_directory(world, monkeypatch):
-    # am run starts in ROOT, so a relative --repo-dir would name ROOT/ROOT for it
-    # while `am runs` looks in ROOT: both get the same absolute path instead.
+    # unlit run starts in ROOT, so a relative --repo-dir would name ROOT/ROOT for it
+    # while `unlit runs` looks in ROOT: both get the same absolute path instead.
     monkeypatch.chdir(world["tmp"])
     code, _ = run(world, ["proj", "board"])
     assert code == 0
@@ -334,7 +334,7 @@ def test_child_stdin_is_devnull(world, monkeypatch, capsys):
 
 
 def test_helper_never_signals_child():
-    # A guard for "never waits on or kills am run": the child outlives the helper.
+    # A guard for "never waits on or kills unlit run": the child outlives the helper.
     with open(SCRIPT) as f:
         source = f.read()
     for token in (".wait(", ".kill(", ".terminate(", "killpg", "send_signal"):
@@ -374,7 +374,7 @@ def test_error_after_spawn_carries_the_launch(world, monkeypatch, capsys):
 
 def test_log_placement_and_modes(world, monkeypatch, capsys):
     helper = fast_helper(monkeypatch, world)
-    logs = world["state"] / "omarchy-project-manager" / "am-runs"
+    logs = world["state"] / "omarchy-project-manager" / "unlit-runs"
     logs.mkdir(parents=True)
     logs.chmod(0o755)
     (world["am"] / "run.out").write_text("to stdout\n")
@@ -386,7 +386,7 @@ def test_log_placement_and_modes(world, monkeypatch, capsys):
         finally:
             os.umask(old)
         out = one_line(capsys)
-        assert out["ok"] is False  # am exited at once: an early exit, so its output is all in
+        assert out["ok"] is False  # unlit exited at once: an early exit, so its output is all in
         log = out["log"]
         assert os.path.isabs(log)
         assert os.path.dirname(log) == str(logs)
@@ -408,7 +408,7 @@ def test_relative_xdg_state_home_ignored(world, monkeypatch, capsys):
     assert helper.guarded([str(world["project"]), "board"]) == 0
     log = one_line(capsys)["log"]
     assert os.path.dirname(log) == str(world["home"] / ".local" / "state"
-                                       / "omarchy-project-manager" / "am-runs")
+                                       / "omarchy-project-manager" / "unlit-runs")
     assert list(cwd.iterdir()) == []
 
 
@@ -437,12 +437,12 @@ def test_two_launches_get_two_logs(world, monkeypatch, capsys):
 
 # --- errors ------------------------------------------------------------------------
 
-def test_am_missing(world):
+def test_unlit_missing(world):
     empty = world["tmp"] / "empty"
     empty.mkdir()
     code, out = run(world, [str(world["project"]), "board"], PATH=str(empty))
     assert code == 0
-    assert out == {"ok": False, "error": {"type": "AmMissing", "message": "am is not installed."}}
+    assert out == {"ok": False, "error": {"type": "UnlitMissing", "message": "unlit is not installed."}}
     assert not (world["state"] / "omarchy-project-manager").exists()
 
 
@@ -452,10 +452,10 @@ def test_spawn_failed_bad_root(world):
     assert set(out) == {"ok", "error", "log"}
     assert out["ok"] is False
     assert out["error"]["type"] == "SpawnFailed"
-    assert out["error"]["message"].startswith("Could not start am run: ")
+    assert out["error"]["message"].startswith("Could not start unlit run: ")
     assert stat.S_IMODE(os.stat(out["log"]).st_mode) == 0o600
     with open(out["log"]) as f:
-        assert f.read().startswith("start-run: could not start am: ")
+        assert f.read().startswith("start-run: could not start unlit: ")
     assert calls(world) == []
 
 
@@ -526,8 +526,8 @@ def test_early_exit_without_envelope(world):
     code, out = run(world, [str(world["project"]), "board"])
     assert code == 0
     assert set(out) == EARLY_KEYS
-    assert out["error"] == {"type": "AmExited",
-                            "message": "am run exited 2 before its run appeared."}
+    assert out["error"] == {"type": "UnlitExited",
+                            "message": "unlit run exited 2 before its run appeared."}
     assert out["exit_code"] == 2
     assert out["log_tail"] == "\n".join(lines[-20:])
     # One 5000-character line is cut to its last 2000 characters.
@@ -535,24 +535,24 @@ def test_early_exit_without_envelope(world):
 
 
 def test_last_line_not_a_refusal(world):
-    # JSON, ok false, but the error is not an object: not am's refusal shape.
+    # JSON, ok false, but the error is not an object: not unlit's refusal shape.
     (world["am"] / "run.out").write_text(json.dumps({"ok": False, "error": "text"}) + "\n")
     (world["am"] / "run.code").write_text("4")
     code, out = run(world, [str(world["project"]), "board"])
     assert code == 0
-    assert out["error"] == {"type": "AmExited",
-                            "message": "am run exited 4 before its run appeared."}
+    assert out["error"] == {"type": "UnlitExited",
+                            "message": "unlit run exited 4 before its run appeared."}
     assert out["exit_code"] == 4
 
 
 def test_early_exit_zero(world):
-    # An am that finishes at once without a visible run is still an early exit.
+    # An unlit that finishes at once without a visible run is still an early exit.
     code, out = run(world, [str(world["project"]), "board"])
     assert code == 0
     assert set(out) == EARLY_KEYS
     assert out["ok"] is False
-    assert out["error"] == {"type": "AmExited",
-                            "message": "am run exited 0 before its run appeared."}
+    assert out["error"] == {"type": "UnlitExited",
+                            "message": "unlit run exited 0 before its run appeared."}
     assert out["exit_code"] == 0
 
 
@@ -562,7 +562,7 @@ def test_early_exit_empty_log(world):
     assert code == 0
     assert out["exit_code"] == 1
     assert out["log_tail"] == ""
-    assert out["error"]["type"] == "AmExited"
+    assert out["error"]["type"] == "UnlitExited"
 
 
 def test_story_blocked_early_exit(world):
@@ -600,7 +600,7 @@ ABSENT = object()
 
 
 def row(run_id, started_at, prefix="m3", story_id=ABSENT):
-    """An `am runs` row; `story_id` is set only when given, so by default the key is absent."""
+    """An `unlit runs` row; `story_id` is set only when given, so by default the key is absent."""
     r = {"id": run_id, "workflow": "orchestrator", "repo_dir": "/p", "base_branch": "main",
          "branch_prefix": prefix, "status": "running", "started_at": started_at}
     if story_id is not ABSENT:
@@ -609,12 +609,12 @@ def row(run_id, started_at, prefix="m3", story_id=ABSENT):
 
 
 def serve_rows(world, rows):
-    """The fake `am run` publishes these rows once it starts ("NOW" = its start second)."""
+    """The fake `unlit run` publishes these rows once it starts ("NOW" = its start second)."""
     (world["am"] / "run.rows").write_text(json.dumps(rows))
 
 
 def seed_runs(world, rows):
-    """`am runs` serves these rows from the start."""
+    """`unlit runs` serves these rows from the start."""
     (world["am"] / "runs.json").write_text(json.dumps(rows))
 
 
@@ -639,7 +639,7 @@ def test_finds_run_by_prefix_and_start_time(world, monkeypatch, capsys):
 
 
 def test_started_at_same_second_counts(world, monkeypatch, capsys):
-    # The helper's clock is 12:00:00.7, am stamps 12:00:00: same second, so found.
+    # The helper's clock is 12:00:00.7, unlit stamps 12:00:00: same second, so found.
     helper = fast_helper(monkeypatch, world)
     at_noon(helper, monkeypatch)
     seed_runs(world, [row("same", "2026-10-05T12:00:00Z"),
@@ -676,7 +676,7 @@ def test_board_prefix_rule():
 
 def test_earliest_matching_run_wins():
     helper = load_helper()
-    # am lists newest first.
+    # unlit lists newest first.
     rows = [row("later", "2026-10-05T12:00:09Z"), row("earlier", "2026-10-05T12:00:02Z")]
     assert helper.find_run(rows, "milestone", "m3", SINCE) == "earlier"
     tie = [row("listed-first", "2026-10-05T12:00:02Z"), row("listed-last", "2026-10-05T12:00:02Z")]
@@ -693,7 +693,7 @@ def test_malformed_rows_skipped():
 
 def test_story_run_matches_story_id():
     helper = load_helper()
-    # am lists newest first; the other story's row is the earlier one each time.
+    # unlit lists newest first; the other story's row is the earlier one each time.
     rows = [row("r-s1", "2026-10-05T12:00:05Z", story_id="s1"),
             row("r-s2", "2026-10-05T12:00:02Z", story_id="s2")]
     assert helper.find_run(rows, "story", "m3", SINCE, "s1") == "r-s1"
@@ -827,7 +827,7 @@ def test_run_found_even_if_child_exited(world):
 
 
 def test_child_exiting_during_query_is_not_early_exit(world, monkeypatch, capsys):
-    # am exits while the first `am runs` is in flight; that query does not show the
+    # unlit exits while the first `unlit runs` is in flight; that query does not show the
     # row yet. The exit was not seen before the query, so the next tick looks again
     # and finds the run instead of reporting an early exit.
     helper = fast_helper(monkeypatch, world)
@@ -836,13 +836,13 @@ def test_child_exiting_during_query_is_not_early_exit(world, monkeypatch, capsys
     real = helper.list_runs
     seen = []
 
-    def lagging(am, root):
+    def lagging(unlit, root):
         seen.append(True)
         if len(seen) == 1:
             assert wait_for(world["am"] / "run.done")
             time.sleep(0.3)  # let the fake finish exiting
             return []
-        return real(am, root)
+        return real(unlit, root)
 
     monkeypatch.setattr(helper, "list_runs", lagging)
     assert helper.guarded([str(world["project"]), "milestone", "m1", "--branch-prefix", "m3"]) == 0
@@ -866,7 +866,7 @@ def test_helper_returns_while_child_runs(world):
 
 def test_child_survives_the_helper_group_being_killed(world, tmp_path):
     # HelperRunner stopping the helper, or the panel closing, signals the helper's
-    # process group. am runs in its own session, so it must survive.
+    # process group. unlit runs in its own session, so it must survive.
     serve_rows(world, [row("r-new", "NOW")])
     (world["am"] / "run.sleep").write_text("2")
     driver = tmp_path / "driver.py"

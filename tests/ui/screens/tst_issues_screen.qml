@@ -43,7 +43,7 @@ TestCase {
     if (sC.status !== Component.Ready) { fail(sC.errorString()); return null }
     var screen = sC.createObject(host, { width: 500, app: app, navigator: nav })
     app.nav.viewMode = "issues"
-    // Selecting the project fires the board fetch, and with it a real `brd
+    // Selecting the project fires the board fetch, and with it a real `unlit
     // export` that cannot run here. It is stopped, its late reply is disarmed
     // with a stale guard (it would otherwise wipe the store in the middle of a
     // synthetic click, which spins the event loop), and the loading flag is put

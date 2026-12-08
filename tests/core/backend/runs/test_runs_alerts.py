@@ -1,19 +1,21 @@
-"""runs-alerts.py: escalation alerts from `am watch --all --follow --from-now` and
-dead alerts from `am runs --repo-dir R`.
+"""runs-alerts.py: escalation alerts from `unlit watch --all --follow --from-now` and
+dead alerts from `unlit runs --repo-dir R`.
 
-Hermetic: a fake `am` on a temp PATH. For `am runs` it answers from
-FAKE_AM_DIR/runs.json: per --repo-dir value a list of answers ({stdout, exit},
-optional sleep before answering), the Nth call for a root getting the Nth answer
-(the last repeats), any other root the "default" answer; it writes its pid to
-runs.pid. For every other argv (`am watch`) it replays FAKE_AM_DIR/script.json:
-a list of steps (a JSON line, raw text, or a sleep), then a chosen stderr text
-and exit code, and writes its pid to pid. A fake `brd` answers its Nth call from
-FAKE_BRD_DIR/responses.json (the last answer repeats). The JSON lines are copies
-of the committed captures in tests/fixtures/am/; a line no capture holds, or a
-capture copy with edited fields, is labelled `synthetic:`. Both fakes log their
-argv to calls.log. HOME and XDG_* are temp. The real `am`, the real `brd` and
-real data are never touched. The in-process tests load the module with
-importlib and drive `Tracker` with an injected clock; am is still the fake.
+Hermetic: one fake `unlit` on a temp PATH. For `unlit projects` it answers its
+Nth such call from FAKE_REGISTRY_DIR/responses.json (the last answer repeats)
+and logs its argv to that dir's calls.log. Every other argv is logged to
+FAKE_ENGINE_DIR/calls.log. For `unlit runs` it answers from
+FAKE_ENGINE_DIR/runs.json: per --repo-dir value a list of answers ({stdout,
+exit}, optional sleep before answering), the Nth call for a root getting the Nth
+answer (the last repeats), any other root the "default" answer; it writes its
+pid to runs.pid. For `unlit watch` it replays FAKE_ENGINE_DIR/script.json: a list
+of steps (a JSON line, raw text, or a sleep), then a chosen stderr text and exit
+code, and writes its pid to pid. The JSON lines are copies of the committed
+captures in tests/fixtures/unlit/; a line no capture holds, or a capture copy
+with edited fields, is labelled `synthetic:`. HOME and XDG_* are temp. The real
+`unlit` and real data are never touched. The in-process tests load the module
+with importlib and drive `Tracker` with an injected clock; unlit is still the
+fake.
 """
 import importlib.util
 import json
@@ -33,10 +35,11 @@ ROOT = os.path.join(HERE, "..", "..", "..", "..")
 SCRIPT = os.path.join(ROOT, "core", "backend", "runs", "runs-alerts.py")
 USAGE = "usage: runs-alerts.py"
 
-FAKE_AM = r'''#!/usr/bin/env python3
+FAKE_UNLIT = r'''#!/usr/bin/env python3
 import json, os, sys, time
-d = os.environ["FAKE_AM_DIR"]
 argv = sys.argv[1:]
+registry = argv[:1] == ["projects"]
+d = os.environ["FAKE_REGISTRY_DIR" if registry else "FAKE_ENGINE_DIR"]
 log = os.path.join(d, "calls.log")
 before = []
 if os.path.exists(log):
@@ -44,6 +47,13 @@ if os.path.exists(log):
         before = f.read().splitlines()
 with open(log, "a") as f:
     f.write(json.dumps(argv) + "\n")
+if registry:
+    with open(os.path.join(d, "responses.json")) as f:
+        answers = json.load(f)
+    answer = answers[min(len(before), len(answers) - 1)]
+    sys.stdout.write(answer.get("stdout", ""))
+    sys.stdout.flush()
+    sys.exit(answer.get("exit", 0))
 if argv[:1] == ["runs"]:
     with open(os.path.join(d, "runs.pid"), "w") as f:
         f.write(str(os.getpid()))
@@ -74,30 +84,12 @@ sys.stderr.flush()
 sys.exit(script.get("exit", 0))
 '''
 
-FAKE_BRD = r'''#!/usr/bin/env python3
-import json, os, sys
-d = os.environ["FAKE_BRD_DIR"]
-log = os.path.join(d, "calls.log")
-n = 0
-if os.path.exists(log):
-    with open(log) as f:
-        n = len(f.read().splitlines())
-with open(log, "a") as f:
-    f.write(json.dumps(sys.argv[1:]) + "\n")
-with open(os.path.join(d, "responses.json")) as f:
-    answers = json.load(f)
-answer = answers[min(n, len(answers) - 1)]
-sys.stdout.write(answer.get("stdout", ""))
-sys.stdout.flush()
-sys.exit(answer.get("exit", 0))
-'''
-
 MISSING = object()
-FIXTURES = os.path.join(ROOT, "tests", "fixtures", "am")
+FIXTURES = os.path.join(ROOT, "tests", "fixtures", "unlit")
 
 
 def fixture(name):
-    """A fresh json.load of tests/fixtures/am/<name>, so an edit never reaches
+    """A fresh json.load of tests/fixtures/unlit/<name>, so an edit never reaches
     another call."""
     with open(os.path.join(FIXTURES, name)) as f:
         return json.load(f)
@@ -110,7 +102,7 @@ def events():
 
 # The run of every captured journal line.
 RUN = events()[0]["run_id"]
-# The project name of every synthetic `brd projects` entry unless a test says otherwise.
+# The project name of every synthetic `unlit projects` entry unless a test says otherwise.
 NAME = "omarchy-project-manager"
 
 
@@ -120,21 +112,21 @@ def write_exec(path, text):
 
 
 def project(root, name=NAME):
-    """synthetic: one `brd projects` entry in the shape brd prints."""
+    """synthetic: one `unlit projects` entry in the shape unlit prints."""
     return {"id": 1, "name": name, "root_path": str(root), "created_at": "2026-10-01T00:00:00Z"}
 
 
 def projects(*entries):
-    """synthetic: a successful `brd projects` answer listing `entries`."""
+    """synthetic: a successful `unlit projects` answer listing `entries`."""
     return {"stdout": json.dumps({"ok": True, "data": list(entries)}) + "\n", "exit": 0}
 
 
-def set_brd(world, *answers):
-    """brd's answers, in call order; the last one repeats."""
-    (world["brd"] / "responses.json").write_text(json.dumps(list(answers)))
+def set_registry(world, *answers):
+    """`unlit projects` answers, in call order; the last one repeats."""
+    (world["registry"] / "responses.json").write_text(json.dumps(list(answers)))
 
 
-# The captured started run (row 0 of tests/fixtures/am/runs.json).
+# The captured started run (row 0 of tests/fixtures/unlit/runs.json).
 RUN_A = fixture("runs.json")["data"]["runs"][0]["id"]
 RUN_B = "20261008T150000Z-0000000b"  # synthetic: a second run id
 LIVE = object()
@@ -160,7 +152,7 @@ def done_row():
 
 
 def runs_reply(*rows):
-    """An `am runs` answer: the captured envelope (without the capture's _note)
+    """An `unlit runs` answer: the captured envelope (without the capture's _note)
     whose runs are `rows`."""
     reply = fixture("runs.json")
     reply.pop("_note")
@@ -168,10 +160,10 @@ def runs_reply(*rows):
     return {"stdout": json.dumps(reply) + "\n", "exit": 0}
 
 
-# synthetic: `am runs` answers that are failed reads.
+# synthetic: `unlit runs` answers that are failed reads.
 RUNS_FAILURES = {
     "ok-false": {"stdout": json.dumps({"ok": False, "error": {
-        "type": "StoreBusyError", "message": "the am store is busy; try again"}}) + "\n",
+        "type": "StoreBusyError", "message": "the unlit store is busy; try again"}}) + "\n",
         "exit": 1},
     "not-json": {"stdout": "not json\n", "exit": 0},
     "no-runs": {"stdout": json.dumps({"ok": True, "data": {"as_of_seq": 1}}) + "\n",
@@ -182,33 +174,32 @@ RUNS_FAILURES = {
 
 
 def set_runs(world, answers=None):
-    """`am runs` answers per --repo-dir value (a path is keyed by its text), in
+    """`unlit runs` answers per --repo-dir value (a path is keyed by its text), in
     call order, the last repeating; any other root gets runs_reply()."""
     table = {str(root): list(replies) for root, replies in (answers or {}).items()}
-    (world["am"] / "runs.json").write_text(
+    (world["engine"] / "runs.json").write_text(
         json.dumps({"answers": table, "default": runs_reply()}))
 
 
 @pytest.fixture
 def world(tmp_path):
-    """A temp PATH with a fake am and a fake brd, their dirs, a temp HOME and an
-    existing project dir `repo`, which brd registers unless a test says otherwise.
-    Every `am runs` answers with an empty run list unless a test says otherwise."""
+    """A temp PATH with the fake unlit, its two dirs, a temp HOME and an
+    existing project dir `repo`, which unlit registers unless a test says otherwise.
+    Every `unlit runs` answers with an empty run list unless a test says otherwise."""
     bindir = tmp_path / "bin"
     bindir.mkdir()
-    write_exec(bindir / "am", FAKE_AM)
-    write_exec(bindir / "brd", FAKE_BRD)
-    amdir = tmp_path / "am"
-    amdir.mkdir()
-    brddir = tmp_path / "brd"
-    brddir.mkdir()
+    write_exec(bindir / "unlit", FAKE_UNLIT)
+    engine = tmp_path / "engine"
+    engine.mkdir()
+    registry = tmp_path / "registry"
+    registry.mkdir()
     home = tmp_path / "home"
     home.mkdir()
     repo = tmp_path / "repo"
     repo.mkdir()
-    w = {"tmp": tmp_path, "bin": bindir, "am": amdir, "brd": brddir, "home": home,
+    w = {"tmp": tmp_path, "bin": bindir, "engine": engine, "registry": registry, "home": home,
          "repo": repo}
-    set_brd(w, projects(project(repo)))
+    set_registry(w, projects(project(repo)))
     set_runs(w)
     return w
 
@@ -217,8 +208,8 @@ def env_for(world, **extra):
     e = {
         "PATH": str(world["bin"]) + os.pathsep + "/usr/bin" + os.pathsep + "/bin",
         "HOME": str(world["home"]),
-        "FAKE_AM_DIR": str(world["am"]),
-        "FAKE_BRD_DIR": str(world["brd"]),
+        "FAKE_ENGINE_DIR": str(world["engine"]),
+        "FAKE_REGISTRY_DIR": str(world["registry"]),
     }
     for name in ("XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME"):
         e[name] = str(world["tmp"] / name.lower())
@@ -285,7 +276,7 @@ def raw(text):
 
 
 def set_script(world, steps, exit=0, stderr=""):
-    (world["am"] / "script.json").write_text(
+    (world["engine"] / "script.json").write_text(
         json.dumps({"steps": steps, "exit": exit, "stderr": stderr}))
 
 
@@ -298,21 +289,21 @@ def run_helper(world, args=(), timeout=30, **extra):
 
 
 def calls(world):
-    log = world["am"] / "calls.log"
+    log = world["engine"] / "calls.log"
     return [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
 
 
-def brd_calls(world):
-    log = world["brd"] / "calls.log"
+def registry_calls(world):
+    log = world["registry"] / "calls.log"
     return [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
 
 
 def am_path(world):
-    return str(world["bin"] / "am")
+    return str(world["bin"] / "unlit")
 
 
 def runs_calls(world):
-    """The fake am's `am runs` argv lists, in call order."""
+    """The fake unlit's `unlit runs` argv lists, in call order."""
     return [c for c in calls(world) if c[:1] == ["runs"]]
 
 
@@ -323,22 +314,22 @@ def start_helper(world):
 
 
 def am_pid(world):
-    return int((world["am"] / "pid").read_text())
+    return int((world["engine"] / "pid").read_text())
 
 
 def wait_for_am(world, within=10.0):
-    """The fake am's pid, once it has started."""
+    """The fake unlit's pid, once it has started."""
     end = time.monotonic() + within
     while time.monotonic() < end:
         try:
             return am_pid(world)
         except (FileNotFoundError, ValueError):
             time.sleep(0.05)
-    pytest.fail("am watch never started")
+    pytest.fail("unlit watch never started")
 
 
 def assert_gone(pid, within=5.0):
-    """The fake am process no longer exists (no orphaned `am watch`)."""
+    """The fake unlit process no longer exists (no orphaned `unlit watch`)."""
     end = time.monotonic() + within
     while time.monotonic() < end:
         try:
@@ -347,7 +338,7 @@ def assert_gone(pid, within=5.0):
             return
         time.sleep(0.05)
     os.kill(pid, signal.SIGKILL)
-    pytest.fail("am watch was left running after the helper exited")
+    pytest.fail("unlit watch was left running after the helper exited")
 
 
 # --- the lines are capture copies -----------------------------------------------
@@ -363,7 +354,7 @@ def test_lines_are_capture_copies():
     assert hello() == hello(2) == {"line": fixture("watch-hello.json")["schema_2"]}
 
 
-# --- argv, Usage, am missing ----------------------------------------------------
+# --- argv, Usage, unlit missing ----------------------------------------------------
 
 WATCH = ["watch", "--all", "--follow", "--from-now"]
 
@@ -373,12 +364,12 @@ def test_argv(world):
     code, lines, _ = run_helper(world)
     assert code == 0
     assert lines == []
-    # argv lists, no shell: the fake am sees exactly these arguments.
+    # argv lists, no shell: the fake unlit sees exactly these arguments.
     assert calls(world) == [["runs", "--repo-dir", str(world["repo"])], WATCH]
 
 
 def test_argv_empty_registry(world):
-    set_brd(world, projects())
+    set_registry(world, projects())
     set_script(world, [hello()])
     code, lines, _ = run_helper(world)
     assert code == 0
@@ -393,12 +384,12 @@ def test_seed_argv_order(world):
     r1.symlink_to(real1)
     r2 = world["tmp"] / "r2"
     r2.mkdir()
-    set_brd(world, projects(project(r1, name="one"), project(r2, name="two")))
+    set_registry(world, projects(project(r1, name="one"), project(r2, name="two")))
     set_script(world, [hello()])
     code, lines, _ = run_helper(world)
     assert code == 0
     assert lines == []
-    # once per root, brd's order, the root as brd printed it (the link), before the watch.
+    # once per root, unlit's order, the root as unlit printed it (the link), before the watch.
     assert calls(world) == [["runs", "--repo-dir", str(r1)],
                             ["runs", "--repo-dir", str(r2)], WATCH]
 
@@ -416,7 +407,7 @@ def test_failed_seed_of_one_root(world, failure):
     r1, r2 = world["tmp"] / "r1", world["tmp"] / "r2"
     r1.mkdir()
     r2.mkdir()
-    set_brd(world, projects(project(r1, name="one"), project(r2, name="two")))
+    set_registry(world, projects(project(r1, name="one"), project(r2, name="two")))
     set_runs(world, {r1: [RUNS_FAILURES[failure]], r2: [runs_reply(row(RUN_B))]})
     set_script(world, [hello(), upsert("escalated", r2, run_id=RUN_B)])
     code, lines, err = run_helper(world)
@@ -436,14 +427,14 @@ def test_no_poll_when_idle_subprocess(world):
 
 
 def wait_for_runs(world, within=10.0):
-    """The pid of the fake am's latest `am runs`, once one has started."""
+    """The pid of the fake unlit's latest `unlit runs`, once one has started."""
     end = time.monotonic() + within
     while time.monotonic() < end:
         try:
-            return int((world["am"] / "runs.pid").read_text())
+            return int((world["engine"] / "runs.pid").read_text())
         except (FileNotFoundError, ValueError):
             time.sleep(0.05)
-    pytest.fail("am runs never started")
+    pytest.fail("unlit runs never started")
 
 
 @pytest.mark.parametrize("sig", [signal.SIGTERM, signal.SIGINT], ids=["SIGTERM", "SIGINT"])
@@ -477,8 +468,8 @@ def test_usage(world, args):
     code, lines, _ = run_helper(world, args)
     assert code == 2
     assert lines == [{"ok": False, "error": {"type": "Usage", "message": USAGE}}]
-    assert calls(world) == []  # am never spawned
-    assert brd_calls(world) == []  # brd never run
+    assert calls(world) == []  # unlit never spawned
+    assert registry_calls(world) == []  # unlit never run
 
 
 def test_usage_before_am_lookup(world):
@@ -489,15 +480,14 @@ def test_usage_before_am_lookup(world):
     assert lines == [{"ok": False, "error": {"type": "Usage", "message": USAGE}}]
 
 
-def test_am_missing(world):
-    only_brd = world["tmp"] / "only-brd"
-    only_brd.mkdir()
-    write_exec(only_brd / "brd", FAKE_BRD)
-    code, lines, _ = run_helper(world, PATH=str(only_brd))
+def test_unlit_missing(world):
+    empty = world["tmp"] / "empty-bin"
+    empty.mkdir()
+    code, lines, _ = run_helper(world, PATH=str(empty))
     assert code == 1
-    assert lines == [{"ok": False, "error": {"type": "AmMissing",
-                                             "message": "am is not installed."}}]
-    assert brd_calls(world) == []  # brd is not run when am is missing
+    assert lines == [{"ok": False, "error": {"type": "UnlitMissing",
+                                             "message": "unlit is not installed."}}]
+    assert registry_calls(world) == []
 
 
 # --- the hello line ---------------------------------------------------------------
@@ -524,8 +514,8 @@ def assert_schema_mismatch(world, lines, began, received):
     assert lines[0]["ok"] is False, lines
     assert lines[0]["error"]["type"] == "SchemaMismatch", lines
     assert lines[0]["error"]["message"] == (
-        "am watch speaks schema " + received + "; this helper reads schema 1 or 2.")
-    assert_gone(am_pid(world))  # am was terminated, not left streaming
+        "unlit watch speaks schema " + received + "; this helper reads schema 1 or 2.")
+    assert_gone(am_pid(world))  # unlit was terminated, not left streaming
 
 
 @pytest.mark.parametrize("schema", [3, MISSING, "2", True],
@@ -548,17 +538,17 @@ def test_second_hello_is_checked(world):
     assert_schema_mismatch(world, lines, began, "3")
 
 
-# --- how am ends -------------------------------------------------------------------
+# --- how unlit ends -------------------------------------------------------------------
 
 def test_exit_3_corrupt_journal(world):
-    # synthetic: am's stderr text for a corrupt journal.
+    # synthetic: unlit's stderr text for a corrupt journal.
     set_script(world, [hello()], exit=3,
-               stderr="am watch: journal line 4 of run r1 is not JSON\n")
+               stderr="unlit watch: journal line 4 of run r1 is not JSON\n")
     code, lines, _ = run_helper(world)
     assert code == 1
     assert lines == [{"ok": False, "error": {
         "type": "CorruptJournal",
-        "message": "am watch: journal line 4 of run r1 is not JSON"}}]
+        "message": "unlit watch: journal line 4 of run r1 is not JSON"}}]
 
 
 def test_exit_3_without_stderr(world):
@@ -566,11 +556,11 @@ def test_exit_3_without_stderr(world):
     code, lines, _ = run_helper(world)
     assert code == 1
     assert lines == [{"ok": False, "error": {"type": "CorruptJournal",
-                                             "message": "am watch exited 3."}}]
+                                             "message": "unlit watch exited 3."}}]
 
 
 def test_refusal_exit_3_is_corrupt_journal(world):
-    # synthetic: an am refusal envelope; no capture holds one.
+    # synthetic: an unlit refusal envelope; no capture holds one.
     envelope = {"error": {"message": "run r1: journal line 2 is not JSON",
                           "type": "CorruptJournalError"}, "ok": False}
     set_script(world, [{"line": envelope}], exit=3, stderr="ignored\n")
@@ -581,7 +571,7 @@ def test_refusal_exit_3_is_corrupt_journal(world):
 
 
 def test_refusal_exit_3_empty_message_uses_stderr(world):
-    # synthetic: an am refusal envelope with an empty message.
+    # synthetic: an unlit refusal envelope with an empty message.
     envelope = {"error": {"message": "", "type": "CorruptJournalError"}, "ok": False}
     set_script(world, [{"line": envelope}], exit=3, stderr="bad journal\n")
     code, lines, _ = run_helper(world)
@@ -590,8 +580,8 @@ def test_refusal_exit_3_empty_message_uses_stderr(world):
                                              "message": "bad journal"}}]
 
 
-# synthetic: am's StoreBusyError envelope; no capture holds one.
-STORE_BUSY = {"error": {"message": "the am store is busy; try again",
+# synthetic: unlit's StoreBusyError envelope; no capture holds one.
+STORE_BUSY = {"error": {"message": "the unlit store is busy; try again",
                         "type": "StoreBusyError"}, "ok": False}
 
 
@@ -603,7 +593,7 @@ def test_refusal_store_busy_is_reemitted(world):
 
 
 def test_other_exit_is_helper_error(world):
-    # synthetic: am's stderr text for a crash.
+    # synthetic: unlit's stderr text for a crash.
     set_script(world, [hello()], exit=2, stderr="boom\n")
     code, lines, _ = run_helper(world)
     assert code == 1
@@ -615,12 +605,12 @@ def test_other_exit_without_stderr(world):
     code, lines, _ = run_helper(world)
     assert code == 1
     assert lines == [{"ok": False, "error": {"type": "HelperError",
-                                             "message": "am watch exited 2."}}]
+                                             "message": "unlit watch exited 2."}}]
 
 
 @pytest.mark.parametrize("exit", [0, 1], ids=["exit-0", "exit-1"])
 def test_refusal_other_exit_is_reemitted(world, exit):
-    # synthetic: an am refusal envelope; no capture holds one.
+    # synthetic: an unlit refusal envelope; no capture holds one.
     envelope = {"error": {"message": "something else", "type": "OddError"}, "ok": False}
     set_script(world, [hello(), {"line": envelope}], exit=exit)
     code, lines, _ = run_helper(world)
@@ -635,7 +625,7 @@ def test_signal_stops_am_and_exits_zero(world, sig):
     set_script(world, [hello(), pause(30)])
     p = start_helper(world)
     try:
-        pid = wait_for_am(world)  # sync point: the helper has spawned am
+        pid = wait_for_am(world)  # sync point: the helper has spawned unlit
         p.send_signal(sig)
         code = p.wait(timeout=10)
     finally:
@@ -676,8 +666,8 @@ def test_alert_line_shape_and_realpath_match(world):
     real_dir.mkdir()
     link = world["tmp"] / "link"
     link.symlink_to(real_dir)
-    set_brd(world, projects(project(link, name="proj")))
-    # synthetic: the run's repo_dir is the real directory, brd printed the link.
+    set_registry(world, projects(project(link, name="proj")))
+    # synthetic: the run's repo_dir is the real directory, unlit printed the link.
     set_script(world, [hello(), upsert("escalated", real_dir)])
     code, lines, _ = run_helper(world)
     assert code == 0
@@ -714,7 +704,7 @@ def test_no_repo_dir_no_alert(world):
     code, lines, _ = run_helper(world)
     assert code == 0
     assert lines == []
-    assert brd_calls(world) == [["projects"]]
+    assert registry_calls(world) == [["projects"]]
 
 
 # --- the registry ------------------------------------------------------------------
@@ -724,16 +714,16 @@ def test_unregistered_is_ignored(world):
     code, lines, _ = run_helper(world)
     assert code == 0
     assert lines == []
-    assert brd_calls(world) == [["projects"], ["projects"]]  # start + one re-read
+    assert registry_calls(world) == [["projects"], ["projects"]]  # start + one re-read
 
 
 def test_root_learned(world):
-    set_brd(world, projects(), projects(project(world["repo"])))
+    set_registry(world, projects(), projects(project(world["repo"])))
     set_script(world, [hello(), upsert("escalated", world["repo"])])
     code, lines, _ = run_helper(world)
     assert code == 0
     assert lines == [alert(world["repo"])]
-    assert brd_calls(world) == [["projects"], ["projects"]]
+    assert registry_calls(world) == [["projects"], ["projects"]]
 
 
 def test_registered_root_does_not_re_read(world):
@@ -744,44 +734,41 @@ def test_registered_root_does_not_re_read(world):
     code, lines, _ = run_helper(world)
     assert code == 0
     assert lines == [alert(world["repo"])]
-    assert brd_calls(world) == [["projects"]]
+    assert registry_calls(world) == [["projects"]]
 
 
-BRD_FAILURES = ["missing", "exit-1", "garbage", "ok-false", "data-not-list"]
+REGISTRY_FAILURES = ["exit-1", "garbage", "ok-false", "data-not-list"]
 
 
-@pytest.mark.parametrize("failure", BRD_FAILURES)
-def test_brd_failing_at_start(world, failure):
+@pytest.mark.parametrize("failure", REGISTRY_FAILURES)
+def test_projects_failing_at_start(world, failure):
     registering = projects(project(world["repo"]))["stdout"]
     answers = {
         "exit-1": {"stdout": registering, "exit": 1},
         "garbage": {"stdout": "not json\n", "exit": 0},
-        # synthetic: brd refusal envelope.
+        # synthetic: unlit refusal envelope.
         "ok-false": {"stdout": json.dumps({"ok": False, "error": {"type": "X",
                                                                    "message": "no"}}) + "\n"},
         "data-not-list": {"stdout": json.dumps({"ok": True, "data": {}}) + "\n"},
     }
-    if failure == "missing":
-        os.unlink(world["bin"] / "brd")
-    else:
-        set_brd(world, answers[failure])
+    set_registry(world, answers[failure])
     set_script(world, [hello(), upsert("escalated", world["repo"])])
     code, lines, err = run_helper(world)
     assert code == 0, err
     assert lines == []
     assert "Traceback" not in err
-    assert brd_calls(world) == ([] if failure == "missing" else [["projects"], ["projects"]])
+    assert registry_calls(world) == [["projects"], ["projects"]]
 
 
 def test_failed_re_read_keeps_registry(world):
-    set_brd(world, projects(project(world["repo"])), {"stdout": "", "exit": 1})
+    set_registry(world, projects(project(world["repo"])), {"stdout": "", "exit": 1})
     set_script(world, [hello(),
                        upsert("escalated", world["tmp"] / "elsewhere"),
                        upsert("escalated", world["repo"], run_id="r2")])
     code, lines, _ = run_helper(world)
     assert code == 0
     assert lines == [alert(world["repo"], run_id="r2")]
-    assert brd_calls(world) == [["projects"], ["projects"]]
+    assert registry_calls(world) == [["projects"], ["projects"]]
 
 
 # --- review focus ------------------------------------------------------------------
@@ -801,14 +788,14 @@ def test_repo_dir_with_nul_is_ignored(world):
     code, lines, err = run_helper(world)
     assert code == 0, err
     assert lines == [alert(world["repo"], run_id="r2")]
-    assert brd_calls(world) == [["projects"]]  # no re-read for the NUL path
+    assert registry_calls(world) == [["projects"]]  # no re-read for the NUL path
 
 
 def test_bad_registry_entries_are_skipped(world):
     good = project(world["repo"], name="good")
     nameless = project(world["tmp"] / "nameless")
     del nameless["name"]
-    set_brd(world, projects("not an object", project(str(world["tmp"]) + "\u0000x"),
+    set_registry(world, projects("not an object", project(str(world["tmp"]) + "\u0000x"),
                             {**project(""), "root_path": ""}, nameless,
                             {**project(world["tmp"] / "n"), "root_path": 5}, good))
     set_script(world, [hello(), upsert("escalated", world["repo"])])
@@ -820,7 +807,7 @@ def test_bad_registry_entries_are_skipped(world):
 def test_first_registry_entry_wins(world):
     link = world["tmp"] / "link"
     link.symlink_to(world["repo"])
-    set_brd(world, projects(project(link, name="first"), project(world["repo"], name="second")))
+    set_registry(world, projects(project(link, name="first"), project(world["repo"], name="second")))
     set_script(world, [hello(), upsert("escalated", world["repo"])])
     code, lines, _ = run_helper(world)
     assert code == 0
@@ -853,7 +840,7 @@ def test_ignored_lines(world):
     assert code == 0, err
     assert "Traceback" not in err
     assert lines == [alert(world["repo"])]
-    assert brd_calls(world) == [["projects"]]
+    assert registry_calls(world) == [["projects"]]
 
 
 # --- flushing and a closed stdout --------------------------------------------------
@@ -864,7 +851,7 @@ def test_alert_flushed_at_once(world):
     try:
         began = time.monotonic()
         line = p.stdout.readline()
-        assert time.monotonic() - began < 10  # read while am still runs
+        assert time.monotonic() - began < 10  # read while unlit still runs
         assert json.loads(line) == alert(world["repo"])
         pid = am_pid(world)
         p.send_signal(signal.SIGTERM)
@@ -918,7 +905,7 @@ class Clock:
 
 @pytest.fixture
 def mod(world, monkeypatch):
-    """The helper module, loaded in-process with the fake am and brd on PATH."""
+    """The helper module, loaded in-process with the fake unlit and unlit on PATH."""
     for name, value in env_for(world).items():
         monkeypatch.setenv(name, value)
     return load_module()
@@ -941,8 +928,8 @@ def at(clock, tracker, now):
 
 
 def seeded(mod, world, *answers):
-    """A Tracker on the fake am and a Clock at 0, seeded from a registry of
-    `repo` alone whose `am runs` answers are `answers`."""
+    """A Tracker on the fake unlit and a Clock at 0, seeded from a registry of
+    `repo` alone whose `unlit runs` answers are `answers`."""
     set_runs(world, {world["repo"]: answers})
     clock = Clock()
     tracker = mod.Tracker(am_path(world), clock)
@@ -1087,19 +1074,19 @@ def test_poll_timeout_keeps_runs(world, mod, capsys, monkeypatch):
     at(clock, tracker, 60)
     assert time.monotonic() - began < 6
     assert printed(capsys) == []
-    assert_gone(int((world["am"] / "runs.pid").read_text()))  # the slow am runs was reaped
+    assert_gone(int((world["engine"] / "runs.pid").read_text()))  # the slow unlit runs was reaped
     at(clock, tracker, 120)
     assert printed(capsys) == [dead(world["repo"])]
 
 
 def test_poll_am_cannot_start_keeps_runs(world, mod, capsys):
     tracker, clock = seeded(mod, world, runs_reply(row()), runs_reply(row(lease=None)))
-    am = world["bin"] / "am"
-    am.chmod(0o644)
+    unlit = world["bin"] / "unlit"
+    unlit.chmod(0o644)
     at(clock, tracker, 60)
     assert printed(capsys) == []
     assert len(runs_calls(world)) == 1
-    am.chmod(0o755)
+    unlit.chmod(0o755)
     at(clock, tracker, 120)
     assert printed(capsys) == [dead(world["repo"])]
 
@@ -1129,7 +1116,7 @@ def test_upsert_started_tracks(world, mod, capsys):
     at(clock, tracker, 70)
     assert len(runs_calls(world)) == 2
     assert printed(capsys) == [dead(repo)]
-    assert brd_calls(world) == []
+    assert registry_calls(world) == []
 
 
 def test_upsert_started_unregistered_not_tracked(world, mod, capsys):
@@ -1141,7 +1128,7 @@ def test_upsert_started_unregistered_not_tracked(world, mod, capsys):
         at(clock, tracker, now)
     assert len(runs_calls(world)) == 1
     assert printed(capsys) == []
-    assert brd_calls(world) == []  # no registry re-read for a started run
+    assert registry_calls(world) == []  # no registry re-read for a started run
 
 
 @pytest.mark.parametrize("status", ["escalated", "cancelled", "done"])
@@ -1154,7 +1141,7 @@ def test_upsert_other_status_drops(world, mod, capsys, status):
         at(clock, tracker, now)
     assert len(runs_calls(world)) == 1
     assert printed(capsys) == ([alert(repo, run_id=RUN_A)] if status == "escalated" else [])
-    assert brd_calls(world) == []
+    assert registry_calls(world) == []
 
 
 def test_upsert_never_arms_and_non_string_status_keeps(world, mod, capsys):
@@ -1188,7 +1175,7 @@ def test_stream_polls_on_idle_wake(world, mod, capsys):
 
     def later():
         time.sleep(0.3)
-        clock.now = 60  # due while no am line is pending
+        clock.now = 60  # due while no unlit line is pending
         end = time.monotonic() + 5
         while len(runs_calls(world)) < 2 and time.monotonic() < end:
             time.sleep(0.05)

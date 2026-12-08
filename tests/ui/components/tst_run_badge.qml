@@ -1,5 +1,5 @@
 // tests/ui/components/tst_run_badge.qml
-// ui/components/RunBadge.qml: an am run's state as a glyph inside a Badge ring
+// ui/components/RunBadge.qml: an unlit run's state as a glyph inside a Badge ring
 // (never colour alone), with a subtask's phase beside it or a parent's
 // non-zero counts instead of it. Escalated reads in `urgent`; only a visible,
 // active running badge pulses, through the shared Pulse.

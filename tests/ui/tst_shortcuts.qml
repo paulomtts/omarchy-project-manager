@@ -757,7 +757,7 @@ TestCase {
   // ---- d: the dispatch dialog (S3 4.2)
 
   // Project A's board list: milestone m1 (story s1 under it) under the cursor,
-  // the search empty, am installed.
+  // the search empty, unlit installed.
   function onBoard() {
     var s = make(); if (!s) return null
     s.app.runs.snapshotRunner.cancel()
@@ -769,7 +769,7 @@ TestCase {
   }
   function dispatched() { return tc.calls.filter(function(c) { return c.indexOf("dispatch:") === 0 }) }
 
-  // m1 holding s1 (todo), s2 (brd status blocked, blocked by s1) and s3
+  // m1 holding s1 (todo), s2 (unlit status blocked, blocked by s1) and s3
   // (done), each with one subtask. card() has no blocked_by argument.
   function storyTree() {
     var s2 = card("s2", "Blocked story", "blocked", [card("t2", "Sub two", "todo")])
@@ -793,8 +793,8 @@ TestCase {
   // 7 (and Review Focus 1)
   function test_d_is_left_alone_data() {
     return [
-      { tag: "shift" }, { tag: "ctrl" }, { tag: "search-text" }, { tag: "no-project" }, { tag: "am-missing" },
-      { tag: "am-missing-on-story" },
+      { tag: "shift" }, { tag: "ctrl" }, { tag: "search-text" }, { tag: "no-project" }, { tag: "unlit-missing" },
+      { tag: "unlit-missing-on-story" },
       { tag: "dropdown" }, { tag: "modal" }, { tag: "dispatch-open" }, { tag: "graph" },
       { tag: "memories" }, { tag: "empty-board" }, { tag: "cursor-past-the-end" }, { tag: "other-letter" }
     ]
@@ -808,8 +808,8 @@ TestCase {
     case "ctrl": e = ctrl(Qt.Key_D); break
     case "search-text": s.app.nav.searchQuery = "mile"; break
     case "no-project": s.app.projects.selectedProject = null; s.app.nav.viewMode = "board"; break
-    case "am-missing": s.app.runs.amStatus = "missing"; break
-    case "am-missing-on-story":
+    case "unlit-missing": s.app.runs.amStatus = "missing"; break
+    case "unlit-missing-on-story":
       s.navigator.openCard("s1")
       compare(s.app.nav.viewMode, "entry")
       s.app.runs.amStatus = "missing"
@@ -935,7 +935,7 @@ TestCase {
   function test_d_on_the_runs_list_is_left_alone_data() {
     return [
       { tag: "search-text" }, { tag: "shift" }, { tag: "ctrl" }, { tag: "dropdown" }, { tag: "modal" },
-      { tag: "dispatch-open" }, { tag: "am-missing" }, { tag: "empty-registry" }, { tag: "run-detail" }
+      { tag: "dispatch-open" }, { tag: "unlit-missing" }, { tag: "empty-registry" }, { tag: "run-detail" }
     ]
   }
 
@@ -952,7 +952,7 @@ TestCase {
       break
     case "modal": s.app.runControl.cancelRunId = "run-0000000000a1"; break
     case "dispatch-open": s.app.runDispatch.dispatchStep = "project"; break
-    case "am-missing": s.app.runs.amStatus = "missing"; break
+    case "unlit-missing": s.app.runs.amStatus = "missing"; break
     case "empty-registry":
       s.app.runs.projectRoots = []
       s.app.runs.snapshotRunner.cancel()
