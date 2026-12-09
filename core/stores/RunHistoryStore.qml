@@ -123,8 +123,8 @@ Scope {
     runner.run(args)
   }
 
-  // The `am runs` summary without its `status` key: the helper replaced the
-  // summary's status string with the `am status` object, which normalizeRun
+  // The `unlit runs` summary without its `status` key: the helper replaced the
+  // summary's status string with the `unlit status` object, which normalizeRun
   // must never read as the row's status ("[object Object]").
   function rowOf(entry) {
     var row = {}

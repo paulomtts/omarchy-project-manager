@@ -12,7 +12,9 @@ PROMPT = "# prompt\n\n## This run\nread docs/spec.md; a ; b $(x) 'q'\n"
 
 # The exact argv each adapter must produce (prompt appended last).
 EXPECTED = {
-    "claude": ["claude", "--allowedTools", "Read Glob Grep Bash(brd *)",
+    "claude": ["claude", "--allowedTools",
+               "Read Glob Grep Bash(unlit tree *) Bash(unlit list *) Bash(unlit show *) Bash(unlit next *) "
+               "Bash(unlit add *) Bash(unlit update *) Bash(unlit block *) Bash(unlit unblock *)",
                "--permission-mode", "dontAsk", "--no-session-persistence", "-p"],
     "codex": ["codex", "exec", "--dangerously-bypass-approvals-and-sandbox",
               "--skip-git-repo-check"],
@@ -57,7 +59,7 @@ def test_only_claude_is_restricted_and_the_rest_say_so():
     for name, a in agents.ADAPTERS.items():
         if name == "claude":
             assert a.restricted is True
-            assert "brd" in a.note
+            assert "unlit" in a.note
         else:
             assert a.restricted is False
             assert a.note == "runs with full auto-approval"
@@ -80,3 +82,10 @@ def test_build_does_not_mutate_the_adapter():
     second = agents.ADAPTERS["claude"].build("b")
     assert first[-1] == "a" and second[-1] == "b"
     assert len(first) == len(second)
+
+
+def test_claude_is_never_allowed_the_run_engine_or_a_destructive_command():
+    allowed = agents.ADAPTERS["claude"].prefix[2]
+    assert "Bash(unlit *)" not in allowed
+    for command in ("run", "resume", "forget", "purge", "import"):
+        assert "Bash(unlit %s" % command not in allowed, command

@@ -211,7 +211,7 @@ TestCase {
     var p = app.projects
     p.applyStoredState('{"last_project": null}', 0)
     p.refreshProjects()
-    compare(p.listProc.command[0], "brd")
+    compare(p.listProc.command[0], "unlit")
     compare(p.listProc.command[1], "projects")
     compare(p.listProc.running, true)
     p.listProc.stdout.text = '{"data": [{"root_path": "/home/u/b", "name": "beta"}, {"root_path": "/home/u/a", "name": "alpha"}]}'
@@ -228,10 +228,10 @@ TestCase {
     p.refreshProjects()
     p.listProc.stdout.text = "not json"
     p.listProc.stdout.streamFinished()
-    compare(p.loadError, "Could not parse brd's project list.")
+    compare(p.loadError, "Could not parse unlit's project list.")
     p.loadError = ""
     p.listProc.exited(1)
-    compare(p.loadError, "Could not list brd projects (is brd installed and on PATH?).")
+    compare(p.loadError, "Could not list unlit projects (is unlit installed and on PATH?).")
   }
 
   function test_selecting_a_project_resolves_its_database_path() {
@@ -243,9 +243,9 @@ TestCase {
     verify(String(resolve.command[1]).endsWith("resolve-db-path.py"))
     compare(resolve.command[2], "/home/u/a")
     compare(resolve.running, true)
-    resolve.stdout.text = "/home/u/a/.brd/brd.db\n"
+    resolve.stdout.text = "/home/u/a/.brd/unlit.db\n"
     resolve.stdout.streamFinished()
-    compare(p.watchedDbPath, "/home/u/a/.brd/brd.db")
+    compare(p.watchedDbPath, "/home/u/a/.brd/unlit.db")
     p.chooseProject(pB)
     compare(p.watchedDbPath, "", "the old project's database is dropped at once")
     resolve.exited(1)

@@ -4,8 +4,8 @@ import qs.Commons as Cm
 import "../components" as UI
 import "../theme" as T
 
-// The Resume dialog over a dimmed backdrop: `Resume run <runLabel>`, why am
-// needs the verify commands, a VerifyCommandsField (prefix `resume`), that the
+// The Resume dialog over a dimmed backdrop: `Resume run <runLabel>`, what the
+// verify commands do, a VerifyCommandsField (prefix `resume`), that the
 // set is saved for the project, `error` in urgent, then Cancel and `⟳ Resume`.
 // Renders and emits only: reads shown, runLabel, commands, allowNoVerification,
 // error and theme and never changes them. Emits commandsEdited(commands) and
@@ -94,7 +94,7 @@ Item {
       variant: "small"
       theme: dialog.theme
       width: parent.width
-      text: "am does not record the verify commands. They run for every subtask without a checkpoint, merged bases and Integrate."
+      text: "These replace the verify commands the run recorded. They run for every subtask without a checkpoint, merged bases and Integrate."
       wrapMode: Text.WordWrap
     }
 

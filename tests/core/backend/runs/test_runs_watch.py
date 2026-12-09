@@ -1,10 +1,10 @@
-"""runs-watch.py: `am watch --all-projects --follow` turned into nudges and a cursor.
+"""runs-watch.py: `unlit watch --all-projects --follow` turned into nudges and a cursor.
 
-Hermetic: a fake `am` on a temp PATH replays FAKE_AM_DIR/script.json: a list of
+Hermetic: a fake `unlit` on a temp PATH replays FAKE_AM_DIR/script.json: a list of
 steps (a JSON line, raw text, or a sleep), then a chosen stderr text and exit
-code. The JSON lines are copies of the committed captures in tests/fixtures/am/;
-a line no capture holds is labelled `synthetic:`. The fake am logs its argv to
-calls.log and its pid to pid. HOME and XDG_* are temp. The real `am` and real
+code. The JSON lines are copies of the committed captures in tests/fixtures/unlit/;
+a line no capture holds is labelled `synthetic:`. The fake unlit logs its argv to
+calls.log and its pid to pid. HOME and XDG_* are temp. The real `unlit` and real
 data are never touched.
 """
 import json
@@ -46,11 +46,11 @@ sys.exit(script.get("exit", 0))
 '''
 
 MISSING = object()
-FIXTURES = os.path.join(ROOT, "tests", "fixtures", "am")
+FIXTURES = os.path.join(ROOT, "tests", "fixtures", "unlit")
 
 
 def fixture(name):
-    """A fresh json.load of tests/fixtures/am/<name>, so an edit never reaches
+    """A fresh json.load of tests/fixtures/unlit/<name>, so an edit never reaches
     another call."""
     with open(os.path.join(FIXTURES, name)) as f:
         return json.load(f)
@@ -69,7 +69,7 @@ CAPTURE_ROOT = events()[1]["payload"]["repo_dir"]
 ARGS = [CAPTURE_ROOT, RUN, "r2"]
 # A root for argv tests; it never has to exist.
 SOME_ROOT = "/some/root"
-# The event kinds am 0.2.0 writes; the helper nudges on exactly these.
+# The event kinds unlit 0.2.0 writes; the helper nudges on exactly these.
 KINDS = ["run_upsert", "story_upsert", "subtask_upsert", "phase_upsert", "attempt_upsert",
          "lease_acquired", "lease_taken_over", "control_requested", "control_handled",
          "claim_conflict"]
@@ -91,11 +91,11 @@ def write_exec(path, text):
 
 @pytest.fixture
 def world(tmp_path):
-    """A temp PATH with a fake am, its script dir and a temp HOME."""
+    """A temp PATH with a fake unlit, its script dir and a temp HOME."""
     bindir = tmp_path / "bin"
     bindir.mkdir()
-    write_exec(bindir / "am", FAKE_AM)
-    amdir = tmp_path / "am"
+    write_exec(bindir / "unlit", FAKE_AM)
+    amdir = tmp_path / "unlit"
     amdir.mkdir()
     home = tmp_path / "home"
     home.mkdir()
@@ -115,10 +115,10 @@ def env_for(world, **extra):
 
 
 def hello(schema=2, **edits):
-    """The --follow hello: the captured schema_2 line (am 0.2.0), or the captured
-    schema_1 line (an old am, no head) for schema=1. synthetic: any other schema
+    """The --follow hello: the captured schema_2 line (unlit 0.2.0), or the captured
+    schema_1 line (an old unlit, no head) for schema=1. synthetic: any other schema
     value is set on a schema_2 copy, MISSING drops the key. synthetic: each of
-    edits (am, head, cursor_reset, store_id or any other key) is set on the
+    edits (unlit, head, cursor_reset, store_id or any other key) is set on the
     copy, MISSING drops the key."""
     lines = fixture("watch-hello.json")
     if type(schema) is int and schema in (1, 2):
@@ -248,14 +248,14 @@ def test_lines_are_capture_copies():
     assert CAPTURE_ROOT == "/home/user/Code/omarchy-project-manager"
 
 
-# --- argv, am missing, clean exit -----------------------------------------------
+# --- argv, unlit missing, clean exit -----------------------------------------------
 
 def test_argv_default(world):
     set_script(world, [hello()])
     code, lines, _ = run_helper(world)
     assert code == 0
     assert lines == [HELLO]
-    # argv list, no shell: the fake am sees exactly these arguments.
+    # argv list, no shell: the fake unlit sees exactly these arguments.
     assert calls(world) == [["watch", "--all-projects", "--follow"]]
 
 
@@ -300,7 +300,7 @@ def test_usage(world, args):
     code, lines, _ = run_helper(world, args)
     assert code == 2
     assert lines == [{"ok": False, "error": {"type": "Usage", "message": USAGE}}]
-    assert calls(world) == []  # am never spawned
+    assert calls(world) == []  # unlit never spawned
 
 
 def test_usage_before_am_lookup(world):
@@ -311,15 +311,15 @@ def test_usage_before_am_lookup(world):
     assert lines == [{"ok": False, "error": {"type": "Usage", "message": USAGE}}]
 
 
-def test_am_missing(world):
+def test_unlit_missing(world):
     empty = world["tmp"] / "empty-bin"
     empty.mkdir()
     code, lines, _ = run_helper(world, PATH=str(empty))
     assert code == 1
     assert len(lines) == 1, lines
     assert lines[0]["ok"] is False
-    assert lines[0]["error"]["type"] == "AmMissing"
-    assert lines[0]["error"]["message"] == "am is not installed."
+    assert lines[0]["error"]["type"] == "UnlitMissing"
+    assert lines[0]["error"]["message"] == "unlit is not installed."
 
 
 def test_clean_exit_zero(world):
@@ -346,18 +346,18 @@ def assert_schema_mismatch(world, lines, began, needle):
     assert lines[-1]["ok"] is False, lines
     assert lines[-1]["error"]["type"] == "SchemaMismatch", lines
     assert needle in lines[-1]["error"]["message"], lines
-    assert_gone(am_pid(world))  # am was terminated, not left streaming
+    assert_gone(am_pid(world))  # unlit was terminated, not left streaming
 
 
 def test_hello_without_head_is_schema_mismatch(world):
-    # The schema_1 capture is an old am's hello: no head. am would keep
+    # The schema_1 capture is an old unlit's hello: no head. unlit would keep
     # streaming for 8 s; the helper must stop it and leave at once.
     set_script(world, [hello(1), ev(), pause(8)])
     began = time.monotonic()
     code, lines, _ = run_helper(world)
     assert code == 1
     assert len(lines) == 1, lines
-    assert_schema_mismatch(world, lines, began, "the plugin needs the newer am")
+    assert_schema_mismatch(world, lines, began, "the plugin needs the newer unlit")
 
 
 @pytest.mark.parametrize("head", [MISSING, None, "1005", -1, True, 1005.0],
@@ -369,7 +369,7 @@ def test_hello_bad_head(world, head):
     code, lines, _ = run_helper(world)
     assert code == 1
     assert len(lines) == 1, lines
-    assert_schema_mismatch(world, lines, began, "the plugin needs the newer am")
+    assert_schema_mismatch(world, lines, began, "the plugin needs the newer unlit")
 
 
 @pytest.mark.parametrize("schema", [0, -1, "2", True, 2.0, None, MISSING],
@@ -406,7 +406,7 @@ def test_schema_above_two_accepted(world):
     ({"store_id": MISSING}, {"storeId": ""}),
     ({"store_id": 5}, {"storeId": ""}),
     ({"shiny": {"new": 1}}, {}),
-], ids=["synthetic: am missing", "synthetic: am number", "synthetic: am null",
+], ids=["synthetic: unlit missing", "synthetic: unlit number", "synthetic: unlit null",
         "synthetic: cursor_reset true", "synthetic: cursor_reset missing",
         "synthetic: cursor_reset one", "synthetic: cursor_reset string",
         "synthetic: cursor_reset null", "synthetic: store_id missing",
@@ -427,11 +427,11 @@ def test_hello_forwarded_once(world):
 
 
 @pytest.mark.parametrize("steps, needle", [
-    ([hello(), hello(1), ev(), pause(8)], "the plugin needs the newer am"),
+    ([hello(), hello(1), ev(), pause(8)], "the plugin needs the newer unlit"),
     # the pending batch is not printed
     ([hello(), ev(), hello(0), ev(), pause(8)], "schema 0"),
-    ([hello(), ev(), hello(1), pause(8)], "the plugin needs the newer am"),
-], ids=["old-am", "synthetic: zero, pending-batch", "old-am, pending-batch"])
+    ([hello(), ev(), hello(1), pause(8)], "the plugin needs the newer unlit"),
+], ids=["old-unlit", "synthetic: zero, pending-batch", "old-unlit, pending-batch"])
 def test_later_bad_hello_is_schema_mismatch(world, steps, needle):
     set_script(world, steps)
     began = time.monotonic()
@@ -610,7 +610,7 @@ def test_only_ignored_lines_print_nothing(world):
 
 
 def test_pending_batch_flushed_at_eof(world):
-    # am exits 0 inside the window.
+    # unlit exits 0 inside the window.
     set_script(world, [hello(), nth(0), nth(3)])
     code, lines, _ = run_helper(world)
     assert code == 0
@@ -786,12 +786,12 @@ def test_dropped_lines_never_move_the_cursor(world):
     assert changed(split(lines)) == [([("rA", 101)], 101)]
 
 
-# --- how am ended ----------------------------------------------------------------
+# --- how unlit ended ----------------------------------------------------------------
 
 def test_exit_3_corrupt_journal(world):
-    # synthetic: am's stderr text for a corrupt journal.
+    # synthetic: unlit's stderr text for a corrupt journal.
     set_script(world, [hello(), ev()], exit=3,
-               stderr="am watch: journal line 4 of run r1 is not JSON\n")
+               stderr="unlit watch: journal line 4 of run r1 is not JSON\n")
     code, lines, _ = run_helper(world)
     assert code == 1
     assert len(lines) == 4, lines
@@ -804,7 +804,7 @@ def test_exit_3_corrupt_journal(world):
 
 
 def test_other_exit_is_helper_error(world):
-    # synthetic: am's stderr text for a crash.
+    # synthetic: unlit's stderr text for a crash.
     set_script(world, [hello(), ev()], exit=1, stderr="boom\n")
     code, lines, _ = run_helper(world)
     assert code == 1
@@ -817,7 +817,7 @@ def test_other_exit_is_helper_error(world):
 
 
 def test_refusal_exit_3_is_corrupt_journal(world):
-    # synthetic: an am refusal envelope; no capture holds one.
+    # synthetic: an unlit refusal envelope; no capture holds one.
     envelope = {"error": {"message": "run r1: journal line 2 is not JSON",
                           "type": "CorruptJournalError"}, "ok": False}
     set_script(world, [{"line": envelope}], exit=3)
@@ -830,7 +830,7 @@ def test_refusal_exit_3_is_corrupt_journal(world):
 
 
 def test_refusal_other_exit_is_reemitted(world):
-    # synthetic: an am refusal envelope; no capture holds one.
+    # synthetic: an unlit refusal envelope; no capture holds one.
     envelope = {"error": {"message": "something else", "type": "OddError"}, "ok": False}
     set_script(world, [{"line": envelope}], exit=0)
     code, lines, _ = run_helper(world)
@@ -839,7 +839,7 @@ def test_refusal_other_exit_is_reemitted(world):
 
 
 def test_refusal_after_hello_is_reemitted(world):
-    # synthetic: an am refusal envelope; no capture holds one.
+    # synthetic: an unlit refusal envelope; no capture holds one.
     envelope = {"error": {"message": "something else", "type": "OddError"}, "ok": False}
     set_script(world, [hello(), {"line": envelope}], exit=0)
     code, lines, _ = run_helper(world)
@@ -847,9 +847,9 @@ def test_refusal_after_hello_is_reemitted(world):
     assert lines == [HELLO, envelope]
 
 
-# synthetic: am's StoreBusyError envelope (the shape of am's error_envelope);
+# synthetic: unlit's StoreBusyError envelope (the shape of unlit's error_envelope);
 # no capture holds one.
-STORE_BUSY = {"error": {"message": "the am store is busy; try again",
+STORE_BUSY = {"error": {"message": "the unlit store is busy; try again",
                         "type": "StoreBusyError"}, "ok": False}
 
 
@@ -883,7 +883,7 @@ def am_pid(world):
 
 
 def assert_gone(pid, within=5.0):
-    """The fake am process no longer exists (no orphaned `am watch`)."""
+    """The fake unlit process no longer exists (no orphaned `unlit watch`)."""
     end = time.monotonic() + within
     while time.monotonic() < end:
         try:
@@ -892,7 +892,7 @@ def assert_gone(pid, within=5.0):
             return
         time.sleep(0.05)
     os.kill(pid, signal.SIGKILL)
-    pytest.fail("am watch was left running after the helper exited")
+    pytest.fail("unlit watch was left running after the helper exited")
 
 
 @pytest.mark.parametrize("sig", [signal.SIGTERM, signal.SIGINT], ids=["SIGTERM", "SIGINT"])
@@ -901,7 +901,7 @@ def test_signal_stops_am_and_exits_zero(world, sig):
     p = start_helper(world)
     try:
         assert json.loads(p.stdout.readline()) == HELLO
-        # sync point: am is running, helper is streaming
+        # sync point: unlit is running, helper is streaming
         assert json.loads(p.stdout.readline()) == {"changed": [{"run": RUN, "seq": gseq(ev())}]}
         assert json.loads(p.stdout.readline()) == {"cursor": gseq(ev())}
         p.send_signal(sig)

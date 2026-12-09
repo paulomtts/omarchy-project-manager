@@ -1,6 +1,6 @@
 // tests/ui/components/tst_stop_reason_block.qml
 // ui/components/StopReasonBlock.qml on its own: the rendered lines for each
-// stopped state, am's note, the parked cards, and the Open card / Relaunch
+// stopped state, unlit's note, the parked cards, and the Open card / Relaunch
 // buttons with their signals and written-out reasons.
 import QtQuick
 import QtTest
@@ -145,18 +145,18 @@ TestCase {
   function test_ams_note_shows_its_time_and_fields() {
     var b = make({ report: escalatedReport(), note: note(tc.noteAt, [
       { key: "reason", value: "tests do not cover the empty list" },
-      { key: "next", value: "am resume 20261004T165007Z-4a51d663" }]) })
+      { key: "next", value: "unlit resume 20261004T165007Z-4a51d663" }]) })
     var heading = part(b, "stopNoteHeading")
     compare(heading.visible, true)
-    compare(heading.text, "am's note · " + Qt.formatTime(new Date(tc.noteAt), "hh:mm"))
+    compare(heading.text, "unlit's note · " + Qt.formatTime(new Date(tc.noteAt), "hh:mm"))
     var f0 = part(b, "stopNoteField0")
     compare(f0.text, "reason  tests do not cover the empty list")
     compare(f0.x, 12, "indented one step")
     compare(f0.wrapMode, Text.WordWrap)
-    compare(part(b, "stopNoteField1").text, "next  am resume 20261004T165007Z-4a51d663")
+    compare(part(b, "stopNoteField1").text, "next  unlit resume 20261004T165007Z-4a51d663")
     compare(part(b, "stopNoteField2"), null)
     b.note = note("yesterday", [])
-    compare(heading.text, "am's note", "an unparseable time is left out")
+    compare(heading.text, "unlit's note", "an unparseable time is left out")
     b.note = { createdAt: tc.noteAt, kind: "escalated", fields: "x" }
     compare(heading.visible, true)
     compare(part(b, "stopNoteField0"), null, "non-array fields give no lines")

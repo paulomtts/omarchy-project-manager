@@ -199,8 +199,8 @@ TestCase {
     proc.exited(code)
   }
 
-  // One snapshot entry: an `am runs` summary whose `status` string the helper
-  // has replaced with the `am status` data. Its repo_dir is `root`, else rootA.
+  // One snapshot entry: an `unlit runs` summary whose `status` string the helper
+  // has replaced with the `unlit status` data. Its repo_dir is `root`, else rootA.
   function entry(id, runStatus, live, root) {
     var run = { id: id, milestone_id: "m-" + id }
     if (runStatus !== "") run.status = runStatus
@@ -248,7 +248,7 @@ TestCase {
     return allReply(order.map(function(r) { return tc.okEntry(r, byRoot[r]) }))
   }
 
-  // A recorded snapshot entry, {...am runs row, status: am status data}:
+  // A recorded snapshot entry, {...unlit runs row, status: unlit status data}:
   // "started" and "done" are runs.json's two rows with status-started.json's
   // and status-done.json's data; any other name is status-<name>.json's
   // _am_runs_row with its data.
@@ -297,7 +297,7 @@ TestCase {
 
     var store = makeWithRoots([tc.rootA, tc.rootB]); if (!store) return
     reply(store.snapshotRunner.current, allReply([okEntry(tc.rootA, [rec("started")]),
-                                                  failEntry(tc.rootB, "AmTimeout", "am did not answer within 60 s.")]), 0)
+                                                  failEntry(tc.rootB, "UnlitTimeout", "unlit did not answer within 60 s.")]), 0)
     compare(store.runs.length, 1)
     compare(Object.keys(store.projectErrors).join(","), tc.rootB)
     store.refresh()
@@ -318,12 +318,12 @@ TestCase {
     var store = makeWithRoots([tc.rootA, tc.rootB]); if (!store) return
     reply(store.snapshotRunner.current, allReply([okEntry(tc.rootB, [rec("done")]),
                                                   okEntry(tc.rootA, [rec("started"), rec("escalated")])]), 0)
-    compare(ids(store.runsByProject[tc.rootA]), tc.startedRun + "," + tc.escRun, "A's runs in am's order")
+    compare(ids(store.runsByProject[tc.rootA]), tc.startedRun + "," + tc.escRun, "A's runs in unlit's order")
     compare(ids(store.runsByProject[tc.rootB]), tc.doneRun)
     compare(ids(store.runs), [tc.startedRun, tc.escRun, tc.doneRun].join(","), "A then B, whatever the reply's order")
     compare(JSON.stringify(store.runs[0].project), JSON.stringify({ root: tc.rootA, name: "alpha" }))
     compare(JSON.stringify(store.runs[2].project), JSON.stringify({ root: tc.rootB, name: "beta" }))
-    compare(store.runs[0].status, "started", "normalized from the recorded am status")
+    compare(store.runs[0].status, "started", "normalized from the recorded unlit status")
     verify(store.runs[0].tree.stories.length > 0, "the recorded tree")
     compare(Object.keys(store.projectErrors).length, 0)
     compare(store.amStatus, "ok")
@@ -354,11 +354,11 @@ TestCase {
     compare(alerts(store).toasts.length, 0)
     store.refresh()
     reply(store.snapshotRunner.current, allReply([okEntry(tc.rootA, [rec("started"), rec("done-integrate")]),
-                                                  failEntry(tc.rootB, "AmTimeout", "am did not answer within 60 s.")]), 0)
+                                                  failEntry(tc.rootB, "UnlitTimeout", "unlit did not answer within 60 s.")]), 0)
     compare(ids(store.runsByProject[tc.rootA]), tc.startedRun + "," + tc.doneIntRun, "A is updated")
     compare(ids(store.runsByProject[tc.rootB]), tc.escRun, "B keeps its previous runs")
     compare(ids(store.runs), [tc.startedRun, tc.doneIntRun, tc.escRun].join(","))
-    compare(store.projectErrors[tc.rootB], "AmTimeout: am did not answer within 60 s.")
+    compare(store.projectErrors[tc.rootB], "UnlitTimeout: unlit did not answer within 60 s.")
     compare(Object.keys(store.projectErrors).join(","), tc.rootB)
     compare(store.amStatus, "ok", "A answered")
     compare(store.lastError, "")
@@ -384,52 +384,52 @@ TestCase {
     fire(store.staleTimer)
     compare(store.stale, true)
     store.refresh()
-    reply(store.snapshotRunner.current, allReply([failEntry(tc.rootA, "StoreBusyError", "the am store is busy; try again"),
-                                                  failEntry(tc.rootB, "SchemaMismatch", "the plugin needs the newer am")]), 0)
+    reply(store.snapshotRunner.current, allReply([failEntry(tc.rootA, "StoreBusyError", "the unlit store is busy; try again"),
+                                                  failEntry(tc.rootB, "SchemaMismatch", "the plugin needs the newer unlit")]), 0)
     compare(store.amStatus, "error")
-    compare(store.lastError, "StoreBusyError: the am store is busy; try again", "the first failed entry in reply order")
+    compare(store.lastError, "StoreBusyError: the unlit store is busy; try again", "the first failed entry in reply order")
     compare(ids(store.runs), tc.startedRun + "," + tc.doneRun, "the previous runs stay")
-    compare(store.projectErrors[tc.rootA], "StoreBusyError: the am store is busy; try again")
-    compare(store.projectErrors[tc.rootB], "SchemaMismatch: the plugin needs the newer am")
+    compare(store.projectErrors[tc.rootA], "StoreBusyError: the unlit store is busy; try again")
+    compare(store.projectErrors[tc.rootB], "SchemaMismatch: the plugin needs the newer unlit")
     compare(alerts(store).alertsArmed, true, "the armed state is unchanged")
     compare(store.stale, true, "stale is unchanged")
 
     var closed = makeWithRoots([tc.rootA]); if (!closed) return
-    reply(closed.snapshotRunner.current, allReply([failEntry(tc.rootA, "AmTimeout", "am did not answer within 60 s.")]), 0)
+    reply(closed.snapshotRunner.current, allReply([failEntry(tc.rootA, "UnlitTimeout", "unlit did not answer within 60 s.")]), 0)
     compare(alerts(closed).alertsArmed, false, "a disarmed store stays disarmed")
     compare(closed.amStatus, "error")
   }
 
   // 6
-  function test_am_missing_in_every_entry_empties_everything() {
+  function test_unlit_missing_in_every_entry_empties_everything() {
     var store = activeRoots([tc.rootA, tc.rootB]); if (!store) return
     reply(store.snapshotRunner.current, allReply([okEntry(tc.rootA, [rec("started")]),
-                                                  failEntry(tc.rootB, "AmTimeout", "am did not answer within 60 s.")]), 0)
+                                                  failEntry(tc.rootB, "UnlitTimeout", "unlit did not answer within 60 s.")]), 0)
     compare(alerts(store).alertsArmed, true)
     store.refresh()
-    reply(store.snapshotRunner.current, allReply([failEntry(tc.rootA, "AmMissing", "am is not installed."),
-                                                  failEntry(tc.rootB, "AmMissing", "am is not installed.")]), 0)
+    reply(store.snapshotRunner.current, allReply([failEntry(tc.rootA, "UnlitMissing", "unlit is not installed."),
+                                                  failEntry(tc.rootB, "UnlitMissing", "unlit is not installed.")]), 0)
     compare(store.runs.length, 0)
     compare(Object.keys(store.runsByProject).length, 0)
     compare(Object.keys(store.projectErrors).length, 0)
     compare(Object.keys(store.appliedSeq).length, 0)
     compare(store.asOfSeq, 0)
     compare(store.amStatus, "missing")
-    compare(store.lastError, "AmMissing: am is not installed.")
+    compare(store.lastError, "UnlitMissing: unlit is not installed.")
     compare(alerts(store).alertsArmed, false)
     store.refresh()
-    // synthetic: AmMissing beside another failure is not "am is missing".
-    reply(store.snapshotRunner.current, allReply([failEntry(tc.rootA, "AmMissing", "am is not installed."),
-                                                  failEntry(tc.rootB, "AmTimeout", "am did not answer within 60 s.")]), 0)
+    // synthetic: UnlitMissing beside another failure is not "unlit is missing".
+    reply(store.snapshotRunner.current, allReply([failEntry(tc.rootA, "UnlitMissing", "unlit is not installed."),
+                                                  failEntry(tc.rootB, "UnlitTimeout", "unlit did not answer within 60 s.")]), 0)
     compare(store.amStatus, "error")
-    compare(store.lastError, "AmMissing: am is not installed.")
+    compare(store.lastError, "UnlitMissing: unlit is not installed.")
   }
 
   // 7 and Review Focus 3
   function test_a_whole_call_failure_or_garbage_keeps_everything() {
     var store = makeWithRoots([tc.rootA, tc.rootB]); if (!store) return
     reply(store.snapshotRunner.current, allReply([okEntry(tc.rootA, [rec("started")]),
-                                                  failEntry(tc.rootB, "AmTimeout", "am did not answer within 60 s.")]), 0)
+                                                  failEntry(tc.rootB, "UnlitTimeout", "unlit did not answer within 60 s.")]), 0)
     store.refresh()
     reply(store.snapshotRunner.current, JSON.stringify({ ok: false, error: { type: "Usage",
           message: "usage: runs-snapshot-all.py <root> [<root> ...]" } }) + "\n", 2)
@@ -437,13 +437,13 @@ TestCase {
     compare(store.lastError, "Usage: usage: runs-snapshot-all.py <root> [<root> ...]")
     compare(ids(store.runs), tc.startedRun)
     compare(Object.keys(store.runsByProject).sort().join(","), [tc.rootA, tc.rootB].sort().join(","))
-    compare(store.projectErrors[tc.rootB], "AmTimeout: am did not answer within 60 s.")
+    compare(store.projectErrors[tc.rootB], "UnlitTimeout: unlit did not answer within 60 s.")
     store.refresh()
     reply(store.snapshotRunner.current, "Traceback (most recent call last):\n  oops", 1)
     compare(store.amStatus, "error")
     compare(store.lastError, "The runs snapshot gave no usable result (exit 1).")
     compare(ids(store.runs), tc.startedRun)
-    compare(store.projectErrors[tc.rootB], "AmTimeout: am did not answer within 60 s.")
+    compare(store.projectErrors[tc.rootB], "UnlitTimeout: unlit did not answer within 60 s.")
     store.refresh()
     // synthetic: an ok line with no entry for any registered root.
     reply(store.snapshotRunner.current, JSON.stringify({ ok: true, data_dir: "/d" }) + "\n", 0)
@@ -474,7 +474,7 @@ TestCase {
     compare(store.snapshotRunner.seq, seq + 1, "a listed run costs one snapshot of its root, whatever its seq")
     compare(argv(store.snapshotRunner.current), tc.snapCmd + "|" + tc.rootB)
     reply(store.snapshotRunner.current, allReply([okEntry(tc.rootB, [rec("done")])]), 0)
-    // synthetic: a run am started after the list.
+    // synthetic: a run unlit started after the list.
     nudge(store, ["20261008T150000Z-0a1b2c3d", 1006])
     fire(store.debounceTimer)
     compare(store.snapshotRunner.seq, seq + 2, "an unlisted run costs one snapshot of every root")
@@ -487,7 +487,7 @@ TestCase {
     reply(store.snapshotRunner.current, allReply([okEntry(tc.rootA, [rec("started")]), okEntry(tc.rootB, [rec("done")])]), 0)
     store.refresh()
     reply(store.snapshotRunner.current, allReply([okEntry(tc.rootA, [rec("started")]),
-                                                  failEntry(tc.rootB, "AmTimeout", "am did not answer within 60 s.")]), 0)
+                                                  failEntry(tc.rootB, "UnlitTimeout", "unlit did not answer within 60 s.")]), 0)
     compare(ids(store.runs), tc.startedRun + "," + tc.doneRun)
     compare(Object.keys(store.projectErrors).join(","), tc.rootB)
     store.projectRoots = registry([tc.rootA])
@@ -608,13 +608,13 @@ TestCase {
     reply(store.snapshotRunner.current, okReply([entry("r1", "started", true), entry("r2", "", false)]), 0)
     compare(store.runs.length, 2)
     compare(store.runs[0].id, "r1")
-    compare(store.runs[0].status, "started", "the status comes from the nested am status data")
+    compare(store.runs[0].status, "started", "the status comes from the nested unlit status data")
     compare(store.runs[0].milestone_id, "m-r1")
     verify(store.runs[0].lease !== null, "the lease comes from the nested control data")
     compare(store.runs[0].lease.live, true)
     compare(store.runs[0].lease.pid, 42)
     compare(store.runs[1].id, "r2")
-    // r2's am status has no run.status: normalizeRun falls back to the row's
+    // r2's unlit status has no run.status: normalizeRun falls back to the row's
     // status, which must not be the status OBJECT the helper put there.
     verify(store.runs[1].status !== "[object Object]", "the summary's overwritten status is not used")
     compare(store.runs[1].status, "")
@@ -688,21 +688,21 @@ TestCase {
     return store
   }
 
-  function test_am_missing_sets_missing_and_clears_the_runs() {
+  function test_unlit_missing_sets_missing_and_clears_the_runs() {
     var store = loaded(); if (!store) return
-    reply(store.snapshotRunner.current, allReply([failEntry(tc.rootA, "AmMissing", "am is not installed.")]), 0)
+    reply(store.snapshotRunner.current, allReply([failEntry(tc.rootA, "UnlitMissing", "unlit is not installed.")]), 0)
     compare(store.amStatus, "missing")
-    compare(store.runs.length, 0, "no badges while am is missing")
-    compare(store.lastError, "AmMissing: am is not installed.")
+    compare(store.runs.length, 0, "no badges while unlit is missing")
+    compare(store.lastError, "UnlitMissing: unlit is not installed.")
   }
 
   function test_another_ok_false_keeps_the_previous_runs() {
     var store = loaded(); if (!store) return
-    reply(store.snapshotRunner.current, '{"ok": false, "error": {"type": "AmBadOutput", "message": "am status did not print JSON (exit 3)."}}\n', 1)
+    reply(store.snapshotRunner.current, '{"ok": false, "error": {"type": "UnlitBadOutput", "message": "unlit status did not print JSON (exit 3)."}}\n', 1)
     compare(store.amStatus, "error")
     compare(store.runs.length, 1, "the previous runs stay")
     compare(store.runs[0].id, "r1")
-    compare(store.lastError, "AmBadOutput: am status did not print JSON (exit 3).")
+    compare(store.lastError, "UnlitBadOutput: unlit status did not print JSON (exit 3).")
   }
 
   function test_garbage_stdout_keeps_the_previous_runs_and_names_the_exit_code() {
@@ -752,7 +752,7 @@ TestCase {
     compare(store.runs.length, 1)
     compare(store.runs[0].id, "r2")
     store.refresh()
-    reply(store.snapshotRunner.current, allReply([failEntry(tc.rootA, "AmMissing", "am is not installed.")]), 0)
+    reply(store.snapshotRunner.current, allReply([failEntry(tc.rootA, "UnlitMissing", "unlit is not installed.")]), 0)
     compare(store.amStatus, "missing")
     store.refresh()
     reply(store.snapshotRunner.current, okReply([]), 0)
@@ -810,7 +810,7 @@ TestCase {
     var store = makeWithRoots([tc.rootA, tc.rootB]); if (!store) return
     var replies = [[JSON.stringify({ ok: false, error: { type: "HelperError", message: "boom" } }), 1],
                    ["Traceback (most recent call last):", 1], ["", 0],
-                   [allReply([failEntry(tc.rootA, "AmTimeout", "am did not answer within 60 s.")]), 0]]
+                   [allReply([failEntry(tc.rootA, "UnlitTimeout", "unlit did not answer within 60 s.")]), 0]]
     for (var i = 0; i < replies.length; i++) {
       var label = JSON.stringify(replies[i][0])
       var seq = store.snapshotRunner.seq
@@ -1024,7 +1024,7 @@ TestCase {
     store.refresh()
     reply(store.snapshotRunner.current, allReply([okEntry(tc.rootA, [entry("a1", "escalated", false)]),
                                                   okEntry(tc.rootB, [entry("b1", "done", false, tc.rootB)]),
-                                                  failEntry(tc.rootC, "AmTimeout", "am did not answer within 60 s.")]), 0)
+                                                  failEntry(tc.rootC, "UnlitTimeout", "unlit did not answer within 60 s.")]), 0)
     compare(toastIds(store), "a1")
     fire(store.staleTimer)
     compare(store.stale, true)
@@ -1038,7 +1038,7 @@ TestCase {
     compare(ids(store.runs), "a1,b1,b2,c1", "B's runs replaced, the others kept, in registry order")
     verify(store.runById("a1") === a1, "an unrefreshed root's run is the same object")
     verify(store.runById("c1") === c1)
-    compare(store.projectErrors[tc.rootC], "AmTimeout: am did not answer within 60 s.", "C's error stays")
+    compare(store.projectErrors[tc.rootC], "UnlitTimeout: unlit did not answer within 60 s.", "C's error stays")
     compare(store.projectErrors[tc.rootB], undefined)
     compare(toastIds(store), "a1,b1", "only b1 alerts: the unrefreshed a1 does not alert again")
     compare(store.stale, false, "a good partial reply clears stale")
@@ -1137,8 +1137,8 @@ TestCase {
     fire(store.staleTimer)
     compare(store.stale, true)
     store.refresh()
-    reply(store.snapshotRunner.current, allReply([failEntry(tc.rootA, "AmTimeout", "am did not answer within 60 s."),
-                                                  failEntry(tc.rootB, "AmTimeout", "am did not answer within 60 s.")]), 0)
+    reply(store.snapshotRunner.current, allReply([failEntry(tc.rootA, "UnlitTimeout", "unlit did not answer within 60 s."),
+                                                  failEntry(tc.rootB, "UnlitTimeout", "unlit did not answer within 60 s.")]), 0)
     compare(store.stale, true, "every entry failed: stale stays")
     compare(store.staleTimer.running, false, "and the clock is untouched")
   }
@@ -1195,8 +1195,8 @@ TestCase {
     nudge(store, ["b1", 5])
     fire(store.debounceTimer)
     compare(argv(store.snapshotRunner.current), tc.snapCmd + "|" + tc.rootB)
-    reply(store.snapshotRunner.current, allReply([failEntry(tc.rootB, "AmMissing", "am is not installed.")]), 0)
-    compare(store.amStatus, "missing", "am is on PATH or it is not: the whole store")
+    reply(store.snapshotRunner.current, allReply([failEntry(tc.rootB, "UnlitMissing", "unlit is not installed.")]), 0)
+    compare(store.amStatus, "missing", "unlit is on PATH or it is not: the whole store")
     compare(store.runs.length, 0)
     compare(Object.keys(store.runsByProject).length, 0, "A's and C's runs go too")
     compare(Object.keys(store.projectErrors).length, 0)
@@ -1225,7 +1225,7 @@ TestCase {
     var store = threeRoots(); if (!store) return
     store.refresh()
     reply(store.snapshotRunner.current, allReply([okEntry(tc.rootA, [entry("a1", "done", false)]),
-                                                  failEntry(tc.rootB, "AmTimeout", "am did not answer within 60 s."),
+                                                  failEntry(tc.rootB, "UnlitTimeout", "unlit did not answer within 60 s."),
                                                   okEntry(tc.rootC, [entry("c1", "done", false, tc.rootC)])]), 0)
     compare(ids(store.runs), "a1,b1,c1", "B keeps its run")
     var seq = store.snapshotRunner.seq
@@ -1520,10 +1520,10 @@ TestCase {
     return { hello: { schema: h.schema, am: h.am } }
   }
 
-  function test_am_schema_and_version_default_unknown() {
+  function test_unlit_schema_and_version_default_unknown() {
     var store = make(); if (!store) return
     compare(store.amSchema, 0, "a fresh store knows no schema")
-    compare(store.amVersion, "", "nor am's version")
+    compare(store.amVersion, "", "nor unlit's version")
     var watched = watchedStore([entry("a", "done", false)]); if (!watched) return
     compare(watched.amSchema, 0, "a running watch before its hello")
     compare(watched.amVersion, "")
@@ -1571,7 +1571,7 @@ TestCase {
       else line.hello.schema = schemas[i]
       sendLine(store.watchProc, line)
       compare(store.amSchema, 0, JSON.stringify(line))
-      compare(store.amVersion, "0.1.0", JSON.stringify(line) + " keeps its string am")
+      compare(store.amVersion, "0.1.0", JSON.stringify(line) + " keeps its string unlit")
     }
     var ams = [5, null, undefined]
     for (var j = 0; j < ams.length; j++) {
@@ -1659,7 +1659,7 @@ TestCase {
 
   function test_hello_extra_keys_are_ignored() {
     var store = watchedStore([entry("a", "done", false)]); if (!store) return
-    // synthetic: am's raw hello object (event, runs_dir) as the hello value.
+    // synthetic: unlit's raw hello object (event, runs_dir) as the hello value.
     sendLine(store.watchProc, { hello: F.load("watch-hello.json").schema_2 })
     compare(store.amSchema, 2)
     compare(store.amVersion, "0.1.0")
@@ -2009,7 +2009,7 @@ TestCase {
     compare(t.interval, 5000)
     compare(t.repeat, true)
     compare(t.running, false, "no poll while the watch works")
-    var msg = "am watch speaks journal schema 2; this helper reads schema 1."
+    var msg = "unlit watch speaks journal schema 2; this helper reads schema 1."
     endWatch(store.watchProc, watchError("SchemaMismatch", msg), 1)
     compare(store.amStatus, "schema")
     compare(store.lastError, "SchemaMismatch: " + msg)
@@ -2078,7 +2078,7 @@ TestCase {
   }
 
   function test_other_watch_error_stops_watching_without_poll() {
-    var cases = [["HelperError", 1], ["AmMissing", 1], ["Usage", 2]]
+    var cases = [["HelperError", 1], ["UnlitMissing", 1], ["Usage", 2]]
     for (var i = 0; i < cases.length; i++) {
       var type = cases[i][0]
       var store = watchedStore([entry("a", "done", false)]); if (!store) return
@@ -2241,7 +2241,7 @@ TestCase {
     compare(store.groups[1].project.root, tc.rootC)
     compare(store.groups[2].project.root, tc.rootA)
     compare(ids(store.filteredRuns), "b-esc1,b-park1,c-live1,c-park1,a-park1,a-park2",
-            "group by group, each group in am's order")
+            "group by group, each group in unlit's order")
     verify(store.filteredRuns[0] === store.groups[0].runs[0], "the same objects")
   }
 
@@ -2408,10 +2408,10 @@ TestCase {
     var spy2 = createTemporaryObject(spyC, tc, { target: missing, signalName: "projectFilterToggled" })
     missing.refresh()
     reply(missing.snapshotRunner.current, allReply([tc.rootA, tc.rootB, tc.rootC, tc.rootD].map(function(r) {
-      return tc.failEntry(r, "AmMissing", "am is not installed or not on PATH.")
+      return tc.failEntry(r, "UnlitMissing", "unlit is not installed or not on PATH.")
     })), 0)
     compare(missing.amStatus, "missing")
-    compare(missing.projectFilter, "", "am missing empties runs")
+    compare(missing.projectFilter, "", "unlit missing empties runs")
     compare(spy2.count, 1)
   }
 
@@ -2422,9 +2422,9 @@ TestCase {
     var spy = createTemporaryObject(spyC, tc, { target: store, signalName: "projectFilterToggled" })
     store.refresh()
     var entries = projectEntries()
-    entries[1] = failEntry(tc.rootB, "AmTimeout", "am did not answer within 60 s.")
+    entries[1] = failEntry(tc.rootB, "UnlitTimeout", "unlit did not answer within 60 s.")
     reply(store.snapshotRunner.current, allReply(entries), 0)
-    compare(store.projectErrors[tc.rootB], "AmTimeout: am did not answer within 60 s.")
+    compare(store.projectErrors[tc.rootB], "UnlitTimeout: unlit did not answer within 60 s.")
     compare(store.projectFilter, tc.rootB, "a failed entry keeps B's runs")
     compare(ids(store.filteredRuns), "b-esc1,b-park1")
     store.refresh()
@@ -2498,11 +2498,11 @@ TestCase {
 
   // ---- attempt logs (5.2)
 
-  // A snapshot entry of the started capture: runs.json's first `am runs` row
-  // whose `status` is status-started.json's `am status` data. Its open attempt
+  // A snapshot entry of the started capture: runs.json's first `unlit runs` row
+  // whose `status` is status-started.json's `unlit status` data. Its open attempt
   // is openCard explore 1 and doneCard spec 1 is an earlier, ok attempt. The
   // run id and project root (`root`, else rootA) are the test's; so is the
-  // open attempt's status, in am's attempt vocabulary (started, ok).
+  // open attempt's status, in unlit's attempt vocabulary (started, ok).
   function treeEntry(id, status, root) {
     var e = F.load("runs.json").data.runs[0]
     e.id = id
@@ -2514,7 +2514,7 @@ TestCase {
     return e
   }
 
-  // A fresh logs-attempt.json `am logs` reply, as one JSON line, whose stdout
+  // A fresh logs-attempt.json `unlit logs` reply, as one JSON line, whose stdout
   // artifact text is `stdout` and, when given, whose stderr artifact text is
   // `stderr` (else the capture's null).
   function logsReply(stdout, stderr) {
@@ -2636,7 +2636,7 @@ TestCase {
   function test_logs_failures_keep_the_text_and_never_touch_am_status() {
     var store = opened(); if (!store) return
     reply(store.logsRunner.current, logsReply("kept\n"), 0)
-    var types = ["AmMissing", "AmBadOutput", "HelperError", "Usage", "UnknownRunError"]
+    var types = ["UnlitMissing", "UnlitBadOutput", "HelperError", "Usage", "UnknownRunError"]
     for (var i = 0; i < types.length; i++) {
       store.refreshLogs()
       reply(store.logsRunner.current, JSON.stringify({ ok: false, error: { type: types[i], message: "m" } }) + "\n",
@@ -2696,7 +2696,7 @@ TestCase {
   function test_changing_the_selected_run_resets_to_its_default_attempt() {
     var store = makeWithProject(rootA); if (!store) return
     // r2 is the done capture: runs.json's second row with status-done.json's
-    // `am status`, under the test's run id and repo dir.
+    // `unlit status`, under the test's run id and repo dir.
     var r2 = F.load("runs.json").data.runs[1]
     r2.id = "r2"
     r2.repo_dir = tc.rootA
@@ -2841,7 +2841,7 @@ TestCase {
     return e
   }
 
-  // logs-follow-refusal.json, am's refusal for a step with no log, as one JSON line.
+  // logs-follow-refusal.json, unlit's refusal for a step with no log, as one JSON line.
   function refusalReply() {
     return JSON.stringify(F.load("logs-follow-refusal.json")) + "\n"
   }
@@ -3254,7 +3254,7 @@ TestCase {
   // ---- run controls (S2 4.1): the helpers the tests here share; the control tests are in tst_run_control_store.qml
 
   // entry() for the control tests: the run's workflow ("milestone" unless
-  // given), its am control requests, and whether its lease accepts requests.
+  // given), its unlit control requests, and whether its lease accepts requests.
   function ctlEntry(id, runStatus, live, workflow, requests, accepting) {
     var e = entry(id, runStatus, live)
     e.workflow = workflow || "milestone"
@@ -3285,8 +3285,8 @@ TestCase {
   readonly property string doneRun: "20261008T143807Z-63060df3"
 
   // runs-snapshot-all.py's reply for the captures: the captured root's entry
-  // lists runs.json's two `am runs` rows, each with `status` replaced by its
-  // `am status` data (status-started.json, status-done.json); with
+  // lists runs.json's two `unlit runs` rows, each with `status` replaced by its
+  // `unlit status` data (status-started.json, status-done.json); with
   // `escalate`, the started run's is status-escalated.json's data
   // (synthetic). `extra` entries come last.
   function capturedList(extra, escalate) {
@@ -3308,7 +3308,7 @@ TestCase {
     var store = makeWithProject(tc.capRoot); if (!store) return
     // synthetic: a run whose repo_dir is another project's, listed under the captured root.
     reply(store.snapshotRunner.current, capturedList([entry("extra1", "done", false, "/home/u/elsewhere")]), 0)
-    compare(ids(store.runs), tc.startedRun + "," + tc.doneRun + ",extra1", "the entry's runs, in am's order, whatever their repo_dir")
+    compare(ids(store.runs), tc.startedRun + "," + tc.doneRun + ",extra1", "the entry's runs, in unlit's order, whatever their repo_dir")
     compare(store.runs[2].project.root, tc.capRoot, "a run belongs to the root whose entry lists it")
     compare(store.asOfSeq, 0)
     compare(Object.keys(store.appliedSeq).join(","), [tc.startedRun, tc.doneRun, "extra1"].join(","))
@@ -3319,12 +3319,12 @@ TestCase {
     var store = activeStore(rootA); if (!store) return
     reply(store.snapshotRunner.current, okReply([entry("a", "started", true)]), 0)
     store.refresh()
-    // synthetic: am's StoreBusyError, which runs-snapshot-all.py puts in the root's entry unchanged.
-    reply(store.snapshotRunner.current, allReply([failEntry(tc.rootA, "StoreBusyError", "the am store is busy; try again")]), 0)
+    // synthetic: unlit's StoreBusyError, which runs-snapshot-all.py puts in the root's entry unchanged.
+    reply(store.snapshotRunner.current, allReply([failEntry(tc.rootA, "StoreBusyError", "the unlit store is busy; try again")]), 0)
     compare(ids(store.runs), "a", "the last good runs stay")
-    compare(store.projectErrors[tc.rootA], "StoreBusyError: the am store is busy; try again")
+    compare(store.projectErrors[tc.rootA], "StoreBusyError: the unlit store is busy; try again")
     compare(store.amStatus, "error", "no root answered")
-    compare(store.lastError, "StoreBusyError: the am store is busy; try again")
+    compare(store.lastError, "StoreBusyError: the unlit store is busy; try again")
     compare(store.stale, false, "stale is left as it was")
     compare(alerts(store).toasts.length, 0)
     var seq = store.snapshotRunner.seq
@@ -3335,15 +3335,15 @@ TestCase {
     compare(Object.keys(store.projectErrors).length, 0)
   }
 
-  function test_am_missing_forgets_the_coverage_and_a_project_switch_keeps_it() {
+  function test_unlit_missing_forgets_the_coverage_and_a_project_switch_keeps_it() {
     var store = makeWithProject(rootA); if (!store) return
     reply(store.snapshotRunner.current, okReply([entry("r1", "started", true)]), 0)
     compare(store.appliedSeq.r1, 0)
     store.project = rootB
     compare(store.appliedSeq.r1, 0, "a project switch keeps the coverage")
     store.refresh()
-    reply(store.snapshotRunner.current, allReply([failEntry(tc.rootA, "AmMissing", "am is not installed.")]), 0)
-    compare(Object.keys(store.appliedSeq).length, 0, "AmMissing forgets it")
+    reply(store.snapshotRunner.current, allReply([failEntry(tc.rootA, "UnlitMissing", "unlit is not installed.")]), 0)
+    compare(Object.keys(store.appliedSeq).length, 0, "UnlitMissing forgets it")
     compare(store.asOfSeq, 0)
   }
 
@@ -3425,7 +3425,7 @@ TestCase {
   function test_a_nudge_for_an_unknown_run_costs_one_list_snapshot() {
     var store = capturedStore(); if (!store) return
     var seq = store.snapshotRunner.seq
-    // synthetic: a run am started after the list, beside a held run.
+    // synthetic: a run unlit started after the list, beside a held run.
     nudge(store, [tc.doneRun, 1005, "20261008T150000Z-0a1b2c3d", 1006])
     nudge(store, ["20261008T150000Z-0a1b2c3d", 1007])
     fire(store.debounceTimer)
@@ -3533,7 +3533,7 @@ TestCase {
   // ---- cursor reset
 
   // synthetic: runs-watch.py's forwarded hello for watch-hello.json's schema_2
-  // (schema, am, head, storeId) with cursorReset set to `value`.
+  // (schema, unlit, head, storeId) with cursorReset set to `value`.
   function resetHello(value) {
     var h = F.load("watch-hello.json").schema_2
     return { hello: { schema: h.schema, am: h.am, head: h.head, cursorReset: value, storeId: h.store_id } }
@@ -3590,7 +3590,7 @@ TestCase {
   // The captures' store_id: every capture shares it.
   function fixtureStore() { return F.load("runs.json").data.store_id }
 
-  // synthetic: another am store's id -- the fixture id with its last
+  // synthetic: another unlit store's id -- the fixture id with its last
   // character changed.
   function otherStore() {
     var id = fixtureStore()
@@ -3643,9 +3643,9 @@ TestCase {
     store.project = rootB
     compare(store.storeId, fixtureStore(), "a project switch")
     store.refresh()
-    reply(store.snapshotRunner.current, allReply([failEntry(tc.capRoot, "AmMissing", "am is not installed.")]), 0)
+    reply(store.snapshotRunner.current, allReply([failEntry(tc.capRoot, "UnlitMissing", "unlit is not installed.")]), 0)
     compare(store.amStatus, "missing")
-    compare(store.storeId, fixtureStore(), "AmMissing")
+    compare(store.storeId, fixtureStore(), "UnlitMissing")
   }
 
   function test_a_refused_list_naming_another_store_changes_no_store_id() {
@@ -3835,7 +3835,7 @@ TestCase {
   function test_a_root_with_no_entry_emits_nothing_and_a_failed_entry_emits_failed() {
     var store = makeWithRoots([tc.rootA, tc.rootB, tc.rootC]); if (!store) return
     var seen = recordReplies(store)
-    reply(store.snapshotRunner.current, allReply([failEntry(tc.rootC, "AmTimeout", "am did not answer within 60 s."),
+    reply(store.snapshotRunner.current, allReply([failEntry(tc.rootC, "UnlitTimeout", "unlit did not answer within 60 s."),
                                                   okEntry(tc.rootA, [entry("a1", "done", false)])]), 0)
     compare(seen.length, 2, "B, with no entry, emits nothing")
     compare(seen[0].root, tc.rootA)
@@ -3847,7 +3847,7 @@ TestCase {
     compare(seen[1].previous, "")
     compare(seen[1].runs, "", "a failed root's runs are []")
     store.refresh()
-    reply(store.snapshotRunner.current, allReply([failEntry(tc.rootA, "AmTimeout", "am did not answer within 60 s."),
+    reply(store.snapshotRunner.current, allReply([failEntry(tc.rootA, "UnlitTimeout", "unlit did not answer within 60 s."),
                                                   okEntry(tc.rootC, [entry("c1", "done", false, tc.rootC)])]), 0)
     compare(seen.length, 4)
     compare(seen[2].root, tc.rootA)
@@ -3879,7 +3879,7 @@ TestCase {
     reply(store.snapshotRunner.current, allReply([okEntry(tc.rootA, [entry("a1", "done", false)]), okEntry(tc.rootB, [])]), 0)
     var seen = recordReplies(store)
     store.refresh()
-    reply(store.snapshotRunner.current, allReply([failEntry(tc.rootB, "AmTimeout", "am did not answer within 60 s."),
+    reply(store.snapshotRunner.current, allReply([failEntry(tc.rootB, "UnlitTimeout", "unlit did not answer within 60 s."),
                                                   failEntry(tc.rootA, "HelperError", "boom")]), 0)
     compare(seen.length, 2)
     compare(seen[0].root, tc.rootA)
@@ -3889,20 +3889,20 @@ TestCase {
     compare(seen[1].root, tc.rootB)
     compare(seen[1].outcome, "failed")
     compare(seen[0].status, "error", "amStatus is set before the emission")
-    compare(seen[0].error, "AmTimeout: am did not answer within 60 s.", "lastError is the first failed entry's sentence")
+    compare(seen[0].error, "UnlitTimeout: unlit did not answer within 60 s.", "lastError is the first failed entry's sentence")
     compare(seen[0].all, "a1", "the runs stay")
   }
 
   // R5
-  function test_am_missing_emits_missing_per_matched_root_after_the_runs_are_emptied() {
+  function test_unlit_missing_emits_missing_per_matched_root_after_the_runs_are_emptied() {
     var store = makeWithRoots([tc.rootA, tc.rootB, tc.rootC]); if (!store) return
     reply(store.snapshotRunner.current, allReply([okEntry(tc.rootA, [entry("a1", "done", false)]),
                                                   okEntry(tc.rootB, [entry("b1", "done", false, tc.rootB)]),
                                                   okEntry(tc.rootC, [entry("c1", "done", false, tc.rootC)])]), 0)
     var seen = recordReplies(store)
     store.refresh()
-    reply(store.snapshotRunner.current, allReply([failEntry(tc.rootB, "AmMissing", "am is not installed."),
-                                                  failEntry(tc.rootA, "AmMissing", "am is not installed.")]), 0)
+    reply(store.snapshotRunner.current, allReply([failEntry(tc.rootB, "UnlitMissing", "unlit is not installed."),
+                                                  failEntry(tc.rootA, "UnlitMissing", "unlit is not installed.")]), 0)
     compare(seen.length, 2, "C, with no entry, emits nothing")
     compare(seen[0].root, tc.rootA, "registry order")
     compare(seen[0].outcome, "missing")
@@ -4020,7 +4020,7 @@ TestCase {
 
   // ---- history rows in the filtered list (3.3 history)
 
-  // Run `id` of `root` as RunHistoryStore builds one: am status `status`,
+  // Run `id` of `root` as RunHistoryStore builds one: unlit status `status`,
   // milestone "m-<id>", started at `startedAt`, its lease live when `live`
   // (no lease otherwise), tagged with rootEntry(root)'s name.
   function histRun(id, root, status, startedAt, live) {
@@ -4427,7 +4427,7 @@ TestCase {
     store.events = [{ seq: 4 }]
     store.eventsDropped = 7
     store.eventsCursor = 9
-    store.eventsError = "AmMissing: am is not on PATH."
+    store.eventsError = "UnlitMissing: unlit is not on PATH."
     store.eventsFilter = "Phases"
     store.selectedRunId = ""
     compare(JSON.stringify(store.events), "[]")
@@ -4470,7 +4470,7 @@ TestCase {
     store.eventsDropped = 7
     store.eventsCursor = 9
     store.eventsStatus = "error"
-    store.eventsError = "AmMissing: am is not on PATH."
+    store.eventsError = "UnlitMissing: unlit is not on PATH."
     store.refreshEvents()
     verify(store.eventsRunner.current !== first, "a new fetch")
     compare(first.running, false, "the older fetch was stopped")
@@ -4480,7 +4480,7 @@ TestCase {
     compare(store.events.length, 1, "the rows stay until the reply")
     compare(store.eventsDropped, 7)
     compare(store.eventsCursor, 9)
-    compare(store.eventsError, "AmMissing: am is not on PATH.", "the error stays until the reply")
+    compare(store.eventsError, "UnlitMissing: unlit is not on PATH.", "the error stays until the reply")
   }
 
   // runs-events.py's good line: {"ok": true, "events", "last_seq", "total"}.
@@ -4754,8 +4754,8 @@ TestCase {
                                   logsLoading: store.logsLoading, logsError: store.logsError,
                                   logsStatus: store.logsStatus, logsSeq: store.logsRunner.seq })
     reply(store.eventsRunner.current,
-          JSON.stringify({ ok: false, error: { type: "AmMissing", message: "am is not on PATH." } }) + "\n", 0)
-    compare(store.eventsError, "AmMissing: am is not on PATH.")
+          JSON.stringify({ ok: false, error: { type: "UnlitMissing", message: "unlit is not on PATH." } }) + "\n", 0)
+    compare(store.eventsError, "UnlitMissing: unlit is not on PATH.")
     var after = JSON.stringify({ amStatus: store.amStatus, lastError: store.lastError, runs: store.runs.length,
                                  selectedAttempt: store.selectedAttempt, logsText: store.logsText,
                                  logsLoading: store.logsLoading, logsError: store.logsError,
@@ -4939,7 +4939,7 @@ TestCase {
   function test_a_change_reply_out_of_order_with_repeats_folds_one_row_per_seq() {
     var store = activeHeld(); if (!store) return
     store.runsNudged(["r1"])
-    // synthetic: am lists each seq once, ascending; this reply does neither.
+    // synthetic: unlit lists each seq once, ascending; this reply does neither.
     var first12 = attemptEvents(12, 1)[0]
     var nine = attemptEvents(9, 1)[0]
     nine.payload.status = "failed"

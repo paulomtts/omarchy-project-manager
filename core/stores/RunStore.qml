@@ -6,7 +6,7 @@ import "../domain/runs.js" as Runs
 import "../domain/runEvents.js" as RunEvents
 import "../domain/compat.js" as Compat
 
-// The am run monitor's data. One list snapshot covers every registered
+// The unlit run monitor's data. One list snapshot covers every registered
 // project: runs-snapshot-all.py with each usable root of `projectRoots`, in
 // registry order. `runsByProject` holds each root's runs, normalized by the
 // run domain model and tagged with their project; `projectErrors` the roots
@@ -15,8 +15,8 @@ import "../domain/compat.js" as Compat
 // switch leaves the run list alone: `project`, the open project's root, is an
 // input App hands on to the other run stores; the attempt logs act on each
 // run's own repo_dir. Plus the selected run, the attempt or step the Run
-// detail pane shows and its `am logs` snapshot (runs-logs.py; a step is
-// fetched with attempt "0"), and whether `am` could be asked at all. One list snapshot is in flight at a time, plus at most one
+// detail pane shows and its `unlit logs` snapshot (runs-logs.py; a step is
+// fetched with attempt "0"), and whether `unlit` could be asked at all. One list snapshot is in flight at a time, plus at most one
 // pending request (requestSnapshot): a request never stops the snapshot in
 // flight, and when that one ends its reply is applied and the pending
 // request launches. While `active` (the panel is open) a long-lived
@@ -54,7 +54,7 @@ Scope {
   property string backendDir: ""      // <plugin>/core/backend/
   property bool active: false         // App binds this to "panel open" (app.panelOpen)
 
-  // Each usable root's runs, {root: runs[]}: am's order, each run
+  // Each usable root's runs, {root: runs[]}: unlit's order, each run
   // Runs.withProject(Runs.normalizeRun(..), root, name). One key per usable
   // root a reply has covered.
   property var runsByProject: ({})
@@ -66,7 +66,7 @@ Scope {
   property string selectedRunId: ""   // set by the UI
   property string amStatus: "ok"      // "ok" | "missing" | "schema" | "error"
   property int amSchema: 0            // journal schema from the current watch's hello; 0 = unknown
-  property string amVersion: ""       // am's version from the current watch's hello; "" = unknown
+  property string amVersion: ""       // unlit's version from the current watch's hello; "" = unknown
   property string lastError: ""
   property bool stale: false          // the last good snapshot is over 30 s old while active
   property string watchWarning: ""    // the corrupt-journal chip; "" when there is none
@@ -135,8 +135,8 @@ Scope {
   // {runId: seq}: the highest changed seq per run since the last debounce
   // trigger. Replaced, never changed in place.
   property var nudges: ({})
-  // am's store_id from the last watch hello that named one; "" = none yet.
-  // Replaced, never derived. A project switch, the watch ending and AmMissing
+  // unlit's store_id from the last watch hello that named one; "" = none yet.
+  // Replaced, never derived. A project switch, the watch ending and UnlitMissing
   // keep it.
   property string storeId: ""
 
@@ -150,7 +150,7 @@ Scope {
   property string watchSchemaError: "" // the schema banner text while its fallback poll runs
 
   // The Run detail pane (5.2): which attempt or step of the selected run it
-  // shows and its last `am logs` snapshot. Never a live tail.
+  // shows and its last `unlit logs` snapshot. Never a live tail.
   property var selectedAttempt: null  // { card_id, phase, attempt }, a step { card_id, phase, attempt: 0, step: true }, or null
   property string logsText: ""        // Runs.logTail of the last good reply
   property bool logsTruncated: false  // lines were cut from it
@@ -184,7 +184,7 @@ Scope {
   signal runsNudged(var ids)
   // One project's list snapshot reply, once its state is applied: per usable
   // root with a matched entry, in registry order, whether or not `active`.
-  // `outcome` is "ok", "failed" or "missing" (AmMissing, and a start-over);
+  // `outcome` is "ok", "failed" or "missing" (UnlitMissing, and a start-over);
   // `previousRuns` are the root's runs before the reply ([] when it had none);
   // `runs` are, for "ok", the root's runs that the merged `runs` lists under
   // it, else [].
@@ -396,7 +396,7 @@ Scope {
     else staleTimer.stop()
   }
 
-  // No watch is left running, so am's schema and version are unknown again.
+  // No watch is left running, so unlit's schema and version are unknown again.
   function stopWatch() {
     store.watchSeq += 1
     if (watchState.proc) watchState.proc.running = false
@@ -408,7 +408,7 @@ Scope {
   // (watchableRoots), then the known run ids (knownRunIds), from now. No
   // root: no watch is launched, and watchTried keeps later snapshots from
   // trying again. Long-lived, so a plain Process rather than the
-  // HelperRunner. It starts with am's schema and version unknown until its
+  // HelperRunner. It starts with unlit's schema and version unknown until its
   // own hello.
   function startWatch() {
     store.watchSeq += 1
@@ -616,7 +616,7 @@ Scope {
   }
 
   // The watch ended, whatever the code: its hello no longer holds, so amSchema
-  // and amVersion are reset. Exit 0: it was stopped (by us, or because am
+  // and amVersion are reset. Exit 0: it was stopped (by us, or because unlit
   // exited). Otherwise the last envelope line it printed says why: a journal
   // the helper cannot read switches to the 5 s poll; anything else is reported
   // and the watch stays off until the next activation.
@@ -752,7 +752,7 @@ Scope {
   // (cardId, phase, 0, true) -- `step` exactly true, attempt exactly 0 -- and
   // is stored as { card_id, phase, attempt: 0, step: true }; an attempt has
   // `step` anything else and a number 0 or above (0 is the phase's newest
-  // output, am's choice), and is stored as { card_id, phase, attempt }.
+  // output, unlit's choice), and is stored as { card_id, phase, attempt }.
   // Another selection than the one shown (a step and an attempt of one phase
   // differ) starts from an empty pane -- its predecessor's text is never shown
   // under its heading. Nothing happens without a selected run, a non-empty
@@ -1039,7 +1039,7 @@ Scope {
   }
 
   // One logs reply. ok:true replaces the text with its last 200 lines; a
-  // step's UnknownAttemptError (am has no log for it) empties the text and
+  // step's UnknownAttemptError (unlit has no log for it) empties the text and
   // sets logsNote "This step records no output", with no error; any other
   // failure keeps the text and only says why. Every reply but the step's
   // UnknownAttemptError leaves logsNote "". Never touches amStatus, runs or
@@ -1095,8 +1095,8 @@ Scope {
     return value !== null && typeof value === "object" && !Compat.isArray(value) ? value : null
   }
 
-  // The `am runs` summary without its `status` key: the helper replaced the
-  // summary's status string with the `am status` object, which normalizeRun
+  // The `unlit runs` summary without its `status` key: the helper replaced the
+  // summary's status string with the `unlit status` object, which normalizeRun
   // must never read as the row's status ("[object Object]").
   function rowOf(entry) {
     var row = {}
@@ -1132,7 +1132,7 @@ Scope {
   // ignored. No matched entry at all is a reply with no usable result --
   // unless none of the roots it was launched for (`launched`) is usable any
   // more, when it changes nothing; neither emits snapshotReplied. Every
-  // matched entry AmMissing: the runs, runsByProject, projectErrors and the
+  // matched entry UnlitMissing: the runs, runsByProject, projectErrors and the
   // coverage are emptied and amStatus is "missing". Otherwise an ok entry
   // replaces its root's runs and clears its error (entries that are not
   // objects are skipped); a failed one keeps its root's runs ([] when it had
@@ -1144,7 +1144,7 @@ Scope {
   // "error" with the first failed entry's sentence, and `stale` stays as it
   // is. Last, once the state is applied, each root with a matched entry gets
   // snapshotReplied in registry order (emitReplied): "missing" for each in an
-  // AmMissing reply, else "ok" for an ok entry, with the runs the merged list
+  // UnlitMissing reply, else "ok" for an ok entry, with the runs the merged list
   // attributes to it (ownedRuns), and "failed" for any other, with [].
   function applyProjects(entries, exitCode, launched) {
     var usable = store.usableRoots()
@@ -1174,7 +1174,7 @@ Scope {
     for (var m = 0; m < matched.length; m++) {
       var err = matched[m].error
       var type = err !== null && typeof err === "object" ? err.type : ""
-      if (matched[m].ok === true || type !== "AmMissing") missing = false
+      if (matched[m].ok === true || type !== "UnlitMissing") missing = false
     }
     var prev = store.runsByProject
     var outcomes = {}
@@ -1338,7 +1338,7 @@ Scope {
     onTriggered: store.stale = true
   }
 
-  // Replaces the watch when it cannot read am's journal (schema or corrupt).
+  // Replaces the watch when it cannot read unlit's journal (schema or corrupt).
   Timer {
     id: pollTimer
     objectName: "pollTimer"

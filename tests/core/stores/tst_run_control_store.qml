@@ -40,8 +40,8 @@ TestCase {
   // A process's argv, joined with "|".
   function argv(proc) { return proc.command.join("|") }
 
-  // One snapshot entry: an `am runs` summary whose `status` string the helper
-  // has replaced with the `am status` data. Its repo_dir is `root`, else rootA.
+  // One snapshot entry: an `unlit runs` summary whose `status` string the helper
+  // has replaced with the `unlit status` data. Its repo_dir is `root`, else rootA.
   function entry(id, runStatus, live, root) {
     var run = { id: id, milestone_id: "m-" + id }
     if (runStatus !== "") run.status = runStatus
@@ -58,7 +58,7 @@ TestCase {
   }
 
   // entry() for the control tests: the run's workflow ("milestone" unless
-  // given), its am control requests, and whether its lease accepts requests.
+  // given), its unlit control requests, and whether its lease accepts requests.
   function ctlEntry(id, runStatus, live, workflow, requests, accepting) {
     var e = entry(id, runStatus, live)
     e.workflow = workflow || "milestone"
@@ -90,7 +90,7 @@ TestCase {
     return JSON.stringify({ verify: verify, allowNoVerification: allow, notifyOnEscalation: false }) + "\n"
   }
 
-  // One am control request row.
+  // One unlit control request row.
   function amRequest(command, requestedAt, handledAt) {
     return { command: command, requested_at: requestedAt, handled_at: handledAt }
   }
@@ -704,10 +704,10 @@ TestCase {
     compare(store.snapshotRunner.seq, seq + 1, "the runs are fetched again")
 
     controlOf(store).control("cancel", "r2")
-    var failed = ctlFail("AmFailed", "am: database is locked")
+    var failed = ctlFail("UnlitFailed", "unlit: database is locked")
     reply(controlOf(store).controlRunners[0].current, failed, 0)
     compare(controlOf(store).lastControlError, Runs.controlError(JSON.parse(failed)))
-    verify(controlOf(store).lastControlError !== "", "AmFailed says something")
+    verify(controlOf(store).lastControlError !== "", "UnlitFailed says something")
     compare(controlOf(store).lastControlErrorRunId, "r2")
   }
 
@@ -794,7 +794,7 @@ TestCase {
     controlOf(other).control("pause", "r1")
     var proc = controlOf(other).controlRunners[0].current
     other.project = rootB
-    compare(controlOf(other).controlRunners.length, 1, "a launched request still completes in am")
+    compare(controlOf(other).controlRunners.length, 1, "a launched request still completes in unlit")
     var seq = other.snapshotRunner.seq
     reply(proc, ctlOk({ requested_at: "t1" }), 0)
     compare(controlOf(other).controlRunners.length, 0, "a reply after a switch is applied and removes its runner")
@@ -805,8 +805,8 @@ TestCase {
     var store = ctlStore([running("r1")]); if (!store) return
     controlOf(store).control("pause", "r1")
     reply(controlOf(store).controlRunners[0].current, ctlFail("LockTimeoutError", "busy"), 0)
-    compare(controlOf(store).lastControlError, "am is busy; try again in a moment")
-    compare(controlOf(store).lastControlErrorType, "LockTimeoutError", "am's error type is kept")
+    compare(controlOf(store).lastControlError, "unlit is busy; try again in a moment")
+    compare(controlOf(store).lastControlErrorType, "LockTimeoutError", "unlit's error type is kept")
     compare(controlOf(store).control("pause", "r1"), true, "the failed request no longer blocks the run")
     compare(controlOf(store).lastControlError, "")
     compare(controlOf(store).lastControlErrorRunId, "")
@@ -875,7 +875,7 @@ TestCase {
     compare(controlOf(store).lastControlError, "")
     compare(controlOf(store).lastControlErrorRunId, "")
     compare(controlOf(store).resumeRunId, "r1", "the Resume dialog asks for the commands")
-    compare(store.snapshotRunner.seq, seq, "nothing was asked of am, so no snapshot")
+    compare(store.snapshotRunner.seq, seq, "nothing was asked of unlit, so no snapshot")
   }
 
   function test_garbled_run_settings_end_the_resume() {
@@ -918,7 +918,7 @@ TestCase {
     compare(argv(controlOf(store).controlRunners[0].current), tc.ctlCmd + "resume|r2|/home/u/my proj|--allow-no-verification")
   }
 
-  // A pause of `id` that am acknowledged; requestedAt "" leaves it out of the reply.
+  // A pause of `id` that unlit acknowledged; requestedAt "" leaves it out of the reply.
   function pauseAcked(store, id, requestedAt) {
     compare(controlOf(store).control("pause", id), true)
     var data = { run_id: id, command: "pause" }
@@ -990,7 +990,7 @@ TestCase {
     var store = ctlStore([running("r1")]); if (!store) return
     pauseAcked(store, "r1", "t1")
     store.refresh()
-    reply(store.snapshotRunner.current, JSON.stringify({ ok: false, error: { type: "AmFailed", message: "boom" } }) + "\n", 0)
+    reply(store.snapshotRunner.current, JSON.stringify({ ok: false, error: { type: "UnlitFailed", message: "boom" } }) + "\n", 0)
     compare(controlOf(store).pending.r1, "pause")
     store.refresh()
     reply(store.snapshotRunner.current, "garbage\n", 1)
@@ -1059,7 +1059,7 @@ TestCase {
 
   property string integrateReason: "Integrate is running; it cannot be paused or cancelled"
 
-  // A running run whose lease is not accepting requests: am is in Integrate.
+  // A running run whose lease is not accepting requests: unlit is in Integrate.
   function integrate(id) { return ctlEntry(id, "started", true, "milestone", [], false) }
 
   // 1 (and Review Focus 4)
@@ -1895,7 +1895,7 @@ TestCase {
   // The reason Runs.controls gives for closing the run built from entry `e`.
   function closeReason(e) { return Runs.controls(held(e)).close.reason }
 
-  // A reset of `id` that am acknowledged; requestedAt "" leaves it out of the reply.
+  // A reset of `id` that unlit acknowledged; requestedAt "" leaves it out of the reply.
   function resetAcked(store, id, requestedAt) {
     compare(controlOf(store).control("reset", id), true)
     var data = { run_id: id, command: "reset" }
@@ -1970,7 +1970,7 @@ TestCase {
     snapshot(rows, [ctlEntry("r1", "stopped", false, "milestone", [amRequest("reset", "t1", "")])])
     compare(controlOf(rows).pending.r1, "reset", "not handled yet")
     snapshot(rows, [ctlEntry("r1", "stopped", false, "milestone", [amRequest("reset", "t1", "t1h")])])
-    compare(controlOf(rows).pending.r1, undefined, "am handled the reset row")
+    compare(controlOf(rows).pending.r1, undefined, "unlit handled the reset row")
 
     var last = ctlStore([parked("r1")]); if (!last) return
     resetAcked(last, "r1", "")

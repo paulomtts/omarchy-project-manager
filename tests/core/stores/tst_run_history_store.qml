@@ -28,7 +28,7 @@ TestCase {
     return comp.createObject(tc, { backendDir: "/plugin/core/backend/" })
   }
 
-  // Run `id` of `root` as the run store hands it over: am status `status`
+  // Run `id` of `root` as the run store hands it over: unlit status `status`
   // (a "started" run has no lease, so it is not terminal), started at
   // `startedAt`, tagged with project "proj".
   function runOf(id, root, status, startedAt) {
@@ -65,7 +65,7 @@ TestCase {
     return s
   }
 
-  // One runs-history.py entry: an am runs row whose `status` is the am status object.
+  // One runs-history.py entry: an unlit runs row whose `status` is the unlit status object.
   function entryOf(id, root, status, startedAt) {
     return { id: id, repo_dir: root, started_at: startedAt,
              status: { run: { id: id, status: status }, rows: [], stories: [], subtasks: [] } }
@@ -233,7 +233,7 @@ TestCase {
     compare(e.error, "")
     compare(e.runs[0].project.root, tc.rootA)
     compare(e.runs[0].project.name, "proj", "the name of the root's first snapshot run")
-    compare(e.runs[0].status, "done", "the am status, normalized, not [object Object]")
+    compare(e.runs[0].status, "done", "the unlit status, normalized, not [object Object]")
     compare(e.runs[1].status, "stopped")
     compare(e.runs[0].started_at, "2026-10-02T00:00:00Z")
   }
@@ -259,7 +259,7 @@ TestCase {
     var s = openHistory(snap(baseA(), null)); if (!s) return
     page(s, tc.rootA, [h1()], true)
     var replies = [
-      [JSON.stringify({ ok: false, error: { type: "AmMissing", message: "am is not installed." } }) + "\n", 1, "AmMissing: am is not installed."],
+      [JSON.stringify({ ok: false, error: { type: "UnlitMissing", message: "unlit is not installed." } }) + "\n", 1, "UnlitMissing: unlit is not installed."],
       ["not json\n", 0, "unknown error"],
       [JSON.stringify({ ok: true, runs: {} }) + "\n", 0, "unknown error"],
       ["", 2, "unknown error"]

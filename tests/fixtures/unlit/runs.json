@@ -1,5 +1,5 @@
 {
-  "_note": "Captured 2026-10-08 from agent-manager 0.2.0 (its hello reports am 0.1.0): the stdout of `am runs --repo-dir /home/user/Code/omarchy-project-manager --limit 2` on a scratch store (HOME, XDG_DATA_HOME and XDG_STATE_HOME under a fresh dir), a scratch git repo with a brd board at /home/user/Code/omarchy-project-manager, and agent-manager's tests/e2e/fake_claude.py first on PATH as claude; taken while the started run was held, after the done run finished: row 0 is the started run (a milestone of four chained stories (2, 3, 1 and 2 subtasks) held by the fake at explore of its fourth subtask (FAKE_CLAUDE_HOLD_DIR, FAKE_CLAUDE_HOLD_PHASE=explore), then cancelled), row 1 the done run (a milestone of four chained stories (2, 3, 1 and 4 subtasks) run to done). Only the scratch root is rewritten so paths read /home/user/...; nothing else edited.",
+  "_note": "Captured 2026-10-08 from agent-manager 0.2.0 (its hello reports am 0.1.0): the stdout of `am runs --repo-dir /home/user/Code/omarchy-project-manager --limit 2` on a scratch store (HOME, XDG_DATA_HOME and XDG_STATE_HOME under a fresh dir), a scratch git repo with a brd board at /home/user/Code/omarchy-project-manager, and agent-manager's tests/e2e/fake_claude.py first on PATH as claude; taken while the started run was held, after the done run finished: row 0 is the started run (a milestone of four chained stories (2, 3, 1 and 2 subtasks) held by the fake at explore of its fourth subtask (FAKE_CLAUDE_HOLD_DIR, FAKE_CLAUDE_HOLD_PHASE=explore), then cancelled), row 1 the done run (a milestone of four chained stories (2, 3, 1 and 4 subtasks) run to done). Only the scratch root is rewritten so paths read /home/user/...; nothing else edited. Rewritten for unlit, not recaptured: the data folder reads unlit, and started_at and ended_at are ISO 8601 with a T.",
   "data": {
     "as_of_seq": 989,
     "runs": [
@@ -36,7 +36,7 @@
           "repo_dir": "/home/user/Code/omarchy-project-manager"
         },
         "repo_dir": "/home/user/Code/omarchy-project-manager",
-        "started_at": "2026-10-08 14:38:23.739155+00:00",
+        "started_at": "2026-10-08T14:38:23.739155+00:00",
         "status": "started",
         "story_id": null,
         "workflow": "milestone"
@@ -64,7 +64,7 @@
           "repo_dir": "/home/user/Code/omarchy-project-manager"
         },
         "repo_dir": "/home/user/Code/omarchy-project-manager",
-        "started_at": "2026-10-08 14:38:07.918443+00:00",
+        "started_at": "2026-10-08T14:38:07.918443+00:00",
         "status": "done",
         "story_id": null,
         "workflow": "milestone"

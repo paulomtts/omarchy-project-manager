@@ -30,7 +30,7 @@ TestCase {
   }
 
   // Run `id` of `root` as the run store hands it over: normalized, tagged
-  // with its project, of milestone m1, with am's `stories` ([] when omitted).
+  // with its project, of milestone m1, with unlit's `stories` ([] when omitted).
   function runOf(id, root, stories) {
     var raw = {
       row: { id: id, repo_dir: root },
@@ -303,7 +303,7 @@ TestCase {
     answer(s, titlesOk(plain()), 0)
     s.runs = [runOf("r1", tc.rootA, [{ card_id: "integrate", subtasks: [{ card_id: "x1" }] },
                                      { card_id: "bases", subtasks: [] }])]
-    compare(s.fetchingRoot, "", "integrate and bases are not ids brd knows")
+    compare(s.fetchingRoot, "", "integrate and bases are not ids unlit knows")
     compare(s.titleStatus[tc.rootA], "ok")
   }
 

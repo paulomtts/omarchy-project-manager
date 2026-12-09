@@ -108,7 +108,7 @@ TestCase {
     compare(pips.pulsing, true)
   }
 
-  // ---- 5.3: a ring on the pip of a subtask an am run is working on.
+  // ---- 5.3: a ring on the pip of a subtask an unlit run is working on.
 
   function test_no_pip_is_ringed_by_default() {
     var pips = make([{ id: "t1", status: "done" }, { id: "t2", status: "in_progress" }])

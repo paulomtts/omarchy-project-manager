@@ -1,8 +1,8 @@
 .pragma library
 .import "compat.js" as Compat
 
-// Live log stream: folds the JSON lines runs-logs-follow.py prints (am's
-// `am logs --follow` hello, chunk and end lines, or one {"ok":false,"error"}
+// Live log stream: folds the JSON lines runs-logs-follow.py prints (unlit's
+// `unlit logs --follow` hello, chunk and end lines, or one {"ok":false,"error"}
 // refusal) into a bounded buffer of display lines.
 //
 // Buffer: { lines, partial, dropped, nextOffset, gapBytes, slack, maxLines }.

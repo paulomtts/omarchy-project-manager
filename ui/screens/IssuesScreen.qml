@@ -4,7 +4,7 @@ import "../../core/domain/brd-extras.js" as Extras
 import "../components" as UI
 import "../theme" as T
 
-// The Issues section: brd's issues, open first, then closed. One row per issue
+// The Issues section: unlit's issues, open first, then closed. One row per issue
 // (status badge, title, how many cards it blocks, how many comments it has),
 // with Open/Closed filter chips -- clicking the active chip means All again. It
 // reads the extras store and asks the navigator to open an issue or move the

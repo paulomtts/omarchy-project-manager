@@ -1,5 +1,5 @@
 // tests/ui/tst_runs_real_data.qml
-// The run monitor fed only the captured am output in tests/fixtures/am/: the
+// The run monitor fed only the captured unlit output in tests/fixtures/unlit/: the
 // Runs list, Run detail (tree, default attempt, logs argv, output pane), the
 // Graph's story mark and a subtask's card detail, on the real Panel.
 import QtQuick
@@ -38,7 +38,7 @@ TestCase {
     p.opened = true
     p.app.projects.stateLoaded = true
     p.app.projects.applyProjectsList([pA])
-    // Selecting the project starts a `brd export`, a runs snapshot and a run
+    // Selecting the project starts an `unlit export`, a runs snapshot and a run
     // settings read that cannot run here: all three are disarmed so their late
     // replies change nothing.
     if (p.app.extras.exportProc) {
@@ -58,7 +58,7 @@ TestCase {
   }
 
   // The runs-snapshot-all.py reply for the captured runs: pA's entry lists
-  // each `am runs` row with its `status` replaced by that run's `am status`
+  // each `unlit runs` row with its `status` replaced by that run's `unlit status`
   // data, as the helper does.
   function snapshot() {
     var runs = F.load("runs.json").data.runs
@@ -73,7 +73,7 @@ TestCase {
     reply(p.app.runs.snapshotRunner.current, snapshot(), 0)
   }
 
-  // The captured `am logs` reply, unedited, as one JSON line.
+  // The captured `unlit logs` reply, unedited, as one JSON line.
   function logsReply() { return JSON.stringify(F.load("logs-attempt.json")) + "\n" }
 
   // The argv after the interpreter and the helper path, joined by "|".
@@ -84,7 +84,7 @@ TestCase {
              created_at: "", updated_at: "", children: children || [] }
   }
 
-  // The brd cards of the started run's milestone.
+  // The unlit cards of the started run's milestone.
   function boardCards() {
     return [card(milestone, "in_progress", [
       card(storyDone, "done"),
@@ -240,7 +240,7 @@ TestCase {
     compare(H.find(p, "cardRunsHeader").visible, true)
     verify(H.find(p, "cardRunRow0"), "the started run's row")
     verify(!H.find(p, "cardRunRow1"), "only the started run touches the card")
-    compare(H.find(p, "cardRunId0").text, "…" + rowId, "the card keeps …<8>; am's run id ends with the milestone's first 8")
+    compare(H.find(p, "cardRunId0").text, "…" + rowId, "the card keeps …<8>; unlit's run id ends with the milestone's first 8")
     compare(H.find(p, "cardRunPhase0").text, "explore")
   }
 }

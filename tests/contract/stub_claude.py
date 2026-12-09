@@ -21,7 +21,7 @@ RESULT_HEADING = "## Result contract"
 RESULT_PATH_LEAD = "write your result as valid JSON to exactly this path:"
 SCHEMA_FENCE = re.compile(r"```json\n(?P<schema>.*?)\n```", re.S)
 SECTION = re.compile(r"^## (?P<name>.+)$", re.M)
-# Longer than am's minimum summary length (60).
+# Longer than unlit's minimum summary length (60).
 SUMMARY = ("the stub claude wrote this result from the brief on disk alone: the schema's zero "
            "values plus the fields this phase's gates read")
 # The scratch HOME has no git identity.

@@ -3,7 +3,7 @@ import qs.Commons
 import qs.Commons as Cm
 import "runGlyphs.js" as RunGlyphs
 
-// An am run's state as a glyph inside a ring: the Badge pill, so the ring,
+// An unlit run's state as a glyph inside a ring: the Badge pill, so the ring,
 // the caption text, `theme`/`palette` and the fallback Theme are Badge's own.
 // Presentation only: `state` (Item's own string property, used as plain text)
 // is running | parked | escalated | dead | cancelled | done, and anything else

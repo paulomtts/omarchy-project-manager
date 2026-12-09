@@ -10,7 +10,7 @@
 // plain object carrying the RunOutputStore properties, one carrying
 // RunTitlesStore's titlesByRoot (the open project's map, as the store mirrors
 // it from the board), an extras stub whose commentsFor reads a settable map, a
-// board whose cardMap lends brd statuses, and a navigator stub recording
+// board whose cardMap lends unlit statuses, and a navigator stub recording
 // openCard.
 import QtQuick
 import QtTest
@@ -285,18 +285,18 @@ TestCase {
   function escalatedRun(opts) {
     return run("run-x-escl0002", "escalated", null, Object.assign({ tree: failedTree() }, opts || {}))
   }
-  // One am note on cardId for runId, as ExtrasStore.commentsFor gives it.
+  // One unlit note on cardId for runId, as ExtrasStore.commentsFor gives it.
   function amNote(runId, cardId, kind, fieldLines, createdAt) {
-    var body = ["am · " + kind + " · run " + runId].concat(fieldLines)
-      .concat(["am-key: " + runId + "/" + cardId + "/" + kind + ":0a1b2c3d"]).join("\n")
-    return { id: "c-" + createdAt, entityId: cardId, author: "am", body: body, createdAt: createdAt }
+    var body = ["unlit · " + kind + " · run " + runId].concat(fieldLines)
+      .concat(["unlit-key: " + runId + "/" + cardId + "/" + kind + ":0a1b2c3d"]).join("\n")
+    return { id: "c-" + createdAt, entityId: cardId, author: "unlit", body: body, createdAt: createdAt }
   }
   function stop(s) { return H.find(s.screen, "runDetailStop") }
   function part(s, name) { return H.find(stop(s), name) }
 
-  // One am run as RunStore hands it to normalizeRun, fresh on every call: the
-  // fixture's `am runs` row (runs.json's entry with the same run id, else the
-  // fixture's own _am_runs_row) without `status`, and the fixture's `am status`
+  // One unlit run as RunStore hands it to normalizeRun, fresh on every call: the
+  // fixture's `unlit runs` row (runs.json's entry with the same run id, else the
+  // fixture's own _am_runs_row) without `status`, and the fixture's `unlit status`
   // data.
   function amRun(name) {
     var fixture = F.load(name)
@@ -408,8 +408,8 @@ TestCase {
     var s = make([escalatedRun()], "run-x-escl0002"); if (!s) return
     s.extras.comments = {
       t1: [amNote("run-x-other0009", "t1", "escalated", ["reason: someone else"], "2026-10-04T17:40:00Z")],
-      M3: [amNote("run-x-escl0002", "M3", "run-end", ["next: am resume run-x-escl0002"], "2026-10-04T17:46:00Z")] }
-    compare(part(s, "stopNoteField0").text, "next  am resume run-x-escl0002")
+      M3: [amNote("run-x-escl0002", "M3", "run-end", ["next: unlit resume run-x-escl0002"], "2026-10-04T17:46:00Z")] }
+    compare(part(s, "stopNoteField0").text, "next  unlit resume run-x-escl0002")
     compare(s.screen.stopNoteCardId, "M3")
     compare(H.find(s.screen, "runDetailStop").openCardId, "t1", "the escalated card is still the one to open")
     // Review Focus 2: a synthetic escalation opens the milestone card of its run-end note.
@@ -568,7 +568,7 @@ TestCase {
   // A run of /home/u/b with the open board's ids.
   function betaDetail() { return [run("run-20261004-19efcddc", "started", true, { root: "/home/u/b", tree: detailTree() })] }
 
-  // A run of /home/u/b whose ids the open board lacks; storyTitle is am's
+  // A run of /home/u/b whose ids the open board lacks; storyTitle is unlit's
   // own title of the story, when given.
   function betaOnly(storyTitle) {
     var story = { card_id: "s-beta-00000001", status: "started", subtasks: ["t-beta-00000002"] }
@@ -601,9 +601,9 @@ TestCase {
     var s = make(betaOnly()); if (!s) return
     compare(H.find(s.screen, "runStory0").text, RG.glyphOf("running") + " …00000001 · started")
     compare(H.find(s.screen, "runSubtaskLabel0_0").text, RG.glyphOf("running") + " …00000002 · started")
-    s.runs.runs = betaOnly("am story")
-    compare(H.find(s.screen, "runStory0").text, RG.glyphOf("running") + " am story · started", "am's own story title")
-    compare(H.find(s.screen, "runSubtaskLabel0_0").text, RG.glyphOf("running") + " …00000002 · started", "am has no subtask titles")
+    s.runs.runs = betaOnly("unlit story")
+    compare(H.find(s.screen, "runStory0").text, RG.glyphOf("running") + " unlit story · started", "unlit's own story title")
+    compare(H.find(s.screen, "runSubtaskLabel0_0").text, RG.glyphOf("running") + " …00000002 · started", "unlit has no subtask titles")
     s.runs.runs = betaOnly()
     s.app.runTitles = null
     compare(H.find(s.screen, "runStory0").text, RG.glyphOf("running") + " …00000001 · started")
@@ -761,7 +761,7 @@ TestCase {
     verify(Qt.colorEqual(H.find(s.screen, "runSynthetic0").color, urgent), "a dead bookkeeping row")
   }
 
-  // Real am: review.1 of 10e26d57 is the gate_failed attempt that escalated
+  // Real unlit: review.1 of 10e26d57 is the gate_failed attempt that escalated
   // status-escalated.json; explore.1 of the same subtask is ok.
   function test_a_gate_failed_attempt_of_real_am_shows_the_dead_glyph_in_urgent() {
     var run = Runs.normalizeRun(amRun("status-escalated.json"))
@@ -877,10 +877,10 @@ TestCase {
     compare(H.find(s.screen, "runOutputAge").text, "loading…")
     s.runs.logsLoading = false
     s.runs.logsText = "old text"
-    s.runs.logsError = "AmMissing: am is not installed."
+    s.runs.logsError = "UnlitMissing: unlit is not installed."
     var err = H.find(s.screen, "runOutputError")
     compare(err.visible, true)
-    compare(err.text, "AmMissing: am is not installed.")
+    compare(err.text, "UnlitMissing: unlit is not installed.")
     verify(Qt.colorEqual(err.color, s.screen.theme.urgent))
     compare(H.find(s.screen, "runOutputText").visible, true, "the last text stays")
     compare(H.find(s.screen, "runOutputText").text, "old text")
@@ -952,12 +952,12 @@ TestCase {
 
   function test_unsupported_puts_the_sentence_before_the_snapshot() {
     var s = make(detail(), undefined, sel("t1", "implement", 2)); if (!s) return
-    setLive(s, { followStatus: "unsupported", followError: "This am cannot stream output (am logs --follow is missing)" })
+    setLive(s, { followStatus: "unsupported", followError: "This unlit cannot stream output (unlit logs --follow is missing)" })
     var age = H.find(s.screen, "runOutputAge")
-    compare(age.text, "This am cannot stream output (am logs --follow is missing)", "no snapshot yet: the sentence alone")
+    compare(age.text, "This unlit cannot stream output (unlit logs --follow is missing)", "no snapshot yet: the sentence alone")
     s.runs.logsText = "3 passed"
     s.runs.logsFetchedMs = Date.now() - 14000
-    compare(age.text, "This am cannot stream output (am logs --follow is missing) · snapshot 14s ago")
+    compare(age.text, "This unlit cannot stream output (unlit logs --follow is missing) · snapshot 14s ago")
     verify(sameColor(age.color, s.screen.theme.dim))
     compare(H.find(s.screen, "runOutputText").visible, true)
     compare(H.find(s.screen, "runOutputText").text, "3 passed")
@@ -969,7 +969,7 @@ TestCase {
   function test_a_long_label_wraps_and_keeps_refresh_on_screen() {
     var s = make(detail(), undefined, sel("t1", "implement", 2)); if (!s) return
     s.runs.logsFetchedMs = Date.now() - 14000
-    setLive(s, { followStatus: "unsupported", followError: "This am cannot stream output (am logs --follow is missing)" })
+    setLive(s, { followStatus: "unsupported", followError: "This unlit cannot stream output (unlit logs --follow is missing)" })
     var age = H.find(s.screen, "runOutputAge")
     var refresh = H.find(s.screen, "runOutputRefresh")
     var pane = H.find(s.screen, "runOutputPane")
@@ -1467,9 +1467,9 @@ TestCase {
     verify(H.find(pane, "eventsRow2"), "the store's rows are drawn")
     compare(H.find(pane, "eventsErrorText").visible, false)
     s.runs.eventsStatus = "error"
-    s.runs.eventsError = "AmMissing: am is not on PATH."
+    s.runs.eventsError = "UnlitMissing: unlit is not on PATH."
     compare(pane.status, "error")
-    compare(pane.errorMessage, "AmMissing: am is not on PATH.")
+    compare(pane.errorMessage, "UnlitMissing: unlit is not on PATH.")
     compare(H.find(pane, "eventsErrorText").visible, true)
   }
 

@@ -385,7 +385,7 @@ TestCase {
     reply(proc, startOk("r-1", ""), 0)
     compare(d.dispatchStartRunners.length, 0, "no runner is left to write the settings")
     compare(saves.count, 1, "the save is only asked for")
-    var replies = [ctlFail("AmExited", "am run exited at once (exit 2)"), startBlocked()]
+    var replies = [ctlFail("UnlitExited", "unlit run exited at once (exit 2)"), startBlocked()]
     for (var i = 0; i < replies.length; i++) {
       var failed = bareReady(); if (!failed) return
       var none = spyC.createObject(tc, { target: failed, signalName: "runSettingsSaveRequested" })
@@ -568,7 +568,7 @@ TestCase {
 
   function previewOk(data) { return JSON.stringify({ ok: true, data: data }) + "\n" }
 
-  // `am run --milestone m1 --dry-run` data: 2 levels, 3 subtasks, 1 story already done.
+  // `unlit run --milestone m1 --dry-run` data: 2 levels, 3 subtasks, 1 story already done.
   function dispatchDryRun() {
     return {
       max_concurrent: 4,
@@ -659,7 +659,7 @@ TestCase {
     var message = "milestone m1 is claimed by run 20261005T010000Z-abcd (pid 77)"
     reply(store.dispatchPreviewRunner.current, ctlFail("ClaimedError", message), 0)
     compare(store.dispatchState, "refused")
-    compare(store.dispatchError, message, "am's sentence, verbatim")
+    compare(store.dispatchError, message, "unlit's sentence, verbatim")
     compare(store.dispatchErrorType, "ClaimedError")
     compare(store.dispatchPreview, null)
     var untyped = previewingStore(); if (!untyped) return
@@ -712,7 +712,7 @@ TestCase {
     compare(store.dispatchForm.prefix, "old", "the history's first prefix names the subtask's prefix")
     reply(store.dispatchDefaultsRunner.current, defaultsOk("main"), 0)
     compare(store.dispatchState, "ready")
-    compare(store.dispatchPreview, null, "am has no dry run for one card")
+    compare(store.dispatchPreview, null, "unlit has no dry run for one card")
     verify(!store.dispatchPreviewRunner.current, "no preview process")
   }
 
@@ -901,7 +901,7 @@ TestCase {
   }
 
   function startOk(runId, message) {
-    return JSON.stringify({ ok: true, pid: 4242, log: "/home/u/.local/state/am-run.log", started_at: "2026-10-05T02:14:00Z",
+    return JSON.stringify({ ok: true, pid: 4242, log: "/home/u/.local/state/unlit-run.log", started_at: "2026-10-05T02:14:00Z",
                             run_id: runId, message: message }) + "\n"
   }
 
@@ -1067,13 +1067,13 @@ TestCase {
     var spy = spyC.createObject(tc, { target: store, signalName: "dispatchStarted" })
     store.dispatchStart()
     var runner = store.dispatchStartRunners[0]
-    reply(runner.current, JSON.stringify({ ok: false, error: { type: "AmExited", message: "am run exited at once (exit 2)" },
-      log: "/home/u/.local/state/am-run.log", pid: 4242, started_at: "2026-10-05T02:14:00Z", exit_code: 2,
+    reply(runner.current, JSON.stringify({ ok: false, error: { type: "UnlitExited", message: "unlit run exited at once (exit 2)" },
+      log: "/home/u/.local/state/unlit-run.log", pid: 4242, started_at: "2026-10-05T02:14:00Z", exit_code: 2,
       log_tail: "error: milestone m1 not found" }) + "\n", 0)
     compare(store.dispatchState, "failed")
-    compare(store.dispatchError, "am run exited at once (exit 2)")
-    compare(store.dispatchErrorType, "AmExited")
-    compare(store.dispatchLog, "/home/u/.local/state/am-run.log")
+    compare(store.dispatchError, "unlit run exited at once (exit 2)")
+    compare(store.dispatchErrorType, "UnlitExited")
+    compare(store.dispatchLog, "/home/u/.local/state/unlit-run.log")
     compare(store.dispatchLogTail, "error: milestone m1 not found")
     compare(store.dispatchExitCode, 2)
     compare(spy.count, 0)
@@ -1369,7 +1369,7 @@ TestCase {
     verify(!store.dispatchDefaultsRunner.current, "nothing launched")
   }
 
-  // `am run --story s1 --dry-run` data: one level, story s1 with 2 subtasks rooted on main.
+  // `unlit run --story s1 --dry-run` data: one level, story s1 with 2 subtasks rooted on main.
   function storyDryRun() {
     return {
       max_concurrent: 4,
@@ -1433,7 +1433,7 @@ TestCase {
     var message = "story s1 is claimed by run r-other (pid 77)"
     reply(store.dispatchPreviewRunner.current, ctlFail("ClaimedError", message), 0)
     compare(store.dispatchState, "refused")
-    compare(store.dispatchError, message, "am's sentence, verbatim")
+    compare(store.dispatchError, message, "unlit's sentence, verbatim")
     compare(store.dispatchErrorType, "ClaimedError")
     compare(store.dispatchSuggest, null)
     compare(store.dispatchPreview, null)
@@ -1463,7 +1463,7 @@ TestCase {
     var store = storyPreviewingStore(); if (!store) return
     reply(store.dispatchPreviewRunner.current, ctlFail("StoryBlockedError", tc.blockedMessage), 0)
     compare(store.dispatchState, "refused")
-    compare(store.dispatchError, tc.blockedMessage, "am's sentence, verbatim")
+    compare(store.dispatchError, tc.blockedMessage, "unlit's sentence, verbatim")
     compare(store.dispatchErrorType, "StoryBlockedError")
     compare(JSON.stringify(store.dispatchSuggest), '{"id":"m1","title":"M3 Document runs"}')
     compare(store.dispatchStart(), false, "Start stays refused")
@@ -1512,7 +1512,7 @@ TestCase {
 
     var failed = readyStore(); if (!failed) return
     failed.dispatchStart()
-    reply(failed.dispatchStartRunners[0].current, ctlFail("AmExited", "am run exited at once (exit 2)"), 0)
+    reply(failed.dispatchStartRunners[0].current, ctlFail("UnlitExited", "unlit run exited at once (exit 2)"), 0)
     compare(failed.dispatchState, "failed")
     checkRetargetRefused(failed, "failed")
 
@@ -1672,7 +1672,7 @@ TestCase {
   // A StoryBlockedError start failure, with the log fields start-run.py adds.
   function startBlocked() {
     return JSON.stringify({ ok: false, error: { type: "StoryBlockedError", message: tc.blockedMessage },
-      log: "/home/u/.local/state/am-run.log", pid: 4242, started_at: "2026-10-05T02:14:00Z", exit_code: 2,
+      log: "/home/u/.local/state/unlit-run.log", pid: 4242, started_at: "2026-10-05T02:14:00Z", exit_code: 2,
       log_tail: "error: story s1 is blocked" }) + "\n"
   }
 
@@ -1721,11 +1721,11 @@ TestCase {
     store.dispatchStart()
     reply(store.dispatchStartRunners[0].current, JSON.stringify({ ok: false,
       error: { type: "ClaimedError", message: "story s1 is claimed by run r-other" },
-      log: "/home/u/.local/state/am-run.log", exit_code: 1, log_tail: "claimed" }) + "\n", 0)
+      log: "/home/u/.local/state/unlit-run.log", exit_code: 1, log_tail: "claimed" }) + "\n", 0)
     compare(store.dispatchState, "failed")
     compare(store.dispatchError, "story s1 is claimed by run r-other")
     compare(store.dispatchErrorType, "ClaimedError")
-    compare(store.dispatchLog, "/home/u/.local/state/am-run.log")
+    compare(store.dispatchLog, "/home/u/.local/state/unlit-run.log")
     compare(store.dispatchLogTail, "claimed")
     compare(store.dispatchExitCode, 1)
     compare(store.dispatchSuggest, null)
@@ -2483,10 +2483,10 @@ TestCase {
 
   // board-tree.py ROOT's failure line: {"ok": false, "error": {type, message}}.
   function treeFail(message) {
-    return JSON.stringify({ ok: false, error: { type: "BrdFailed", message: message } }) + "\n"
+    return JSON.stringify({ ok: false, error: { type: "UnlitFailed", message: message } }) + "\n"
   }
 
-  // A fresh brd tree as brd prints it (children, no depth or parentId):
+  // A fresh unlit tree as unlit prints it (children, no depth or parentId):
   // milestone m1 holding story s1, which holds subtask t1 (todo) and
   // subtask t2 (done); then the done milestone d1.
   function treeData() {

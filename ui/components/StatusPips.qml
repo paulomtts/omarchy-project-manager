@@ -26,7 +26,7 @@ Row {
   // nothing.
   property bool active: true
 
-  // Pip ids to ring: the subtasks an am run is working on right now (GraphView
+  // Pip ids to ring: the subtasks an unlit run is working on right now (GraphView
   // hands them down from GraphScreen). The ring is the pip's own border, so a
   // run never reads by colour alone and no second circle is drawn. Anything but
   // an array rings nothing.

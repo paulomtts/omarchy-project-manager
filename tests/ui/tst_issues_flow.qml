@@ -30,7 +30,7 @@ TestCase {
     p.app.board.applyTreeData([{ id: "m1", title: "Milestone", status: "blocked", description: "d",
                                  blocked_by: ["i1"], children: [] }])
     p.app.board.applyIssueData([{ id: "i1", title: "Broken build", status: "open" }])
-    // Selecting the project fires the board fetch and with it a `brd export`
+    // Selecting the project fires the board fetch and with it an `unlit export`
     // that must not run here: it is stopped, its late reply is disarmed with a
     // stale guard, and the loading flag is put back, so every test starts from
     // a settled store (the Task 4/5 fixture pattern).

@@ -6,7 +6,7 @@ import "../domain/results.js" as Results
 import "../domain/runs.js" as Runs
 import "../domain/compat.js" as Compat
 
-// Dispatch (S3 3.1): starting an am run for dispatchRoot. The UI opens it
+// Dispatch (S3 3.1): starting an unlit run for dispatchRoot. The UI opens it
 // for a target (openDispatch for a card of the open project, dispatchOpenFor
 // for the current dispatchRoot, relaunchOpenFor for a stopped run's card),
 // edits the form (setDispatchField) and presses Start (dispatchStart); the
@@ -86,7 +86,7 @@ Scope {
   property var dispatchForm: null       // {base, prefix, verify, parallelism, allowNoVerification}; null while idle
   property var dispatchPreview: null    // Runs.previewSummary of the latest good preview
   property string dispatchError: ""     // the sentence for refused / failed
-  property string dispatchErrorType: "" // am's or the helper's error.type, "Form", "Target" or ""
+  property string dispatchErrorType: "" // unlit's or the helper's error.type, "Form", "Target" or ""
   property var dispatchErrors: []       // Runs.validateDispatch errors of a form refusal
   property var dispatchSuggest: null    // a blocked story's milestone {id, title}, which retargetToMilestone() opens; else null
   property string dispatchRunId: ""     // the started run's id; "" when none (yet)
@@ -94,7 +94,7 @@ Scope {
   property string dispatchLog: ""       // a failed start's log path
   property string dispatchLogTail: ""   // the end of that log
   property var dispatchExitCode: null   // a failed start's exit code, when a number
-  // A start for `dispatchRoot` went: the run id, or null while am does not
+  // A start for `dispatchRoot` went: the run id, or null while unlit does not
   // list it yet.
   signal dispatchStarted(var runId)
 
@@ -167,7 +167,7 @@ Scope {
                                  Runs.filterByProject(dispatch.runs, dispatch.dispatchRoot))
   }
 
-  // Opens the dispatch for dispatchRoot on a brd card (as Board.indexTree()
+  // Opens the dispatch for dispatchRoot on an unlit card (as Board.indexTree()
   // leaves it) or "board", with its {id: card} map, and returns whether it
   // may be started. Refused (false, nothing changes) without a dispatchRoot
   // or while a start is in flight. Every opening sets dispatchTargetLabel
@@ -256,7 +256,7 @@ Scope {
   }
 
   // The options the preview and the start share. A blank base is left out, so
-  // am uses its own default; each verify command is one argument.
+  // unlit uses its own default; each verify command is one argument.
   function dispatchOptionArgs() {
     var form = dispatch.dispatchForm
     var args = []
@@ -306,7 +306,7 @@ Scope {
   }
 
   // The form is checked: an invalid one is refused and launches nothing, a
-  // subtask is ready (am has no dry run for one card), a milestone, a story
+  // subtask is ready (unlit has no dry run for one card), a milestone, a story
   // or the board is previewed. Waits for the defaults lookup and the
   // settings read; whichever replies last checks.
   function checkDispatch() {
@@ -330,7 +330,7 @@ Scope {
   // The newest preview's reply for this dispatchRoot and these values (a form
   // change cancels the runner). ok: ready with Runs.previewSummary for the
   // target's level, except a story with nothing left, refused as `Nothing
-  // left to run` (Empty); am's refusal: its message verbatim, and for a
+  // left to run` (Empty); unlit's refusal: its message verbatim, and for a
   // StoryBlockedError the blockedSuggest() milestone; anything else cannot
   // be read.
   function dispatchPreviewReplied(stdout) {
@@ -436,7 +436,7 @@ Scope {
   // that save request (watched by dispatchSaveFailed), `started`, a snapshot
   // of [dispatchRoot] only (refreshRequested([dispatchRoot])) and
   // dispatchStarted(id or null); a StoryBlockedError gives `refused` with
-  // am's message, no log fields and the blockedSuggest() milestone; anything
+  // unlit's message, no log fields and the blockedSuggest() milestone; anything
   // else gives `failed` with what the helper said. A start that is not ok
   // asks for no save.
   function dispatchStartReplied(runner, stdout) {
@@ -533,7 +533,7 @@ Scope {
   readonly property var dispatchProjectRows: dispatch.dispatchStep !== ""
     ? Runs.dispatchProjects(Runs.usableRoots(dispatch.projectRoots), dispatch.dispatchProbeEntries(), dispatch.project) : []
   readonly property alias dispatchProjectRunner: dispatchProjectRunner
-  // The picked root's brd tree as Board.indexTree's {id: card} map: set by a
+  // The picked root's unlit tree as Board.indexTree's {id: card} map: set by a
   // good tree read for dispatchRoot and kept at the target and form steps;
   // else null.
   property var dispatchTargetCardMap: null

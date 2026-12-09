@@ -4,8 +4,8 @@
 .import "text.js" as Text
 .import "compat.js" as Compat
 
-// The data of the read-only brd views (issues, comments, refs), parsed from
-// `brd export`. Pure: no Qt, no I/O. The export's `documents[]` carry every
+// The data of the read-only unlit views (issues, comments, refs), parsed from
+// `unlit export`. Pure: no Qt, no I/O. The export's `documents[]` carry every
 // registered file's full content; they are dropped here and never indexed.
 
 // The issue status set; the hues match the board's blocked/done colours so an
@@ -22,9 +22,9 @@ function str(value) {
   return value === undefined || value === null ? "" : String(value)
 }
 
-// entityId -> comments, oldest first. brd already returns them oldest first;
+// entityId -> comments, oldest first. unlit already returns them oldest first;
 // a missing/garbage created_at sorts last rather than throwing off the order.
-// Equal timestamps (brd writes whole seconds, so a burst of comments shares
+// Equal timestamps (unlit writes whole seconds, so a burst of comments shares
 // one) keep the order they were exported in: the comparator breaks the tie on
 // the original index itself rather than trusting the engine's sort to be stable.
 function indexComments(data) {
@@ -52,11 +52,11 @@ function indexComments(data) {
 }
 
 // entityId -> { refs, referencedBy }: what it points at, and what points at it.
-// EXPLICIT references only. `brd export`'s refs[] carry the refs somebody wrote
+// EXPLICIT references only. `unlit export`'s refs[] carry the refs somebody wrote
 // with `--ref` (origin "explicit") and never the origin "link" refs a
-// [[wikilink]] in a body creates; those are reported per entity by `brd show`
-// and `brd issue list`, which this store does not read for refs.
-// tests/contract/test_brd_shapes.py pins that behaviour on the real brd.
+// [[wikilink]] in a body creates; those are reported per entity by `unlit show`
+// and `unlit issue list`, which this store does not read for refs.
+// tests/contract/test_unlit_board_shapes.py pins that behaviour on the real unlit.
 function indexRefs(data) {
   var map = {}
   function slot(id) {
@@ -72,10 +72,10 @@ function indexRefs(data) {
 }
 
 // issueId -> the cards it blocks, in card-tree order. The export's issues carry
-// no `blocks` (only `brd issue list` does), so the relation is read back off
+// no `blocks` (only `unlit issue list` does), so the relation is read back off
 // the nested `cards[]` tree, where every card -- children included -- carries
 // the `blocked_by` ids. Closing an issue leaves its id in blocked_by, which is
-// what `brd issue list` reports too, so a closed issue still names its cards.
+// what `unlit issue list` reports too, so a closed issue still names its cards.
 function indexBlockedCards(data) {
   var map = {}
   function visit(card) {
@@ -125,7 +125,7 @@ function issueList(data, commentsByEntity) {
 var EXPORT_COLLECTIONS = ["cards", "issues", "documents", "comments", "tags", "refs"]
 
 // brd_export 2 nests the collections per project: { projects: [{ project, cards,
-// issues, ... }] }. Plain `brd export` yields exactly one entry (the current
+// issues, ... }] }. Plain `unlit export` yields exactly one entry (the current
 // project); several entries (`--all`) are concatenated. The older flat shape
 // (collections at the top level) passes through unchanged.
 function flattenExport(data) {
@@ -141,8 +141,8 @@ function flattenExport(data) {
   return flat
 }
 
-// `brd export`'s last stdout line plus its exit code. Anything but a clear
-// success is empty extras: an old brd without `export`, a crash or garbage must
+// `unlit export`'s last stdout line plus its exit code. Anything but a clear
+// success is empty extras: an old unlit without `export`, a crash or garbage must
 // leave the panel exactly as it was, never an error.
 function parseExport(stdout, exitCode) {
   var empty = { ok: false, issues: [], commentsByEntity: {}, refsByEntity: {}, error: "" }
@@ -203,7 +203,7 @@ function commentCountLabel(count) {
 }
 
 // "just now" / "5m ago" / "3h ago" / "2d ago", then the plain date. A
-// timestamp brd did not write (or did not write as a date) is shown as it is.
+// timestamp unlit did not write (or did not write as a date) is shown as it is.
 function relativeTime(iso, nowMs) {
   var text = str(iso)
   if (text === "") return ""

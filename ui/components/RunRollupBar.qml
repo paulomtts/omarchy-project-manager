@@ -4,7 +4,7 @@ import qs.Commons as Cm
 import "runGlyphs.js" as RunGlyphs
 import "../theme" as T
 
-// A milestone's or story's am run rollup, under its title: one caption
+// A milestone's or story's unlit run rollup, under its title: one caption
 // segment per non-zero count, in the RunBadge glyphs (running, parked,
 // escalated, done) and then "N pending". Presentation only: `rollup` is
 // {running, parked, escalated, done, pending, total} or null, computed

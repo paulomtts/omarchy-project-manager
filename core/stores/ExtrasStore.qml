@@ -4,12 +4,12 @@ import Quickshell.Io
 import "../domain/brd-extras.js" as Extras
 import "../domain/board.js" as Board
 
-// The read-only extras `brd export` carries: the issues with their bodies and
+// The read-only extras `unlit export` carries: the issues with their bodies and
 // blocks, every entity's comments, and the ref graph. Fetched with the board
 // (project select, database change, panel opening, Refresh), and a failure --
-// an old brd without `export`, a crash, garbage -- is simply no extras: the
+// an old unlit without `export`, a crash, garbage -- is simply no extras: the
 // board, its blocker rows and the graph are fed by BoardStore's own
-// `brd issue list` and must never be affected. The project, the card/issue maps
+// `unlit issue list` and must never be affected. The project, the card/issue maps
 // and the navigation values it needs are handed to it by App; it never reaches
 // for another store.
 Scope {
@@ -147,7 +147,7 @@ Scope {
     onToggled: extras.statusToggled()
   }
 
-  // A brd CLI call, like treeProc and issueProc: a plain Process with its own
+  // An unlit CLI call, like treeProc and issueProc: a plain Process with its own
   // exit handling (HelperRunner only ever runs python3 helpers), one per run.
   // The collector only stashes what it read; the exit is what decides, so a
   // perfectly good line from a run that then failed is read with its real exit
@@ -158,7 +158,7 @@ Scope {
     Process {
       id: p
       objectName: "exportProc"
-      command: ["brd", "export"]
+      command: ["unlit", "export"]
       property int launchSeq: 0
       property string launchGuard: ""
       property string outText: ""

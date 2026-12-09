@@ -3,7 +3,7 @@ import Quickshell
 import Quickshell.Io
 import "../domain/projects.js" as Projects
 
-// The project registry (`brd projects`), which project is selected, and the
+// The project registry (`unlit projects`), which project is selected, and the
 // "last project" remembered across sessions (viewer-state.py). Everything the
 // selection sets off outside this store -- navigation, the board, the document
 // and memory sections -- is announced with `selected`/`cleared` and wired up by
@@ -109,12 +109,12 @@ Scope {
     saveStateProc.running = true
   }
 
-  // `brd projects` reads the global registry directly -- no cwd dependency,
-  // unlike `brd tree`.
+  // `unlit projects` reads the global registry directly -- no cwd dependency,
+  // unlike `unlit tree`.
   Process {
     id: listProc
     objectName: "listProc"
-    command: ["brd", "projects"]
+    command: ["unlit", "projects"]
     stdout: StdioCollector {
       waitForEnd: true
       onStreamFinished: {
@@ -125,14 +125,14 @@ Scope {
           }).sort(function(a, b) { return a.name.localeCompare(b.name) })
           store.applyProjectsList(list)
         } catch (e) {
-          store.loadError = "Could not parse brd's project list."
+          store.loadError = "Could not parse unlit's project list."
         }
       }
     }
     stderr: StdioCollector { waitForEnd: true }
     onExited: function(exitCode) {
       if (exitCode !== 0 && store.projects.length === 0)
-        store.loadError = "Could not list brd projects (is brd installed and on PATH?)."
+        store.loadError = "Could not list unlit projects (is unlit installed and on PATH?)."
     }
   }
 

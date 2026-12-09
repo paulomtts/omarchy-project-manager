@@ -184,7 +184,7 @@ TestCase {
     verify(panel.contentWidth >= 0.8 * panel.screenW - 1, "width " + panel.contentWidth)
   }
 
-  // ---- am run marks (5.3)
+  // ---- unlit run marks (5.3)
 
   function mkRun(id, status, live, milestone, tree, rows) {
     return { id: id, repo_dir: "/home/u/a", milestone_id: milestone, status: status, started_at: "",
@@ -207,7 +207,7 @@ TestCase {
     find(p, "graphViewChips").chosen("story")
     wait(200)
     var gv = H.find(p, "graphView")
-    compare(gv.runRinged.join(","), "t1", "only the subtask am is working on is ringed")
+    compare(gv.runRinged.join(","), "t1", "only the subtask unlit is working on is ringed")
     var node = H.find(p, "graphNodes1")
     verify(node, "the story node is drawn")
     compare(H.find(node, "runMark").visible, true)

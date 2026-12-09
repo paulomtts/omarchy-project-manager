@@ -19,17 +19,17 @@ function openIssueLabel(count) {
 // One node per milestone (top-level card), one edge per blocked_by link between
 // two milestones (blocker -> blocked; links to sub-cards, issues or unknown ids
 // are not milestone dependencies and are skipped). Each node also carries how
-// many open issues block it -- only when brd reports it blocked, since the
+// many open issues block it -- only when unlit reports it blocked, since the
 // count is there to explain that status. Positions come from the canvas's own layered
 // layout so the panel can navigate by geometry.
 // The blocker -> blocked arrows of a card list: only blockers `known` holds (an
 // id nothing in the view carries -- an issue, a card of another level, a ghost
 // -- is no dependency of it), never a self-link, and the same pair only ONCE
-// however often brd repeats it in blocked_by. `known` is keyed through mapKey,
+// however often unlit repeats it in blocked_by. `known` is keyed through mapKey,
 // so an id like "constructor" cannot match an Object.prototype member.
 
 // Every map in this file that is keyed by a CARD ID goes through this. A card
-// is named by brd, so a card can be called "constructor" -- which matches a
+// is named by unlit, so a card can be called "constructor" -- which matches a
 // member every object has -- or "__proto__", which cannot even be written as a
 // plain key. The canvas's own positions.js keys its maps exactly this way.
 function mapKey(id) { return "id:" + id }
@@ -109,7 +109,7 @@ var GROUP_PAD = 16
 var GROUP_HEADER = 30
 
 // The status a subtask's pip is coloured by: the card's own, except that a card
-// an OPEN issue blocks reads as blocked (brd already derives that status, and
+// an OPEN issue blocks reads as blocked (unlit already derives that status, and
 // this holds even when a board was read before its issues were).
 function pipStatus(card, issueMap) {
   if (!card) return "todo"
@@ -306,7 +306,7 @@ function storyGraphModel(roots, issueMap) {
   })
 
   // Between the boxes, and ONE derivation for both what ranks them and what is
-  // drawn between them: box A -> B when brd says milestone B is blocked by
+  // drawn between them: box A -> B when unlit says milestone B is blocked by
   // milestone A (the milestone view's own edges, restricted to the milestones
   // that have a box), and when any story of B is blocked by a story of A.
   // Deduplicated, never a box to itself, never to a milestone without a box.

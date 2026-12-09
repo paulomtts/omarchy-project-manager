@@ -2,9 +2,9 @@
 .import "runs.js" as Runs
 .import "compat.js" as Compat
 
-// Run events timeline: one row per am journal event (`am events`).
+// Run events timeline: one row per unlit journal event (`unlit events`).
 //
-// Input event, as am writes it:
+// Input event, as unlit writes it:
 //   { seq, gseq, ts, run_id, event, story, card, phase, attempt, payload }
 // ts is UTC, "YYYY-MM-DDTHH:MM:SS[.ffffff]Z". Only run_upsert, story_upsert,
 // subtask_upsert, phase_upsert and attempt_upsert give a row; every other event
@@ -57,7 +57,7 @@ function _labelOf(level, event, titles, status, phase, attempt) {
   return name + " " + phase + "." + attempt
 }
 
-// One timeline row for an am journal event, or null when event is not an
+// One timeline row for an unlit journal event, or null when event is not an
 // object or not one of the five *_upsert kinds. Row:
 //   { seq, time, level, label, status, glyph, duration, detail, card, phase, attempt }
 // seq: event.seq, else 0. time: "HH:MM:SS" of ts at utcOffsetMinutes, else "".

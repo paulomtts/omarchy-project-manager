@@ -1,5 +1,5 @@
-"""board-tree.py against a fake `brd` on PATH: tree mode runs only `brd tree`, once,
-in ROOT; probe mode never runs brd. Every call prints one JSON line and exits 0."""
+"""board-tree.py against a fake `unlit` on PATH: tree mode runs only `unlit tree`, once,
+in ROOT; probe mode never runs unlit. Every call prints one JSON line and exits 0."""
 import importlib.util
 import json
 import os
@@ -14,7 +14,7 @@ import pytest
 SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..", "core", "backend", "boards", "board-tree.py")
 
 FAKE_BRD = """#!/bin/sh
-echo "brd $* (cwd=$(pwd))" >> "$CALLS"
+echo "unlit $* (cwd=$(pwd))" >> "$CALLS"
 if [ -n "$FAKE_READ" ]; then
   read l
   echo "stdin=$l" >> "$CALLS"
@@ -34,9 +34,9 @@ USAGE = "usage: board-tree.py ROOT | board-tree.py --probe ROOT [ROOT ...]"
 def box(tmp_path):
     bindir = tmp_path / "bin"
     bindir.mkdir()
-    brd = bindir / "brd"
-    brd.write_text(FAKE_BRD)
-    brd.chmod(brd.stat().st_mode | stat.S_IEXEC)
+    unlit = bindir / "unlit"
+    unlit.write_text(FAKE_BRD)
+    unlit.chmod(unlit.stat().st_mode | stat.S_IEXEC)
     empty = tmp_path / "empty"
     empty.mkdir()
     project = tmp_path / "my project"
@@ -74,7 +74,7 @@ def test_tree_runs_brd_tree_once_in_root(box):
     code, out = run(box, str(box["project"]), extra_env={"FAKE_OUT": json.dumps(OK_TREE)})
     assert code == 0
     assert out == OK_TREE
-    assert calls(box) == ["brd tree (cwd=%s)" % box["project"].resolve()]
+    assert calls(box) == ["unlit tree (cwd=%s)" % box["project"].resolve()]
 
 
 def test_tree_passes_brds_payload_through_unchanged(box):
@@ -92,7 +92,7 @@ def test_pretty_printed_brd_output_passes_through_as_one_line(box):
     assert out == payload
 
 
-def test_brd_gets_devnull_as_stdin(box):
+def test_unlit_gets_devnull_as_stdin(box):
     code, out = run(box, str(box["project"]), stdin_text="leak\n",
                     extra_env={"FAKE_READ": "1", "FAKE_OUT": json.dumps(OK_TREE)})
     assert code == 0
@@ -104,7 +104,7 @@ def test_a_relative_root_resolves_against_the_helpers_cwd(box):
     code, out = run(box, "my project", cwd=str(box["tmp"]), extra_env={"FAKE_OUT": json.dumps(OK_TREE)})
     assert code == 0
     assert out == OK_TREE
-    assert calls(box) == ["brd tree (cwd=%s)" % box["project"].resolve()]
+    assert calls(box) == ["unlit tree (cwd=%s)" % box["project"].resolve()]
 
 
 @pytest.mark.parametrize("kind", ["missing", "file", "empty string"])
@@ -127,7 +127,7 @@ def test_a_missing_root_is_rootmissing_and_runs_nothing(box, kind):
 def test_unexpected_output_with_exit_zero_is_brdbadoutput(box, stdout):
     code, out = run(box, str(box["project"]), extra_env={"FAKE_OUT": stdout})
     assert code == 0
-    assert out == {"ok": False, "error": {"type": "BrdBadOutput", "message": "brd tree returned unexpected output"}}
+    assert out == {"ok": False, "error": {"type": "UnlitBadOutput", "message": "unlit tree returned unexpected output"}}
 
 
 @pytest.mark.parametrize("args", [[], ["a", "b"], ["--help"], ["-x"]])
@@ -156,29 +156,29 @@ def test_a_brd_that_hangs_times_out_as_brdfailed_and_is_killed(box, monkeypatch,
     assert elapsed < 10
     lines = capsys.readouterr().out.splitlines()
     assert len(lines) == 1
-    assert json.loads(lines[0]) == {"ok": False, "error": {"type": "BrdFailed", "message": "brd tree timed out after 0.5 s"}}
+    assert json.loads(lines[0]) == {"ok": False, "error": {"type": "UnlitFailed", "message": "unlit tree timed out after 0.5 s"}}
 
 
-def test_brd_missing_from_path_is_brdmissing(box):
+def test_unlit_missing_from_path_is_brdmissing(box):
     code, out = run(box, str(box["project"]), extra_env={"PATH": str(box["empty"])})
     assert code == 0
-    assert out == {"ok": False, "error": {"type": "BrdMissing", "message": "brd was not found on PATH"}}
+    assert out == {"ok": False, "error": {"type": "UnlitMissing", "message": "unlit was not found on PATH"}}
 
 
 BRD_NOT_FOUND = {"ok": False, "error": {"type": "ProjectNotFoundError",
-                                        "message": "no registered project at or above /tmp; run `brd init` there"}}
+                                        "message": "no registered project at or above /tmp; run `unlit init` there"}}
 
 
 def test_brdfailed_carries_brds_own_message(box):
     code, out = run(box, str(box["project"]), extra_env={"FAKE_OUT": json.dumps(BRD_NOT_FOUND), "FAKE_EXIT": "1"})
     assert code == 0
-    assert out == {"ok": False, "error": {"type": "BrdFailed", "message": BRD_NOT_FOUND["error"]["message"]}}
+    assert out == {"ok": False, "error": {"type": "UnlitFailed", "message": BRD_NOT_FOUND["error"]["message"]}}
 
 
-def test_brd_error_message_wins_even_with_exit_zero(box):
+def test_unlit_error_message_wins_even_with_exit_zero(box):
     code, out = run(box, str(box["project"]), extra_env={"FAKE_OUT": json.dumps(BRD_NOT_FOUND), "FAKE_EXIT": "0"})
     assert code == 0
-    assert out == {"ok": False, "error": {"type": "BrdFailed", "message": BRD_NOT_FOUND["error"]["message"]}}
+    assert out == {"ok": False, "error": {"type": "UnlitFailed", "message": BRD_NOT_FOUND["error"]["message"]}}
 
 
 def test_an_empty_brd_error_message_falls_back_to_stderr(box):
@@ -186,25 +186,25 @@ def test_an_empty_brd_error_message_falls_back_to_stderr(box):
     code, out = run(box, str(box["project"]),
                     extra_env={"FAKE_OUT": json.dumps(payload), "FAKE_ERR": "fallback text\n", "FAKE_EXIT": "1"})
     assert code == 0
-    assert out == {"ok": False, "error": {"type": "BrdFailed", "message": "fallback text"}}
+    assert out == {"ok": False, "error": {"type": "UnlitFailed", "message": "fallback text"}}
 
 
 def test_a_success_payload_with_a_non_zero_exit_is_brdfailed(box):
     code, out = run(box, str(box["project"]),
                     extra_env={"FAKE_OUT": json.dumps({"ok": True, "data": []}), "FAKE_ERR": "partial failure", "FAKE_EXIT": "2"})
     assert code == 0
-    assert out == {"ok": False, "error": {"type": "BrdFailed", "message": "partial failure"}}
+    assert out == {"ok": False, "error": {"type": "UnlitFailed", "message": "partial failure"}}
 
 
 @pytest.mark.parametrize("fake_out,fake_err,message", [
     ("", "  boom on stderr \n", "boom on stderr"),
     ("  boom on stdout \n", "", "boom on stdout"),
-    ("", "", "brd tree exited with 3"),
+    ("", "", "unlit tree exited with 3"),
 ])
 def test_brdfailed_falls_back_to_stderr_then_stdout_then_exit_code(box, fake_out, fake_err, message):
     code, out = run(box, str(box["project"]), extra_env={"FAKE_OUT": fake_out, "FAKE_ERR": fake_err, "FAKE_EXIT": "3"})
     assert code == 0
-    assert out == {"ok": False, "error": {"type": "BrdFailed", "message": message}}
+    assert out == {"ok": False, "error": {"type": "UnlitFailed", "message": message}}
 
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="root can enter a mode-000 directory")
@@ -239,7 +239,7 @@ def test_probe_reports_each_root_in_argv_order(box):
 
 
 def test_probe_accepts_a_directory_holding_nothing(box):
-    # brd keeps its boards outside the project and writes no marker into it.
+    # unlit keeps its boards outside the project and writes no marker into it.
     code, out = run(box, "--probe", str(box["empty"]))
     assert code == 0
     assert out == {"ok": True, "projects": [{"root": str(box["empty"]), "ok": True}]}

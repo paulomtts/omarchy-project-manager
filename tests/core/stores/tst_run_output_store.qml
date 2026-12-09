@@ -22,7 +22,7 @@ TestCase {
   readonly property string doneCard: "5560d0fe-2b8e-4ef9-ad71-96b50ee89daa"
   readonly property string followCmd: "python3|/plugin/core/backend/runs/runs-logs-follow.py|" + repo + "|"
   readonly property string chunkLine: '{"offset":0,"text":"stub claude ok phase=review\\n"}'
-  // A hello on a resumed follow: am repeats the offset it resumes from.
+  // A hello on a resumed follow: unlit repeats the offset it resumes from.
   readonly property string resumeHello: '{"event":"logs","offset":28,"path":"/x/stdout.log","schema":1}'
   // The chunk right after chunkLine (which ends at byte 28).
   readonly property string moreLine: '{"offset":28,"text":"more\\n"}'
@@ -35,9 +35,9 @@ TestCase {
     return comp.createObject(tc, { backendDir: "/plugin/core/backend/" })
   }
 
-  // One am run as RunStore hands it to normalizeRun, fresh on every call:
+  // One unlit run as RunStore hands it to normalizeRun, fresh on every call:
   // runs.json's row with the fixture's run id, without `status`, and the
-  // fixture's `am status` data.
+  // fixture's `unlit status` data.
   function amRun(name) {
     var fixture = F.load(name)
     var runs = F.load("runs.json").data.runs
@@ -100,10 +100,10 @@ TestCase {
   function explore() { return { card_id: tc.openCard, phase: "explore", attempt: 1 } }
   function verifyStep() { return { card_id: tc.openCard, phase: "verify", attempt: 0, step: true } }
 
-  // The raw non-empty lines of tests/fixtures/am/<name>, as strings.
+  // The raw non-empty lines of tests/fixtures/unlit/<name>, as strings.
   function streamLines(name) {
     var xhr = new XMLHttpRequest()
-    xhr.open("GET", Qt.resolvedUrl("../../fixtures/am/" + name), false)
+    xhr.open("GET", Qt.resolvedUrl("../../fixtures/unlit/" + name), false)
     xhr.send()
     return xhr.responseText.split("\n").filter(function(r) { return r !== "" })
   }
@@ -572,7 +572,7 @@ TestCase {
     var seen2 = recorder(failed)
     var p2 = failed.followProc
     send(p2, tc.chunkLine)
-    send(p2, '{"ok":false,"error":{"type":"StreamError","message":"am logs: run left"}}')
+    send(p2, '{"ok":false,"error":{"type":"StreamError","message":"unlit logs: run left"}}')
     p2.exited(0)
     failed.inRunDetail = false
     failed.inRunDetail = true
@@ -884,10 +884,10 @@ TestCase {
     var spy = createTemporaryObject(spyC, tc, { target: store, signalName: "snapshotWanted" })
     var seen = recorder(store)
     var proc = store.followProc
-    send(proc, refusal("FollowUnsupported", "am logs cannot follow (exit 2)."))
+    send(proc, refusal("FollowUnsupported", "unlit logs cannot follow (exit 2)."))
     compare(store.followStatus, "unsupported")
     compare(store.endStatus, "")
-    compare(store.followError, "This am cannot stream output (am logs --follow is missing)")
+    compare(store.followError, "This unlit cannot stream output (unlit logs --follow is missing)")
     compare(spy.count, 1)
     proc.exited(0)
     compare(store.followProc, null)
@@ -902,9 +902,9 @@ TestCase {
   // N14, Review Focus 4 (3.3)
   function test_schema_mismatch_falls_back_with_its_schema() {
     var cases = [
-      ["am logs speaks schema 3; this helper reads schema 1 or 2.", "Unknown output stream schema 3"],
-      ["am logs speaks schema null; this helper reads schema 1 or 2.", "Unknown output stream schema null"],
-      ['am logs speaks schema "1"; this helper reads schema 1 or 2.', 'Unknown output stream schema "1"'],
+      ["unlit logs speaks schema 3; this helper reads schema 1 or 2.", "Unknown output stream schema 3"],
+      ["unlit logs speaks schema null; this helper reads schema 1 or 2.", "Unknown output stream schema null"],
+      ['unlit logs speaks schema "1"; this helper reads schema 1 or 2.', 'Unknown output stream schema "1"'],
       ["weird", "Unknown output stream schema"],
       [7, "Unknown output stream schema"]
     ]
@@ -922,13 +922,13 @@ TestCase {
   }
 
   // N15
-  function test_am_missing_stops_silently() {
+  function test_unlit_missing_stops_silently() {
     var store = following(stepRun(false), explore()); if (!store) return
     var spy = createTemporaryObject(spyC, tc, { target: store, signalName: "snapshotWanted" })
     var proc = store.followProc
     send(proc, streamLines("logs-follow-agent.jsonl")[0])
     send(proc, tc.chunkLine)
-    send(proc, refusal("AmMissing", "am is not installed."))
+    send(proc, refusal("UnlitMissing", "unlit is not installed."))
     compare(store.followStatus, "idle")
     compare(store.followError, "")
     compare(store.endStatus, "")
@@ -954,7 +954,7 @@ TestCase {
     var envelope = F.load("logs-follow-refusal.json")
     var cases = [
       [JSON.stringify(envelope), Runs.errorText(envelope)],
-      [refusal("StreamError", "am logs: run left"), "StreamError: am logs: run left"],
+      [refusal("StreamError", "unlit logs: run left"), "StreamError: unlit logs: run left"],
       ['{"ok":false,"error":"boom"}', Runs.errorText({ ok: false, error: "boom" })],
       ['{"ok":false}', Runs.errorText({ ok: false })]
     ]
@@ -995,7 +995,7 @@ TestCase {
 
   // N18
   function test_lines_after_a_fallback_or_am_missing_are_ignored() {
-    var cases = [["FollowUnsupported", "unsupported"], ["AmMissing", "idle"]]
+    var cases = [["FollowUnsupported", "unsupported"], ["UnlitMissing", "idle"]]
     for (var i = 0; i < cases.length; i++) {
       var store = following(); if (!store) return
       var proc = store.followProc

@@ -48,7 +48,7 @@ TestCase {
     compare(p.app.nav.viewMode, "board")
   }
 
-  // ---- am run marks (5.3)
+  // ---- unlit run marks (5.3)
 
   // A normalised run (runs.js normalizeRun's shape), built directly.
   function mkRun(id, status, live, milestone, tree, rows) {
@@ -117,7 +117,7 @@ TestCase {
 
   // ---- Dispatch from the board list (S7: a story's entry points)
 
-  // m1 holds s1 (todo), s2 (brd status blocked, blocked by s1) and s3 (done),
+  // m1 holds s1 (todo), s2 (unlit status blocked, blocked by s1) and s3 (done),
   // each with one subtask; x1 is a done milestone.
   function dispatchRoots() {
     return [
@@ -129,7 +129,7 @@ TestCase {
   }
 
   // A panel on project /x's board list, the cursor on m1. No helper may
-  // really run here (start-run.py starts am): every script path leads
+  // really run here (start-run.py starts unlit): every script path leads
   // nowhere, the export, snapshot and settings runners are cancelled, and a
   // stored verify command lets a fresh form pass the store's checks.
   function makeDispatch() {
@@ -218,7 +218,7 @@ TestCase {
     if (data.tag === "key") compare(p.app.nav.searchQuery, "", "the handled d was not typed")
   }
 
-  // S7: am refuses a blocked story; the dialog offers its milestone, and the
+  // S7: unlit refuses a blocked story; the dialog offers its milestone, and the
   // offer retargets the open dialog.
   function test_a_blocked_story_from_the_board_list_offers_its_milestone() {
     var p = makeDispatch(); if (!p) return

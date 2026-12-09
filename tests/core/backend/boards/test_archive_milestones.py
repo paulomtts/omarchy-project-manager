@@ -1,4 +1,4 @@
-"""archive-milestones.py against a fake `brd` on PATH: only `brd update <id>
+"""archive-milestones.py against a fake `unlit` on PATH: only `unlit update <id>
 --status archived` is ever run, once per id passed, continuing past failures."""
 import json
 import os
@@ -11,7 +11,7 @@ import pytest
 SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..", "core", "backend", "boards", "archive-milestones.py")
 
 FAKE_BRD = """#!/bin/sh
-echo "brd $* (cwd=$(pwd))" >> "$CALLS"
+echo "unlit $* (cwd=$(pwd))" >> "$CALLS"
 case " $FAKE_FAIL_IDS " in
   *" $2 "*)
     echo '{"ok": false, "error": {"type": "CardNotFoundError", "message": "no card '"$2"'"}}'; exit 1 ;;
@@ -24,9 +24,9 @@ echo '{"ok": true, "data": {}}'
 def box(tmp_path):
     bindir = tmp_path / "bin"
     bindir.mkdir()
-    brd = bindir / "brd"
-    brd.write_text(FAKE_BRD)
-    brd.chmod(brd.stat().st_mode | stat.S_IEXEC)
+    unlit = bindir / "unlit"
+    unlit.write_text(FAKE_BRD)
+    unlit.chmod(unlit.stat().st_mode | stat.S_IEXEC)
     project = tmp_path / "my project"
     project.mkdir()
     calls = tmp_path / "calls.log"
@@ -50,8 +50,8 @@ def test_archives_each_id_with_update_status_archived_in_the_project(box):
     assert code == 0
     assert out == {"ok": True, "results": [{"id": "m1", "ok": True}, {"id": "m2", "ok": True}]}
     assert calls(box) == [
-        "brd update m1 --status archived (cwd=%s)" % box["project"].resolve(),
-        "brd update m2 --status archived (cwd=%s)" % box["project"].resolve(),
+        "unlit update m1 --status archived (cwd=%s)" % box["project"].resolve(),
+        "unlit update m2 --status archived (cwd=%s)" % box["project"].resolve(),
     ]
 
 
@@ -69,7 +69,7 @@ def test_missing_brd_is_reported_per_id(box):
     code, out = run(box, str(box["project"]), "m1", extra_env={"PATH": str(box["tmp"] / "empty")})
     assert code == 1
     assert out["results"][0]["ok"] is False
-    assert "brd" in out["results"][0]["error"]
+    assert "unlit" in out["results"][0]["error"]
 
 
 def test_no_ids_is_an_error_and_runs_nothing(box):
@@ -90,7 +90,7 @@ def test_ids_that_look_like_options_are_refused_not_passed_to_brd(box):
     code, out = run(box, str(box["project"]), "--title", "m1")
     assert code == 1
     assert out["results"][0] == {"id": "--title", "ok": False, "error": "not a card id"}
-    assert [c.split(" (")[0] for c in calls(box)] == ["brd update m1 --status archived"]
+    assert [c.split(" (")[0] for c in calls(box)] == ["unlit update m1 --status archived"]
 
 
 def test_duplicate_ids_are_archived_once(box):

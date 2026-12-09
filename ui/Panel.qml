@@ -15,7 +15,7 @@ import "components" as UI
 import "screens"
 import "theme" as T
 
-// Browses brd's local kanban board (`brd projects` / `brd tree`), per
+// Browses unlit's local kanban board (`unlit projects` / `unlit tree`), per
 // project: pick a project, then view its cards as a Board.
 // Cards are read-only with one exception: New milestone, which adds cards by
 // handing one of the project's specs to the default coding agent
@@ -294,7 +294,7 @@ Panel {
     ? (root.dispatchCardMap[root.dispatchCardId] || null) : null
   readonly property bool dispatchSubtask: !!appStores.runDispatch.dispatchTarget
     && appStores.runDispatch.dispatchTarget.level === "subtask"
-  // am has no dry run for one subtask, so its story and blockers are said
+  // unlit has no dry run for one subtask, so its story and blockers are said
   // here instead; "" for any other target, and for a card the map dropped.
   readonly property string dispatchStoryTitle: {
     if (!root.dispatchSubtask || !root.dispatchCard) return ""
@@ -544,8 +544,8 @@ Panel {
 
           // The Runs list's way to start a run: the dialog opens at its
           // project step (dispatchOpenFromRuns). Shown on the Runs list with
-          // or without a project; disabled while am is missing or no usable
-          // project is registered, and the tooltip says which (am first).
+          // or without a project; disabled while unlit is missing or no usable
+          // project is registered, and the tooltip says which (unlit first).
           UI.ActionButton {
             objectName: "startRunButton"
             theme: panelTheme
@@ -553,12 +553,12 @@ Panel {
             enabled: appStores.runs.amStatus !== "missing" && appStores.runs.usableRoots().length > 0
             iconText: "▶"
             text: "Start run"
-            tooltipText: appStores.runs.amStatus === "missing" ? "am is not installed or not on PATH"
-              : appStores.runs.usableRoots().length === 0 ? "No projects registered" : "Start an am run"
+            tooltipText: appStores.runs.amStatus === "missing" ? "unlit is not installed or not on PATH"
+              : appStores.runs.usableRoots().length === 0 ? "No projects registered" : "Start an unlit run"
             onClicked: appStores.runDispatch.dispatchOpenFromRuns()
           }
 
-          // The am run strip, last in the row, over every registered project's
+          // The unlit run strip, last in the row, over every registered project's
           // runs (runCounts), with or without an open project and in every view;
           // it hides itself while no run is running, parked or needs attention.
           // A segment shows the Runs list on its chip (showRunsFiltered).
@@ -659,7 +659,7 @@ Panel {
             visible: !appStores.projects.selectedProject && appStores.projects.loadError === ""
               && appStores.nav.viewMode !== "runs" && appStores.nav.viewMode !== "run"
             width: parent.width
-            text: "No projects registered with brd."
+            text: "No projects registered with unlit."
             wrapMode: Text.WordWrap
           }
 
@@ -771,7 +771,7 @@ Panel {
         fieldObjectName: "confirmField"
         shown: !!appStores.deleter.deleteTarget
         message: "Type delete to permanently remove “" + (appStores.deleter.deleteTarget ? appStores.deleter.deleteTarget.name : "")
-          + "” from brd. This can't be undone, but a snapshot of its board is saved first."
+          + "” from unlit. This can't be undone, but a snapshot of its board is saved first."
         detail: appStores.deleter.deleteTarget ? root.displayPath(appStores.deleter.deleteTarget.root_path) : ""
         confirmLabel: "Confirm delete"
         busyLabel: "Deleting…"

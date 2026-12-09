@@ -1,9 +1,9 @@
 """runs-snapshot-all.py: one per-project snapshot per root, one JSON line on every path.
 
-Hermetic: a fake `am` lives on a temp PATH and serves, from FAKE_AM_DIR, the
-committed captures in tests/fixtures/am/ (a payload no capture holds is labelled
+Hermetic: a fake `unlit` lives on a temp PATH and serves, from FAKE_AM_DIR, the
+committed captures in tests/fixtures/unlit/ (a payload no capture holds is labelled
 `synthetic:`), appending each call's argv to calls.log and its start/end times to
-spans.log; HOME and XDG_DATA_HOME are temp. The real `am` and real data are never
+spans.log; HOME and XDG_DATA_HOME are temp. The real `unlit` and real data are never
 touched.
 """
 import importlib.util
@@ -19,13 +19,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..", "..", "..", "..")
 SCRIPT = os.path.join(ROOT, "core", "backend", "runs", "runs-snapshot-all.py")
 
-# The fake am logs its argv to calls.log and "start <t>" / "end <t>" (one shared
+# The fake unlit logs its argv to calls.log and "start <t>" / "end <t>" (one shared
 # monotonic clock) to spans.log, each line in one append-mode write. Its reply is
-# keyed by <name>: "runs-<basename of the --repo-dir value>" for `am runs`, and
-# "status-<run id>" for `am status`. It sleeps FAKE_AM_DIR/<name>.sleep seconds
+# keyed by <name>: "runs-<basename of the --repo-dir value>" for `unlit runs`, and
+# "status-<run id>" for `unlit status`. It sleeps FAKE_AM_DIR/<name>.sleep seconds
 # (default 0), prints FAKE_AM_DIR/<name>.out verbatim and exits with
 # FAKE_AM_DIR/<name>.code (default 0). A reply that does not exist behaves like
-# real am for an unknown run: an UnknownRunError envelope and exit 3.
+# real unlit for an unknown run: an UnknownRunError envelope and exit 3.
 FAKE_AM = '''#!/usr/bin/env python3
 import json, os, sys, time
 d = os.environ["FAKE_AM_DIR"]
@@ -59,8 +59,8 @@ sys.stdout.write(text)
 sys.exit(code)
 '''
 
-FIXTURES = os.path.join(ROOT, "tests", "fixtures", "am")
-# synthetic: am error envelope; no capture holds one.
+FIXTURES = os.path.join(ROOT, "tests", "fixtures", "unlit")
+# synthetic: unlit error envelope; no capture holds one.
 REPO_DIR_ERROR = {"error": {"message": "not a git repository", "type": "RepoDirError"}, "ok": False}
 STATUS_CAPTURES = {"started": "status-started.json", "done": "status-done.json",
                    "escalated": "status-escalated.json"}
@@ -69,17 +69,17 @@ A = object()  # stands for project A's path in parametrized argv
 
 
 def FILTER(root):
-    """The `am runs` argv for one project root."""
+    """The `unlit runs` argv for one project root."""
     return ["runs", "--repo-dir", root, "--limit", "200"]
 
 
 def STATUS(run_id):
-    """The `am status` argv for one run: never a --repo-dir."""
+    """The `unlit status` argv for one run: never a --repo-dir."""
     return ["status", run_id]
 
 
 def fixture(name):
-    """A fresh json.load of tests/fixtures/am/<name>, so an edit never reaches
+    """A fresh json.load of tests/fixtures/unlit/<name>, so an edit never reaches
     another call."""
     with open(os.path.join(FIXTURES, name)) as f:
         return json.load(f)
@@ -92,11 +92,11 @@ def write_exec(path, text):
 
 @pytest.fixture
 def world(tmp_path):
-    """A temp PATH with a fake am, its reply dir, and a temp HOME/XDG_DATA_HOME."""
+    """A temp PATH with a fake unlit, its reply dir, and a temp HOME/XDG_DATA_HOME."""
     bindir = tmp_path / "bin"
     bindir.mkdir()
-    write_exec(bindir / "am", FAKE_AM)
-    amdir = tmp_path / "am"
+    write_exec(bindir / "unlit", FAKE_AM)
+    amdir = tmp_path / "unlit"
     amdir.mkdir()
     home = tmp_path / "home"
     home.mkdir()
@@ -125,7 +125,7 @@ def env_for(world, drop=(), **extra):
 
 
 def empty_path(world):
-    """A PATH holding no am."""
+    """A PATH holding no unlit."""
     empty = world["tmp"] / "empty-bin"
     empty.mkdir(exist_ok=True)
     return str(empty)
@@ -141,17 +141,17 @@ def run(world, args, drop=(), **extra):
 
 
 def runs_rows():
-    """The captured `am runs` rows, newest first: a started run, then a done one."""
+    """The captured `unlit runs` rows, newest first: a started run, then a done one."""
     return fixture("runs.json")["data"]["runs"]
 
 
 def status_envelope(name):
-    """A captured `am status` envelope without its top-level `_` keys."""
+    """A captured `unlit status` envelope without its top-level `_` keys."""
     return {k: v for k, v in fixture(name).items() if not k.startswith("_")}
 
 
 def row_for(run_id, status):
-    """synthetic: a test-local run id set on a copy of a real `am runs` row (the
+    """synthetic: a test-local run id set on a copy of a real `unlit runs` row (the
     started row, or else the done row)."""
     row = runs_rows()[0 if status == "started" else 1]
     row["id"] = run_id
@@ -160,14 +160,14 @@ def row_for(run_id, status):
 
 def status_for(run_id, status):
     """synthetic: the same run id set on a copy of the matching captured
-    `am status` data."""
+    `unlit status` data."""
     data = status_envelope(STATUS_CAPTURES[status])["data"]
     data["run"]["id"] = run_id
     return data
 
 
 def set_runs(world, root, runs):
-    """`am runs --repo-dir root` serves the captured envelope without `_note`, its
+    """`unlit runs --repo-dir root` serves the captured envelope without `_note`, its
     runs replaced by `runs` (synthetic: whenever runs is not the captured list)."""
     envelope = {k: v for k, v in fixture("runs.json").items() if not k.startswith("_")}
     envelope["data"]["runs"] = runs
@@ -181,7 +181,7 @@ def set_status(world, run_id, data):
 
 
 def seed(world, root, run_id):
-    """`am runs --repo-dir root` lists one started run `run_id` (synthetic: the
+    """`unlit runs --repo-dir root` lists one started run `run_id` (synthetic: the
     captured started row and status data with a test-local id); returns the
     entry runs the helper must report for it."""
     row = row_for(run_id, "started")
@@ -258,7 +258,7 @@ def test_success_shape_and_argv(world):
 
 def test_empty_project(world):
     a = project(world, "proj-a")
-    # synthetic: the captured am runs data with an empty run list.
+    # synthetic: the captured unlit runs data with an empty run list.
     set_runs(world, a, [])
     code, out = run(world, [a])
     assert code == 0
@@ -279,7 +279,7 @@ def test_partial_failure(world, case):
         want = REPO_DIR_ERROR["error"]
     elif case == "bad-output":
         set_raw(world, "runs-proj-a", "not json\n", 0)
-        want = {"type": "AmBadOutput", "message": "am runs did not print JSON (exit 0)."}
+        want = {"type": "UnlitBadOutput", "message": "unlit runs did not print JSON (exit 0)."}
     else:
         set_runs(world, a, [row_for("a1", "started")])
         # synthetic: the captured status data without its as_of_seq.
@@ -287,8 +287,8 @@ def test_partial_failure(world, case):
         data.pop("as_of_seq")
         set_status(world, "a1", data)
         want = {"type": "SchemaMismatch",
-                "message": "am status a1 sent no non-negative integer as_of_seq; "
-                           "the plugin needs the newer am."}
+                "message": "unlit status a1 sent no non-negative integer as_of_seq; "
+                           "the plugin needs the newer unlit."}
     code, out = run(world, [a, b])
     assert code == 0
     assert out["ok"] is True
@@ -330,9 +330,9 @@ def test_vanished_root(world, case):
 
 
 def test_unexpected_failure_is_per_root_helper_error(world):
-    # An am that cannot be executed at all: subprocess raises OSError for each root.
+    # An unlit that cannot be executed at all: subprocess raises OSError for each root.
     a, b = project(world, "proj-a"), project(world, "proj-b")
-    write_exec(world["bin"] / "am", "#!/nonexistent/interpreter\n")
+    write_exec(world["bin"] / "unlit", "#!/nonexistent/interpreter\n")
     code, out = run(world, [a, b])
     assert code == 0
     assert out["ok"] is True
@@ -361,7 +361,7 @@ def test_repeated_root(world):
 
 def test_root_is_one_argv_element(world):
     proj = project(world, "my proj; echo x")
-    # synthetic: the captured am runs data with an empty run list.
+    # synthetic: the captured unlit runs data with an empty run list.
     set_runs(world, proj, [])
     code, out = run(world, [proj])
     assert code == 0
@@ -386,7 +386,7 @@ def test_root_with_newline_stays_one_line(world):
     assert out["projects"] == [ok_entry(a, [])]
 
 
-# --- usage, am missing, data_dir ---------------------------------------------------
+# --- usage, unlit missing, data_dir ---------------------------------------------------
 
 @pytest.mark.parametrize("args", [
     [], [""], ["-x"], ["--all-projects"], ["--run", "R"], [A, "-x"], [A, ""],
@@ -406,11 +406,11 @@ def test_usage_before_am_lookup(world):
     assert out == {"ok": False, "error": {"type": "Usage", "message": USAGE}}
 
 
-def test_am_missing_in_every_entry(world):
+def test_unlit_missing_in_every_entry(world):
     a = project(world, "proj-a")
     missing = str(world["tmp"] / "never")
     code, out = run(world, [a, missing], PATH=empty_path(world))
-    am_missing = {"type": "AmMissing", "message": "am is not installed."}
+    am_missing = {"type": "UnlitMissing", "message": "unlit is not installed."}
     assert code == 0
     assert out == {"ok": True, "projects": [
         {"root": a, "ok": False, "error": am_missing},
@@ -421,7 +421,7 @@ def test_am_missing_in_every_entry(world):
 @pytest.mark.parametrize("case", ["absolute", "unset", "relative", "empty"])
 def test_data_dir(world, case):
     a = project(world, "proj-a")
-    # synthetic: the captured am runs data with an empty run list.
+    # synthetic: the captured unlit runs data with an empty run list.
     set_runs(world, a, [])
     fallback = str(world["home"] / ".local" / "share")
     if case == "absolute":
@@ -458,13 +458,13 @@ def test_top_level_catch_all(world, monkeypatch, capsys):
         {"ok": False, "error": {"type": "HelperError", "message": "The runs snapshot failed: boom"}}]
 
 
-def test_am_does_not_inherit_stdin(world):
-    # The helper's stdin is an open pipe that never sends EOF. An am that reads
+def test_unlit_does_not_inherit_stdin(world):
+    # The helper's stdin is an open pipe that never sends EOF. An unlit that reads
     # stdin must get EOF at once (stdin is /dev/null), not block on that pipe.
     a = project(world, "proj-a")
     runs_data = fixture("runs.json")["data"]
-    # synthetic: the captured am runs data with an empty run list.
-    write_exec(world["bin"] / "am",
+    # synthetic: the captured unlit runs data with an empty run list.
+    write_exec(world["bin"] / "unlit",
                "#!/usr/bin/env python3\nimport json, sys\nsys.stdin.read()\n"
                "print(json.dumps({'ok': True, 'data': {'as_of_seq': %d, 'runs': [], "
                "'store_id': %r}}))\n" % (runs_data["as_of_seq"], runs_data["store_id"]))
@@ -476,7 +476,7 @@ def test_am_does_not_inherit_stdin(world):
     except subprocess.TimeoutExpired:
         p.kill()
         p.wait()
-        pytest.fail("am blocked reading the helper's stdin")
+        pytest.fail("unlit blocked reading the helper's stdin")
     finally:
         p.stdin.close()
     lines = p.stdout.read().splitlines()
@@ -490,7 +490,7 @@ def test_am_does_not_inherit_stdin(world):
 # --- concurrency and timeouts -------------------------------------------------------
 
 def max_overlap(world):
-    """The most am calls in flight at once, from spans.log (an end at the same
+    """The most unlit calls in flight at once, from spans.log (an end at the same
     instant as a start counts as finished first)."""
     events = []
     for line in (world["am"] / "spans.log").read_text().splitlines():
@@ -506,7 +506,7 @@ def max_overlap(world):
 def test_argv_order_not_finish_order(world):
     roots = [project(world, "proj-" + n) for n in "abc"]
     for root in roots:
-        # synthetic: the captured am runs data with an empty run list.
+        # synthetic: the captured unlit runs data with an empty run list.
         set_runs(world, root, [])
     set_sleep(world, "runs-proj-a", 1)
     code, out = run(world, roots)
@@ -517,7 +517,7 @@ def test_argv_order_not_finish_order(world):
 def test_concurrency_bound(world):
     roots = [project(world, "proj-" + str(i)) for i in range(6)]
     for root in roots:
-        # synthetic: the captured am runs data with an empty run list.
+        # synthetic: the captured unlit runs data with an empty run list.
         set_runs(world, root, [])
         set_sleep(world, "runs-" + os.path.basename(root), 1)
     code, out = run(world, roots)
@@ -543,7 +543,7 @@ def test_per_root_timeout(world, monkeypatch, capsys):
     out = json.loads(lines[0])
     assert out["projects"] == [
         {"root": a, "ok": False,
-         "error": {"type": "AmTimeout", "message": "am did not answer within 0.5 s."}},
+         "error": {"type": "UnlitTimeout", "message": "unlit did not answer within 0.5 s."}},
         ok_entry(b, []),
     ]
     assert elapsed < 5
@@ -563,7 +563,7 @@ def test_status_timeout_is_per_root(world, monkeypatch, capsys):
     out = json.loads(lines[0])
     assert out["projects"] == [
         {"root": a, "ok": False,
-         "error": {"type": "AmTimeout", "message": "am did not answer within 0.5 s."}},
+         "error": {"type": "UnlitTimeout", "message": "unlit did not answer within 0.5 s."}},
         ok_entry(b, b_runs),
     ]
     assert FILTER(a) in calls(world)

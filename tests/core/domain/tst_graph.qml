@@ -194,7 +194,7 @@ TestCase {
                                          makeCard("s2", "todo", [], ["i1"])])]
     var g = Graph.storyGraphModel(roots, issues)
     compare(g.nodes[0].openIssues, 1)
-    compare(g.nodes[1].openIssues, 0, "only a story brd reports as blocked is flagged")
+    compare(g.nodes[1].openIssues, 0, "only a story unlit reports as blocked is flagged")
   }
 
   function test_every_group_is_labelled_encloses_its_stories_and_overlaps_no_other() {
@@ -239,7 +239,7 @@ TestCase {
   // ---- Box-to-box dependency: the milestone-level reading of the story view.
 
   function test_box_edges_come_from_the_milestone_blocked_by_links() {
-    // No story links at all: the boxes are joined by what brd says about the
+    // No story links at all: the boxes are joined by what unlit says about the
     // milestones themselves -- the very links the milestone view draws.
     var g = Graph.storyGraphModel([
       makeCard("m1", "todo", [makeCard("s1", "todo", [])]),
@@ -363,7 +363,7 @@ TestCase {
     compare(Graph.withPosition({}, "s1", NaN, 0).s1, undefined, "a junk drop is no position")
   }
 
-  // A card is named by brd, so a card CAN be called after an Object.prototype
+  // A card is named by unlit, so a card CAN be called after an Object.prototype
   // member. No map here may confuse one with what every object already has.
   function test_ids_named_after_object_members_are_ordinary_ids() {
     var roots = [

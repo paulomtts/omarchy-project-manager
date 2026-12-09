@@ -4,8 +4,8 @@ import Quickshell.Io
 import "../domain/board.js" as Board
 import "../domain/compat.js" as Compat
 
-// The kanban board: the card tree from `brd tree`, the issues from
-// `brd issue list` (a card's blocked_by may name one), what is visible once the
+// The kanban board: the card tree from `unlit tree`, the issues from
+// `unlit issue list` (a card's blocked_by may name one), what is visible once the
 // search has been applied, and which card is open. The project, the watched
 // database and the navigation values it needs are handed to it by App -- it
 // never reaches for another store. Scrolling and focus stay in the panel.
@@ -26,7 +26,7 @@ Scope {
   // A test pins it so the rule is deterministic.
   property real nowMs: 0
 
-  property var cardRoots: []   // top-level cards from the last brd tree fetch
+  property var cardRoots: []   // top-level cards from the last unlit tree fetch
   property var cardMap: ({})   // id -> card, from Board.indexTree
   property var issueMap: ({})  // id -> {id, title, status}, from Board.indexIssues
   readonly property var statuses: ["todo", "in_progress", "done", "merged", "canceled", "archived"]
@@ -74,6 +74,11 @@ Scope {
     if (!board.panelOpen) return
     watchTimer.stop()
     board.fetchBoard()
+  }
+
+  // The board may have changed on disk: one debounced refetch while followsDb.
+  function noteChange() {
+    if (board.followsDb) watchTimer.restart()
   }
 
   function applyTreeData(roots) {
@@ -201,7 +206,7 @@ Scope {
   }
 
   // Latest run wins; the guard is the project, so an answer that arrives after
-  // a switch is dropped. The board refetches by itself when brd writes.
+  // a switch is dropped. The board refetches by itself when unlit writes.
   HelperRunner {
     id: archiveRunner
     objectName: "archiveRunner"
@@ -216,12 +221,12 @@ Scope {
     path: board.dbPath !== "" ? board.dbPath : ""
     watchChanges: true
     printErrors: false
-    // One brd write touches the database several times, and every touch would
+    // One unlit write touches the database several times, and every touch would
     // otherwise cost a tree + issue + export fetch. The burst is coalesced into
     // a single refetch; Refresh and a project switch call fetchBoard() directly
     // and stay immediate. With the panel closed and no job counting, nothing is
     // fetched: opening the panel reads the board again.
-    onFileChanged: if (board.followsDb) watchTimer.restart()
+    onFileChanged: board.noteChange()
   }
 
   Timer {
@@ -235,7 +240,7 @@ Scope {
   Process {
     id: treeProc
     objectName: "treeProc"
-    command: ["brd", "tree"]
+    command: ["unlit", "tree"]
     stdout: StdioCollector {
       waitForEnd: true
       onStreamFinished: {
@@ -258,12 +263,12 @@ Scope {
     }
   }
 
-  // Issues are extra: a brd too old to have them (or any other failure) just
+  // Issues are extra: an unlit too old to have them (or any other failure) just
   // means no issues, never a board error.
   Process {
     id: issueProc
     objectName: "issueProc"
-    command: ["brd", "issue", "list"]
+    command: ["unlit", "issue", "list"]
     stdout: StdioCollector {
       waitForEnd: true
       onStreamFinished: {

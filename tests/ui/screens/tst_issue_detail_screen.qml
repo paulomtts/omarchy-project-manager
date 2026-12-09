@@ -16,7 +16,7 @@ TestCase {
   Component { id: flickC; Flickable { width: 500; height: 300; contentWidth: 500; contentHeight: 2000 } }
 
   property var pA: ({ root_path: "/home/u/a", name: "alpha" })
-  // The real `brd export` shape: an exported issue carries no `blocks` and no
+  // The real `unlit export` shape: an exported issue carries no `blocks` and no
   // `kind`, and the issue->card blocking relation survives only as `blocked_by`
   // on the nested `cards[]` tree (Task 1's finding). `ghost` is a card of the
   // export that this board does not hold, so i1 blocks a card that cannot be
@@ -54,7 +54,7 @@ TestCase {
     var sC = Qt.createComponent("../../../ui/screens/IssueDetailScreen.qml")
     if (sC.status !== Component.Ready) { fail(sC.errorString()); return null }
     var screen = sC.createObject(host, { width: 500, app: app, navigator: nav })
-    // Selecting the project fires the board fetch, and with it a real `brd
+    // Selecting the project fires the board fetch, and with it a real `unlit
     // export` that cannot run here. It is stopped, its late reply is disarmed
     // with a stale guard (it would otherwise wipe the store in the middle of a
     // synthetic click, which spins the event loop), and the loading flag is put

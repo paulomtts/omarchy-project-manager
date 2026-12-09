@@ -1,8 +1,8 @@
-"""run-control.py: an `am pause|resume|cancel|reset` passthrough, one JSON line on every path.
+"""run-control.py: an `unlit pause|resume|cancel|reset` passthrough, one JSON line on every path.
 
-Hermetic: a fake `am` lives on a temp PATH and serves hand-written fixtures from
+Hermetic: a fake `unlit` lives on a temp PATH and serves hand-written fixtures from
 FAKE_AM_DIR, appending each call's argv to calls.log; HOME and XDG_DATA_HOME are
-temp. The real `am` and real data are never touched.
+temp. The real `unlit` and real data are never touched.
 """
 import importlib.util
 import json
@@ -21,11 +21,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..", "..", "..", "..")
 SCRIPT = os.path.join(ROOT, "core", "backend", "runs", "run-control.py")
 
-# The fake am logs its argv, then (keyed on the subcommand: pause, resume,
+# The fake unlit logs its argv, then (keyed on the subcommand: pause, resume,
 # cancel or reset) writes FAKE_AM_DIR/<name>.err to stderr if present, prints
 # FAKE_AM_DIR/<name>.out verbatim and exits with FAKE_AM_DIR/<name>.code
 # (default 0). Fixtures are copied as bytes, so they may hold invalid UTF-8. A
-# missing .out fixture behaves like real am for an unknown run: an
+# missing .out fixture behaves like real unlit for an unknown run: an
 # UnknownRunError envelope and exit 3.
 FAKE_AM = '''#!/usr/bin/env python3
 import json, os, sys
@@ -62,11 +62,11 @@ def write_exec(path, text):
 
 @pytest.fixture
 def world(tmp_path):
-    """A temp PATH with a fake am, its fixture dir, and a temp HOME/XDG_DATA_HOME."""
+    """A temp PATH with a fake unlit, its fixture dir, and a temp HOME/XDG_DATA_HOME."""
     bindir = tmp_path / "bin"
     bindir.mkdir()
-    write_exec(bindir / "am", FAKE_AM)
-    amdir = tmp_path / "am"
+    write_exec(bindir / "unlit", FAKE_AM)
+    amdir = tmp_path / "unlit"
     amdir.mkdir()
     home = tmp_path / "home"
     home.mkdir()
@@ -95,7 +95,7 @@ def run(world, args, **extra):
 
 
 def set_raw(world, name, text, code=0, stderr=None):
-    """am <name> prints `text` (str or bytes), writes `stderr` and exits `code`."""
+    """unlit <name> prints `text` (str or bytes), writes `stderr` and exits `code`."""
     out = world["am"] / (name + ".out")
     out.write_bytes(text if isinstance(text, bytes) else text.encode())
     (world["am"] / (name + ".code")).write_text(str(code))
@@ -135,7 +135,7 @@ def one_line(capsys):
 OK = {"ok": True, "data": {"run_id": "r1"}}
 
 
-# --- am argv -----------------------------------------------------------------
+# --- unlit argv -----------------------------------------------------------------
 
 def test_pause_argv(world):
     set_envelope(world, "pause", OK)
@@ -255,7 +255,7 @@ def test_refusal_passed_through_exit_0(world, action, kind):
 
 
 def test_missing_fixture_unknown_run(world):
-    # No pause.out: the fake am answers UnknownRunError with exit 3.
+    # No pause.out: the fake unlit answers UnknownRunError with exit 3.
     code, out = run(world, ["pause", "r1", "/p"])
     assert code == 0
     assert out == UNKNOWN_RUN
@@ -263,7 +263,7 @@ def test_missing_fixture_unknown_run(world):
 
 
 def test_reset_missing_fixture_unknown_run(world):
-    # No reset.out: the fake am answers UnknownRunError with exit 3.
+    # No reset.out: the fake unlit answers UnknownRunError with exit 3.
     code, out = run(world, ["reset", "r1", "/p"])
     assert code == 0
     assert out == UNKNOWN_RUN
@@ -271,7 +271,7 @@ def test_reset_missing_fixture_unknown_run(world):
 
 
 def test_ok_wins_over_exit_code_and_stderr(world):
-    # The envelope's `ok` decides, not am's exit code; am's stderr never reaches
+    # The envelope's `ok` decides, not unlit's exit code; unlit's stderr never reaches
     # the helper's stdout line.
     envelope = {"ok": True, "data": {"run_id": "r1", "already_requested": True}}
     set_raw(world, "cancel", json.dumps(envelope) + "\n", code=3,
@@ -301,8 +301,8 @@ def test_exit_0_without_envelope_is_am_bad_output(world, text):
     code, out = run(world, ["pause", "r1", "/p"])
     assert code == 0
     assert out["ok"] is False
-    assert out["error"]["type"] == "AmBadOutput"
-    assert out["error"]["message"].startswith("am pause ")
+    assert out["error"]["type"] == "UnlitBadOutput"
+    assert out["error"]["message"].startswith("unlit pause ")
     assert out["error"]["message"].endswith("(exit 0).")
 
 
@@ -311,17 +311,17 @@ def test_reset_bad_output_names_reset(world):
     code, out = run(world, ["reset", "r1", "/p"])
     assert code == 0
     assert out["ok"] is False
-    assert out["error"]["type"] == "AmBadOutput"
-    assert out["error"]["message"].startswith("am reset ")
+    assert out["error"]["type"] == "UnlitBadOutput"
+    assert out["error"]["message"].startswith("unlit reset ")
     assert out["error"]["message"].endswith("(exit 0).")
 
 
-def test_am_missing(world):
+def test_unlit_missing(world):
     empty = world["tmp"] / "empty-bin"
     empty.mkdir()
     code, out = run(world, ["pause", "r1", "/p"], PATH=str(empty))
     assert code == 0
-    assert out == {"ok": False, "error": {"type": "AmMissing", "message": "am is not installed."}}
+    assert out == {"ok": False, "error": {"type": "UnlitMissing", "message": "unlit is not installed."}}
     assert calls(world) == []
 
 
@@ -330,12 +330,12 @@ def test_reset_am_missing(world):
     empty.mkdir()
     code, out = run(world, ["reset", "r1", "/p"], PATH=str(empty))
     assert code == 0
-    assert out == {"ok": False, "error": {"type": "AmMissing", "message": "am is not installed."}}
+    assert out == {"ok": False, "error": {"type": "UnlitMissing", "message": "unlit is not installed."}}
     assert calls(world) == []
 
 
 def test_usage_wins_over_am_missing(world):
-    # The arguments are checked before am is looked for.
+    # The arguments are checked before unlit is looked for.
     empty = world["tmp"] / "empty-bin"
     empty.mkdir()
     code, out = run(world, ["stop", "r1", "/p"], PATH=str(empty))
@@ -376,10 +376,10 @@ def test_usage(world, args):
 
 
 @pytest.mark.parametrize("action", ["pause", "resume", "reset"])
-def test_am_cannot_start_is_helper_error(world, action):
+def test_unlit_cannot_start_is_helper_error(world, action):
     # Executable (so shutil.which finds it) but unstartable: subprocess raises
     # OSError and guarded() must still print exactly one JSON line.
-    write_exec(world["bin"] / "am", "#!/nonexistent/interpreter\n")
+    write_exec(world["bin"] / "unlit", "#!/nonexistent/interpreter\n")
     code, out = run(world, [action, "r1", "/p"])
     assert code == 0
     assert out["ok"] is False
@@ -387,10 +387,10 @@ def test_am_cannot_start_is_helper_error(world, action):
     assert out["error"]["message"].startswith("The run control failed: ")
 
 
-def test_am_does_not_inherit_stdin(world):
-    # The helper's stdin is an open pipe that never sends EOF. An am that reads
+def test_unlit_does_not_inherit_stdin(world):
+    # The helper's stdin is an open pipe that never sends EOF. An unlit that reads
     # stdin must get EOF at once (stdin is /dev/null), not block on that pipe.
-    write_exec(world["bin"] / "am",
+    write_exec(world["bin"] / "unlit",
                "#!/usr/bin/env python3\nimport json, sys\nsys.stdin.read()\n"
                "print(json.dumps({'ok': True, 'data': {'run_id': 'r1'}}))\n")
     p = subprocess.Popen([sys.executable, SCRIPT, "pause", "r1", "/p"], stdin=subprocess.PIPE,
@@ -401,7 +401,7 @@ def test_am_does_not_inherit_stdin(world):
     except subprocess.TimeoutExpired:
         p.kill()
         p.wait()
-        pytest.fail("am blocked reading the helper's stdin")
+        pytest.fail("unlit blocked reading the helper's stdin")
     finally:
         p.stdin.close()
     lines = p.stdout.read().splitlines()
@@ -415,9 +415,9 @@ def test_am_does_not_inherit_stdin(world):
 # --- timing ---------------------------------------------------------------------
 
 def test_pause_timeout_is_helper_error(world, monkeypatch, capsys):
-    # An am that hangs is cut off after AM_TIMEOUT and reported as HelperError
+    # An unlit that hangs is cut off after AM_TIMEOUT and reported as HelperError
     # (shortened here so the test does not wait the real 60 s).
-    write_exec(world["bin"] / "am", "#!/usr/bin/env python3\nimport time\ntime.sleep(10)\n")
+    write_exec(world["bin"] / "unlit", "#!/usr/bin/env python3\nimport time\ntime.sleep(10)\n")
     helper = load_helper()
     assert helper.AM_TIMEOUT == 60
     monkeypatch.setattr(helper, "AM_TIMEOUT", 0.5)
@@ -431,8 +431,8 @@ def test_pause_timeout_is_helper_error(world, monkeypatch, capsys):
 
 
 def test_reset_timeout_is_helper_error(world, monkeypatch, capsys):
-    # reset answers at once like pause: a hanging am is cut off after AM_TIMEOUT.
-    write_exec(world["bin"] / "am", "#!/usr/bin/env python3\nimport time\ntime.sleep(10)\n")
+    # reset answers at once like pause: a hanging unlit is cut off after AM_TIMEOUT.
+    write_exec(world["bin"] / "unlit", "#!/usr/bin/env python3\nimport time\ntime.sleep(10)\n")
     helper = load_helper()
     assert helper.AM_TIMEOUT == 60
     monkeypatch.setattr(helper, "AM_TIMEOUT", 0.5)
@@ -446,11 +446,11 @@ def test_reset_timeout_is_helper_error(world, monkeypatch, capsys):
 
 
 def test_reset_is_never_detached(world, monkeypatch, capsys):
-    # An am reset slower than RESUME_GRACE is still waited for and its envelope
+    # An unlit reset slower than RESUME_GRACE is still waited for and its envelope
     # printed: only resume is ever started detached.
     envelope = {"ok": True, "data": {"run_id": "r1", "action": "reset",
                                      "status": "canceled", "open_in": []}}
-    write_exec(world["bin"] / "am",
+    write_exec(world["bin"] / "unlit",
                "#!/usr/bin/env python3\nimport json, time\ntime.sleep(1)\n"
                "print(json.dumps(%r))\n" % (envelope,))
     helper = load_helper()
@@ -462,7 +462,7 @@ def test_reset_is_never_detached(world, monkeypatch, capsys):
     assert out == envelope
 
 
-# --- am crashed -----------------------------------------------------------------
+# --- unlit crashed -----------------------------------------------------------------
 
 
 @pytest.mark.parametrize("text", NOT_ENVELOPES, ids=NOT_ENVELOPE_IDS)
@@ -471,42 +471,42 @@ def test_nonzero_exit_without_envelope_is_am_failed(world, text):
     code, out = run(world, ["cancel", "r1", "/p"])
     assert code == 0
     assert out["ok"] is False
-    assert out["error"]["type"] == "AmFailed"
+    assert out["error"]["type"] == "UnlitFailed"
     assert out["error"]["message"].endswith("ValueError: boom")
 
 
-def test_am_failed_message_is_the_stderr_tail(world):
+def test_unlit_failed_message_is_the_stderr_tail(world):
     lines = ["line %02d" % i for i in range(50)]
     set_raw(world, "cancel", "", code=1, stderr="\n".join(lines) + "\n")
     _, out = run(world, ["cancel", "r1", "/p"])
-    assert out["error"]["type"] == "AmFailed"
+    assert out["error"]["type"] == "UnlitFailed"
     assert out["error"]["message"] == "\n".join(lines[30:])
 
     set_raw(world, "cancel", "", code=1, stderr="a" * 3000 + "b" * 2000 + "\n")
     _, out = run(world, ["cancel", "r1", "/p"])
-    assert out["error"]["type"] == "AmFailed"
+    assert out["error"]["type"] == "UnlitFailed"
     assert out["error"]["message"] == "b" * 2000
 
 
-def test_am_failed_tail_drops_trailing_whitespace(world):
+def test_unlit_failed_tail_drops_trailing_whitespace(world):
     set_raw(world, "cancel", "", code=1, stderr="boom\n\n  \n\t\n")
     _, out = run(world, ["cancel", "r1", "/p"])
-    assert out["error"] == {"type": "AmFailed", "message": "boom"}
+    assert out["error"] == {"type": "UnlitFailed", "message": "boom"}
 
 
-def test_am_failed_with_no_stderr(world):
+def test_unlit_failed_with_no_stderr(world):
     set_raw(world, "cancel", "", code=1)
     code, out = run(world, ["cancel", "r1", "/p"])
     assert code == 0
-    assert out == {"ok": False, "error": {"type": "AmFailed",
-                                          "message": "am cancel exited 1 with no output."}}
+    assert out == {"ok": False, "error": {"type": "UnlitFailed",
+                                          "message": "unlit cancel exited 1 with no output."}}
 
 
 def test_reset_am_failed(world):
     set_raw(world, "reset", "", code=1, stderr=TRACEBACK)
     code, out = run(world, ["reset", "r1", "/p"])
     assert code == 0
-    assert out == {"ok": False, "error": {"type": "AmFailed",
+    assert out == {"ok": False, "error": {"type": "UnlitFailed",
                                           "message": "Traceback (most recent call last):\n"
                                                      "ValueError: boom"}}
 
@@ -515,21 +515,21 @@ def test_reset_am_failed_with_no_stderr(world):
     set_raw(world, "reset", "", code=1)
     code, out = run(world, ["reset", "r1", "/p"])
     assert code == 0
-    assert out == {"ok": False, "error": {"type": "AmFailed",
-                                          "message": "am reset exited 1 with no output."}}
+    assert out == {"ok": False, "error": {"type": "UnlitFailed",
+                                          "message": "unlit reset exited 1 with no output."}}
 
 
-def test_am_failed_with_invalid_utf8_stderr(world):
+def test_unlit_failed_with_invalid_utf8_stderr(world):
     # Bytes that are not UTF-8 must not turn into a HelperError.
     set_raw(world, "cancel", b"", code=1, stderr=b"bad \xff byte\n")
     code, out = run(world, ["cancel", "r1", "/p"])
     assert code == 0
-    assert out["error"] == {"type": "AmFailed", "message": "bad \ufffd byte"}
+    assert out["error"] == {"type": "UnlitFailed", "message": "bad \ufffd byte"}
 
 
 # --- resume ---------------------------------------------------------------------
 
-# A resume that am accepted: it logs its argv, keeps driving the run for 3 s,
+# A resume that unlit accepted: it logs its argv, keeps driving the run for 3 s,
 # then leaves a marker file (proof it was neither killed nor waited for).
 SLOW_AM = '''#!/usr/bin/env python3
 import json, os, sys, time
@@ -556,9 +556,9 @@ DETACHED = {"ok": True, "data": {"action": "resume", "run_id": "r1", "detached":
 
 
 def test_resume_still_running_after_grace_is_detached(world, monkeypatch, capsys):
-    # An accepted resume keeps am alive driving the run: the helper reports it
+    # An accepted resume keeps unlit alive driving the run: the helper reports it
     # detached after RESUME_GRACE and leaves it running.
-    write_exec(world["bin"] / "am", SLOW_AM)
+    write_exec(world["bin"] / "unlit", SLOW_AM)
     helper = load_helper()
     assert helper.RESUME_GRACE == 10
     monkeypatch.setattr(helper, "RESUME_GRACE", 0.5)
@@ -570,13 +570,13 @@ def test_resume_still_running_after_grace_is_detached(world, monkeypatch, capsys
     assert code == 0
     assert out == DETACHED
     assert elapsed < 2.5
-    assert not (world["am"] / "marker").exists()  # am was not waited for...
+    assert not (world["am"] / "marker").exists()  # unlit was not waited for...
     assert wait_for(world["am"] / "marker")  # ...and not killed
     assert calls(world) == [["resume", "r1", "--repo-dir", "/p"]]
 
 
 def test_detached_envelope_echoes_run_verbatim(world, monkeypatch, capsys):
-    write_exec(world["bin"] / "am", SLOW_AM)
+    write_exec(world["bin"] / "unlit", SLOW_AM)
     helper = load_helper()
     monkeypatch.setattr(helper, "RESUME_GRACE", 0.5)
     use_world(world, monkeypatch)
@@ -588,11 +588,11 @@ def test_detached_envelope_echoes_run_verbatim(world, monkeypatch, capsys):
 
 
 def test_detached_resume_leaves_no_temp_files(world, monkeypatch, capsys, tmp_path):
-    # am's output goes to anonymous (already unlinked) temp files.
+    # unlit's output goes to anonymous (already unlinked) temp files.
     scratch = tmp_path / "scratch"
     scratch.mkdir()
     monkeypatch.setattr(tempfile, "tempdir", str(scratch))
-    write_exec(world["bin"] / "am", SLOW_AM)
+    write_exec(world["bin"] / "unlit", SLOW_AM)
     helper = load_helper()
     monkeypatch.setattr(helper, "RESUME_GRACE", 0.5)
     use_world(world, monkeypatch)
@@ -605,8 +605,8 @@ def test_detached_resume_leaves_no_temp_files(world, monkeypatch, capsys, tmp_pa
 
 def test_detached_resume_survives_the_helper_group_being_killed(world, tmp_path):
     # HelperRunner stopping the helper, or the panel closing, signals the
-    # helper's process group. am runs in its own session, so it must survive.
-    write_exec(world["bin"] / "am", SLOW_AM)
+    # helper's process group. unlit runs in its own session, so it must survive.
+    write_exec(world["bin"] / "unlit", SLOW_AM)
     driver = tmp_path / "driver.py"
     driver.write_text(
         "import importlib.util, sys, time\n"
@@ -644,11 +644,11 @@ def test_resume_refusal_within_grace_passed_through(world):
 
 
 def test_resume_am_failed_within_grace(world):
-    # Proves the temp-file path reads am's stderr back.
+    # Proves the temp-file path reads unlit's stderr back.
     set_raw(world, "resume", "", code=1, stderr=TRACEBACK)
     code, out = run(world, ["resume", "r1", "/p"])
     assert code == 0
-    assert out == {"ok": False, "error": {"type": "AmFailed",
+    assert out == {"ok": False, "error": {"type": "UnlitFailed",
                                           "message": "Traceback (most recent call last):\n"
                                                      "ValueError: boom"}}
 
@@ -657,4 +657,4 @@ def test_resume_invalid_utf8_stderr(world):
     set_raw(world, "resume", b"", code=1, stderr=b"bad \xff byte\n")
     code, out = run(world, ["resume", "r1", "/p"])
     assert code == 0
-    assert out["error"] == {"type": "AmFailed", "message": "bad \ufffd byte"}
+    assert out["error"] == {"type": "UnlitFailed", "message": "bad \ufffd byte"}

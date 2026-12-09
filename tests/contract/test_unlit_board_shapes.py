@@ -1,8 +1,8 @@
-"""The installed brd still speaks the shape core/domain/brd-extras.js parses.
+"""The installed unlit still speaks the shape core/domain/brd-extras.js parses.
 
 Hermetic: a throwaway project under tmp_path with its own HOME and
-XDG_DATA_HOME (brd hashes the project path under $XDG_DATA_HOME/brd), so the
-user's real boards are never read or written. Skipped when brd is absent.
+XDG_DATA_HOME (unlit keeps its boards under $XDG_DATA_HOME/unlit), so the
+user's real boards are never read or written. Skipped when unlit is absent.
 """
 import json
 import os
@@ -11,7 +11,7 @@ import subprocess
 
 import pytest
 
-pytestmark = pytest.mark.skipif(shutil.which("brd") is None, reason="brd is not installed here")
+pytestmark = pytest.mark.skipif(shutil.which("unlit") is None, reason="unlit is not installed here")
 
 
 @pytest.fixture
@@ -21,11 +21,11 @@ def board(tmp_path):
     (root / "docs" / "a.md").write_text("# Design\n\nbody\n")
     env = dict(os.environ)
     env.update({"HOME": str(tmp_path / "home"), "XDG_DATA_HOME": str(tmp_path / "data"),
-                "XDG_STATE_HOME": str(tmp_path / "state"), "BRD_AUTHOR": "tester"})
+                "XDG_STATE_HOME": str(tmp_path / "state"), "UNLIT_AUTHOR": "tester"})
     (tmp_path / "home").mkdir()
 
     def run(*args):
-        proc = subprocess.run(["brd", *args], cwd=root, env=env, capture_output=True, text=True)
+        proc = subprocess.run(["unlit", *args], cwd=root, env=env, capture_output=True, text=True)
         assert proc.returncode == 0, proc.stdout + proc.stderr
         payload = json.loads(proc.stdout.strip().splitlines()[-1])
         assert payload["ok"] is True, payload
@@ -56,7 +56,7 @@ def test_issue_list_carries_the_fields_the_parsers_read(board):
 
 
 def export_of(run):
-    """The one project entry plain `brd export` returns (brd_export 2).
+    """The one project entry plain `unlit export` returns (brd_export 2).
 
     The envelope is {"brd_export": 2, "projects": [{"project": {...}, "cards": ...,
     "issues": ..., "documents": ..., "comments": ..., "tags": ..., "refs": ...}]}.
@@ -86,7 +86,7 @@ def test_export_carries_every_collection_and_the_same_issue_facts(board):
         assert key in data, key
     exported = next(i for i in data["issues"] if i["id"] == issue["id"])
     listed = next(i for i in run("issue", "list") if i["id"] == issue["id"])
-    # Ruling 1 rests on this: the export's issue facts match `brd issue list`.
+    # Ruling 1 rests on this: the export's issue facts match `unlit issue list`.
     assert exported["status"] == listed["status"]
     for key in ("id", "title", "body", "status", "close_reason", "created_at", "updated_at"):
         assert key in exported, key
@@ -102,10 +102,10 @@ def test_export_carries_every_collection_and_the_same_issue_facts(board):
 
 
 def test_the_export_carries_only_explicit_refs_never_wikilink_ones(board):
-    """Why the panel says "explicit references only": `brd export`'s per-project refs[] hold
+    """Why the panel says "explicit references only": `unlit export`'s per-project refs[] hold
     the refs somebody wrote with `--ref`, and never the origin:"link" refs a
-    [[wikilink]] in a body creates. Those exist -- `brd show` and
-    `brd issue list` report them per entity -- but the export does not carry
+    [[wikilink]] in a body creates. Those exist -- `unlit show` and
+    `unlit issue list` report them per entity -- but the export does not carry
     them, so indexRefs() cannot see them either."""
     run, card, _child, issue, _nested = board
     linker = run("add", "--title", "Linker", "--description", "see [[%s]]" % card["id"])
@@ -158,6 +158,6 @@ def test_a_closed_issue_reports_a_close_reason_and_keeps_its_blocked_cards(board
     assert closed["close_reason"]
     assert closed["blocks"] == [card["id"]]
     # The card keeps the closed issue in blocked_by, so the derived relation
-    # still names the card -- exactly what `brd issue list` reports.
+    # still names the card -- exactly what `unlit issue list` reports.
     root = next(c for c in export_of(run)["cards"] if c["id"] == card["id"])
     assert issue["id"] in root["blocked_by"]

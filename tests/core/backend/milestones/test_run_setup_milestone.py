@@ -1,6 +1,6 @@
 """run-setup-milestone.py: validation, agent resolution, spawn, log, cancel/timeout.
 
-Hermetic: a fake `omarchy-default-agent`, a fake agent binary and a fake `brd` live on a
+Hermetic: a fake `omarchy-default-agent`, a fake agent binary and a fake `unlit` live on a
 temp PATH; HOME and XDG_STATE_HOME are temp. No real agent is ever started.
 """
 import importlib.util
@@ -67,7 +67,7 @@ def world(tmp_path):
     bindir.mkdir()
     write_exec(bindir / "omarchy-default-agent", FAKE_DEFAULT_AGENT)
     write_exec(bindir / "claude", FAKE_AGENT)
-    write_exec(bindir / "brd", "#!/bin/sh\nexit 0\n")
+    write_exec(bindir / "unlit", "#!/bin/sh\nexit 0\n")
     proj = tmp_path / "proj"
     (proj / "docs").mkdir(parents=True)
     spec = proj / "docs" / "spec.md"
@@ -169,10 +169,10 @@ def test_symlink_escaping_the_project_is_refused(world):
     assert not (world["tmp"] / "rec.json").exists()
 
 
-def test_brd_must_be_installed(world):
-    os.remove(world["bin"] / "brd")
+def test_unlit_must_be_installed(world):
+    os.remove(world["bin"] / "unlit")
     code, res = run(world, [str(world["proj"]), str(world["spec"])])
-    assert code == 1 and res["error"] == "brd is not installed."
+    assert code == 1 and res["error"] == "unlit is not installed."
 
 
 def test_no_default_agent_set(world):
@@ -210,7 +210,10 @@ def test_success_spawns_the_agent_in_the_project_with_the_whole_prompt(world):
     rec = recorded(world)
     assert os.path.samefile(rec["cwd"], world["proj"])
     argv = rec["argv"]
-    assert argv[1:-1] == ["--allowedTools", "Read Glob Grep Bash(brd *)",
+    assert argv[1:-1] == ["--allowedTools",
+                          "Read Glob Grep Bash(unlit tree *) Bash(unlit list *) Bash(unlit show *) "
+                          "Bash(unlit next *) Bash(unlit add *) Bash(unlit update *) Bash(unlit block *) "
+                          "Bash(unlit unblock *)",
                           "--permission-mode", "dontAsk", "--no-session-persistence", "-p"]
     prompt = argv[-1]
     skill = open(os.path.join(ROOT, "core", "backend", "milestones", "setup-milestone.md"),
@@ -218,7 +221,7 @@ def test_success_spawns_the_agent_in_the_project_with_the_whole_prompt(world):
     assert prompt.startswith(skill)
     assert "## This run" in prompt
     assert "docs/spec.md" in prompt
-    assert "brd tree" in prompt
+    assert "unlit tree" in prompt
 
 
 def test_the_spec_path_in_the_prompt_is_relative_to_the_project(world):
@@ -346,7 +349,7 @@ def test_describe_a_supported_installed_agent(world):
     assert code == 0
     assert res == {"agent": "claude", "supported": True, "restricted": True,
                    "note": res["note"], "installed": True}
-    assert "brd" in res["note"]
+    assert "unlit" in res["note"]
 
 
 def test_describe_an_unsupported_agent(world):

@@ -86,10 +86,10 @@ QtObject {
 
   // d with no modifier at all opens the dispatch dialog -- it never starts
   // anything. On the Runs list it opens the Runs dispatch at its project
-  // step (dispatchOpenFromRuns), with or without a project open; it needs am
+  // step (dispatchOpenFromRuns), with or without a project open; it needs unlit
   // and a usable registered root. On the board list it opens the cursor
   // card's dispatch and on a card that card's (actions.openDispatch); those
-  // need a project and am. On both lists only while the search is empty: the
+  // need a project and unlit. On both lists only while the search is empty: the
   // search field has the focus and every letter types once it holds text
   // (Shift+D always types). Under a modal or the open dropdown, on Run
   // detail, or anywhere else, the letter is left alone.

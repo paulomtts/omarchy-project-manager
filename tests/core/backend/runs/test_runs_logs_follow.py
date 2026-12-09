@@ -1,12 +1,12 @@
-"""runs-logs-follow.py: one attempt's `am logs --follow` stdout as a stream.
+"""runs-logs-follow.py: one attempt's `unlit logs --follow` stdout as a stream.
 
-Hermetic: a fake `am` on a temp PATH replays FAKE_AM_DIR/script.json: a list of
+Hermetic: a fake `unlit` on a temp PATH replays FAKE_AM_DIR/script.json: a list of
 steps (a JSON line, raw text, a sleep, or ignore_term, which makes it ignore
 SIGTERM), then a chosen stderr text and exit code. The JSON lines are copies of
-the committed captures tests/fixtures/am/logs-follow-agent.jsonl,
+the committed captures tests/fixtures/unlit/logs-follow-agent.jsonl,
 logs-follow-step.jsonl and logs-follow-refusal.json; a line no capture holds is
-built by a helper labelled `synthetic:`. The fake am logs its argv to calls.log
-and its pid to pid. HOME and XDG_* are temp. The real `am` and real data are
+built by a helper labelled `synthetic:`. The fake unlit logs its argv to calls.log
+and its pid to pid. HOME and XDG_* are temp. The real `unlit` and real data are
 never touched.
 """
 import json
@@ -24,7 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..", "..", "..", "..")
 SCRIPT = os.path.join(ROOT, "core", "backend", "runs", "runs-logs-follow.py")
 USAGE = "usage: runs-logs-follow.py REPO RUN CARD PHASE ATTEMPT [OFFSET]"
-FIXTURES = os.path.join(ROOT, "tests", "fixtures", "am")
+FIXTURES = os.path.join(ROOT, "tests", "fixtures", "unlit")
 
 # The run, card and phase of the agent capture (its hello's path); REPO never
 # has to exist.
@@ -66,13 +66,13 @@ sys.exit(script.get("exit", 0))
 
 
 def capture_text(name):
-    """The raw lines of tests/fixtures/am/<name>."""
+    """The raw lines of tests/fixtures/unlit/<name>."""
     with open(os.path.join(FIXTURES, name)) as f:
         return [line for line in f.read().splitlines() if line]
 
 
 def lines_of(name):
-    """A fresh parse of each line of tests/fixtures/am/<name>."""
+    """A fresh parse of each line of tests/fixtures/unlit/<name>."""
     return [json.loads(line) for line in capture_text(name)]
 
 
@@ -126,11 +126,11 @@ def write_exec(path, text):
 
 @pytest.fixture
 def world(tmp_path):
-    """A temp PATH with a fake am, its script dir and a temp HOME."""
+    """A temp PATH with a fake unlit, its script dir and a temp HOME."""
     bindir = tmp_path / "bin"
     bindir.mkdir()
-    write_exec(bindir / "am", FAKE_AM)
-    amdir = tmp_path / "am"
+    write_exec(bindir / "unlit", FAKE_AM)
+    amdir = tmp_path / "unlit"
     amdir.mkdir()
     home = tmp_path / "home"
     home.mkdir()
@@ -183,7 +183,7 @@ def am_pid(world):
 
 
 def assert_gone(pid, within=5.0):
-    """The fake am process no longer exists (no orphaned `am logs`)."""
+    """The fake unlit process no longer exists (no orphaned `unlit logs`)."""
     end = time.monotonic() + within
     while time.monotonic() < end:
         try:
@@ -192,11 +192,11 @@ def assert_gone(pid, within=5.0):
             return
         time.sleep(0.05)
     os.kill(pid, signal.SIGKILL)
-    pytest.fail("am logs was left running after the helper exited")
+    pytest.fail("unlit logs was left running after the helper exited")
 
 
 def kill_am(world):
-    """SIGKILL the recorded fake am if it is still alive (test cleanup only)."""
+    """SIGKILL the recorded fake unlit if it is still alive (test cleanup only)."""
     pid_file = world["am"] / "pid"
     if not pid_file.exists():
         return
@@ -249,7 +249,7 @@ def test_lines_are_capture_copies():
     assert "/" + RUN + "/" + CARD + "/" + PHASE + ".1/" in agent()[0]["path"]
 
 
-# --- argv, Usage, am missing ------------------------------------------------------
+# --- argv, Usage, unlit missing ------------------------------------------------------
 
 @pytest.mark.parametrize("attempt, attempt_flags", [("0", []), ("2", ["--attempt", "2"])],
                          ids=["attempt-0", "attempt-2"])
@@ -305,7 +305,7 @@ def test_usage(world, args):
     assert code == 2
     assert lines == [error("Usage", USAGE)]
     assert out == [compact(error("Usage", USAGE))]
-    assert calls(world) == []  # am never spawned
+    assert calls(world) == []  # unlit never spawned
 
 
 def test_usage_before_am_lookup(world):
@@ -316,12 +316,12 @@ def test_usage_before_am_lookup(world):
     assert lines == [error("Usage", USAGE)]
 
 
-def test_am_missing(world):
+def test_unlit_missing(world):
     empty = world["tmp"] / "empty-bin"
     empty.mkdir()
     code, lines, _, _ = run_helper(world, PATH=str(empty))
     assert code == 0
-    assert lines == [error("AmMissing", "am is not installed.")]
+    assert lines == [error("UnlitMissing", "unlit is not installed.")]
 
 # --- passthrough --------------------------------------------------------------------
 
@@ -392,7 +392,7 @@ def test_each_line_flushed_while_am_runs(world):
         kill_am(world)
 
 
-def test_am_exit_zero_without_end_line(world):
+def test_unlit_exit_zero_without_end_line(world):
     hello, chunk, _ = agent()
     set_script(world, [step(hello), step(chunk)])
     code, lines, _, _ = run_helper(world)
@@ -403,7 +403,7 @@ def test_am_exit_zero_without_end_line(world):
 # --- refusal ------------------------------------------------------------------------
 
 def test_refusal_passes_through(world):
-    set_script(world, [step(refusal())], exit=3, stderr="am logs: refused\n")
+    set_script(world, [step(refusal())], exit=3, stderr="unlit logs: refused\n")
     code, lines, _, out = run_helper(world)
     assert code == 0
     assert lines == [refusal()]
@@ -436,16 +436,16 @@ def test_ok_object_after_a_printed_line_is_skipped(world):
     assert "runs-logs-follow: skipped 1 non-JSON lines" in err
 
 
-# --- how am ended ---------------------------------------------------------------------
+# --- how unlit ended ---------------------------------------------------------------------
 
-UNSUPPORTED = "usage: am logs ... error: unrecognized arguments: --follow"
+UNSUPPORTED = "usage: unlit logs ... error: unrecognized arguments: --follow"
 
 
 @pytest.mark.parametrize("stderr, message", [
-    (UNSUPPORTED + "\n", "am logs cannot follow (exit 2): " + UNSUPPORTED),
-    ("usage: am logs [-h] RUN CARD\n" + UNSUPPORTED + "\n\n",
-     "am logs cannot follow (exit 2): " + UNSUPPORTED),
-    ("", "am logs cannot follow (exit 2)."),
+    (UNSUPPORTED + "\n", "unlit logs cannot follow (exit 2): " + UNSUPPORTED),
+    ("usage: unlit logs [-h] RUN CARD\n" + UNSUPPORTED + "\n\n",
+     "unlit logs cannot follow (exit 2): " + UNSUPPORTED),
+    ("", "unlit logs cannot follow (exit 2)."),
 ], ids=["one-line", "last-non-empty-line", "empty-stderr"])
 def test_follow_unsupported(world, stderr, message):
     set_script(world, [], exit=2, stderr=stderr)
@@ -462,8 +462,8 @@ def test_exit_2_after_output_is_helper_error(world):
 
 
 @pytest.mark.parametrize("stderr, message", [
-    ("am logs: run left the projection\n", "am logs: run left the projection"),
-    ("", "am logs exited 3."),
+    ("unlit logs: run left the projection\n", "unlit logs: run left the projection"),
+    ("", "unlit logs exited 3."),
 ], ids=["stderr-line", "empty-stderr"])
 def test_stream_error(world, stderr, message):
     hello, chunk, _ = agent()
@@ -475,17 +475,17 @@ def test_stream_error(world, stderr, message):
 
 def test_chatty_stderr_never_blocks(world):
     hello, chunk, _ = agent()
-    noise = "warning: chatty\n" * 20000 + "am logs: disk vanished\n"  # ~320 KB, past a pipe buffer
+    noise = "warning: chatty\n" * 20000 + "unlit logs: disk vanished\n"  # ~320 KB, past a pipe buffer
     set_script(world, [step(hello), step(chunk)], exit=3, stderr=noise)
     code, lines, _, _ = run_helper(world, timeout=20)
     assert code == 0
-    assert lines == [hello, chunk, error("StreamError", "am logs: disk vanished")]
+    assert lines == [hello, chunk, error("StreamError", "unlit logs: disk vanished")]
 
 
 @pytest.mark.parametrize("steps, exit, stderr, message", [
-    ([], 3, "", "am logs exited 3."),
+    ([], 3, "", "unlit logs exited 3."),
     ([], 1, "boom\n", "boom"),
-    ([raw("noise")], 1, "", "am logs exited 1."),
+    ([raw("noise")], 1, "", "unlit logs exited 1."),
 ], ids=["exit-3-no-output", "exit-1-boom", "exit-1-after-skipped-line"])
 def test_helper_error(world, steps, exit, stderr, message):
     set_script(world, steps, exit=exit, stderr=stderr)
@@ -497,7 +497,7 @@ def test_helper_error(world, steps, exit, stderr, message):
 # --- schema ---------------------------------------------------------------------------
 
 def mismatch(value):
-    return error("SchemaMismatch", "am logs speaks schema " + json.dumps(value)
+    return error("SchemaMismatch", "unlit logs speaks schema " + json.dumps(value)
                  + "; this helper reads schema 1 or 2.")
 
 
@@ -512,7 +512,7 @@ def test_schema_mismatch_stops_am(world, schema):
     assert time.monotonic() - began < 5
     assert code == 0
     assert lines == [mismatch(None if schema is MISSING else schema)]
-    assert_gone(am_pid(world))  # am was stopped, not left streaming
+    assert_gone(am_pid(world))  # unlit was stopped, not left streaming
 
 
 def test_schema_mismatch_keeps_lines_already_printed(world):
@@ -536,7 +536,7 @@ def test_schema_2_accepted(world):
 # --- unexpected failure -----------------------------------------------------------------
 
 def test_unexpected_failure_is_helper_error(world):
-    write_exec(world["bin"] / "am", "#!/nonexistent/interpreter\n")  # found on PATH, cannot start
+    write_exec(world["bin"] / "unlit", "#!/nonexistent/interpreter\n")  # found on PATH, cannot start
     code, lines, err, _ = run_helper(world)
     assert code == 0
     assert len(lines) == 1, lines
@@ -554,7 +554,7 @@ def test_signal_stops_am_and_exits_zero(world, sig):
     set_script(world, [step(hello), pause(30)])
     p = start_helper(world)
     try:
-        assert read_lines(p, 1) == [hello]  # sync point: am is running, the helper is streaming
+        assert read_lines(p, 1) == [hello]  # sync point: unlit is running, the helper is streaming
         p.send_signal(sig)
         code = p.wait(timeout=10)
         rest, err = p.communicate(timeout=10)
@@ -593,7 +593,7 @@ def test_second_sigterm_while_stopping_still_stops_am(world):
     try:
         assert read_lines(p, 1) == [hello]
         p.send_signal(signal.SIGTERM)
-        time.sleep(0.5)  # the helper is now inside its 2 s wait for am
+        time.sleep(0.5)  # the helper is now inside its 2 s wait for unlit
         if p.poll() is None:
             p.send_signal(signal.SIGTERM)
         code = p.wait(timeout=10)
@@ -612,7 +612,7 @@ def test_closed_stdout_exits_zero(world):
     p = start_helper(world)
     try:
         assert read_lines(p, 1) == [hello]
-        p.stdout.close()  # the reader goes away while am keeps printing chunks
+        p.stdout.close()  # the reader goes away while unlit keeps printing chunks
         code = p.wait(timeout=10)
         err = p.stderr.read()
         assert code == 0, err

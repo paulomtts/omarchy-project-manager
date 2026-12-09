@@ -1,7 +1,7 @@
 """docs/architecture.md documents runs-history.py and board-titles.py; README.md's Runs bullet describes the
 run history and the run titles.
 
-The `core/backend/runs/` paragraph describes `runs-history.py`'s argv, its am calls, its page limit and its
+The `core/backend/runs/` paragraph describes `runs-history.py`'s argv, its unlit calls, its page limit and its
 output, and counts the helpers it covers. A line outside the `RunTitlesStore.qml` bullet states
 `board-titles.py`'s contract. README.md's Runs bullet names the Finished chip and its state and age rows,
 says age is the start time, describes Show older, and says an unreachable board is quiet until asked again;
@@ -42,7 +42,7 @@ def history_part():
 
 def test_backend_paragraph_documents_runs_history():
     part = history_part()
-    missing = [token for token in ["--before", "--status", "`more`", "am status"] if token not in part]
+    missing = [token for token in ["--before", "--status", "`more`", "unlit status"] if token not in part]
     if not re.search(r"--since(?![\w-])", part):
         missing.append("--since")
     assert missing == []
@@ -58,7 +58,7 @@ def test_backend_paragraph_states_the_history_limit_and_default():
 def test_backend_paragraph_counts_the_helpers_it_covers():
     text = runs_paragraph()
     assert "All three use" not in text
-    assert "They all use only documented `am` commands" in text
+    assert "They all use only documented `unlit` commands" in text
 
 
 def test_backend_paragraph_describes_no_global_history_keyset():
@@ -70,7 +70,7 @@ def test_architecture_documents_board_titles_contract():
     first, store = bullet("RunTitlesStore.qml")
     span = range(first, first + len(store.splitlines()))
     seconds = constant(TITLES, "TIMEOUT_SECONDS")
-    tokens = ["board-titles.py", "brd tree", "RootMissing", "BrdMissing", "BrdBadOutput", f"{seconds} s"]
+    tokens = ["board-titles.py", "unlit tree", "RootMissing", "UnlitMissing", "UnlitBadOutput", f"{seconds} s"]
     hits = [n for n, line in enumerate(DOC.read_text().splitlines(), 1)
             if n not in span and all(token in line for token in tokens)]
     assert len(hits) == 1, hits
@@ -107,7 +107,7 @@ def test_readme_says_age_is_the_start_time():
 
 def test_readme_describes_show_older():
     line = runs_bullet()
-    missing = [token for token in ["**Show older**", "Loading older runs…", "am status"] if token not in line]
+    missing = [token for token in ["**Show older**", "Loading older runs…", "unlit status"] if token not in line]
     assert missing == []
 
 

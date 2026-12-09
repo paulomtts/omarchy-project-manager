@@ -4,7 +4,7 @@ import "runGlyphs.js" as RunGlyphs
 import "../components" as UI
 import "../theme" as T
 
-// The toolbar's am run strip, beside MilestoneJobIndicator: one segment per
+// The toolbar's unlit run strip, beside MilestoneJobIndicator: one segment per
 // non-zero count, each the shared run glyph immediately followed by the count
 // (`⟳2 ⏸1 ‼1`), in the order running, parked, attention. Attention reads in
 // `urgent`; every state keeps its glyph, so colour is never the only signal.

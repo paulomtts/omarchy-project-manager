@@ -1,5 +1,5 @@
 // tests/helpers/tst_am_fixtures.qml
-// amFixtures.js: load(name) returns a fresh parse of tests/fixtures/am/<name>
+// amFixtures.js: load(name) returns a fresh parse of tests/fixtures/unlit/<name>
 // on every call and throws an Error whose message names <name> when the file
 // cannot be read or parsed. Needs QML_XHR_ALLOW_FILE_READ=1 (tests/run.sh).
 import QtQuick

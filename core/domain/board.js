@@ -3,7 +3,7 @@
 .import "results.js" as Results
 .import "compat.js" as Compat
 
-// Card shape, as returned by `brd tree`:
+// Card shape, as returned by `unlit tree`:
 // {id, title, description, status, blocked_by, created_at, updated_at, children}
 // indexTree() additionally injects `parentId` and `depth` onto every card it visits.
 
@@ -68,14 +68,14 @@ function statusColor(status, fallback) {
   return fallback
 }
 
-// brd has closed this card's work: merged or canceled (or archived, should brd
-// ever report it). The one list the screens gate am run marks on (a visibility
+// unlit has closed this card's work: merged or canceled (or archived, should unlit
+// ever report it). The one list the screens gate unlit run marks on (a visibility
 // rule only, never a run state) and Run detail dims its rows by.
 function isClosedStatus(status) {
   return status === "merged" || status === "canceled" || status === "archived"
 }
 
-// Depth in the brd hierarchy: milestone > story > subtask.
+// Depth in the unlit hierarchy: milestone > story > subtask.
 function kindLabel(depth) {
   if (typeof depth !== "number" || depth < 0) return "Card"
   if (depth === 0) return "Milestone"
@@ -83,7 +83,7 @@ function kindLabel(depth) {
   return "Subtask"
 }
 
-// brd derives "blocked" on top of a stored "todo"; the Board has no blocked
+// unlit derives "blocked" on top of a stored "todo"; the Board has no blocked
 // section, so such a card lives in Todo.
 function effectiveStatus(card) {
   if (!card || card.status === "blocked") return "todo"
@@ -101,7 +101,7 @@ function boardOrder(roots, statuses) {
   return out
 }
 
-// Issue shape, as returned by `brd issue list`:
+// Issue shape, as returned by `unlit issue list`:
 // {id, kind: "issue", title, body, status: "open"|"closed", close_reason, blocks, ...}
 // A card's blocked_by may name an issue; closing it unblocks the card but the
 // id stays in blocked_by. Returns id -> {id, title, status}, all a blocker
@@ -131,7 +131,7 @@ function openIssueCount(card, issueMap) {
   return count
 }
 
-// The badge a card blocked by an open issue carries. Only a card brd itself
+// The badge a card blocked by an open issue carries. Only a card unlit itself
 // reports as blocked is flagged -- one whose blockers are all resolved is not.
 function openIssueLabel(card, issueMap) {
   if (!card || card.status !== "blocked") return ""

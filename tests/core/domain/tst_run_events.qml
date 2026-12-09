@@ -5,7 +5,7 @@ import "../../../core/domain/runEvents.js" as RE
 import "../../../core/domain/runs.js" as Runs
 import "../../helpers/amFixtures.js" as F
 
-// eventRow's input comes from tests/fixtures/am/events.json (am 0.2.0, run
+// eventRow's input comes from tests/fixtures/unlit/events.json (unlit 0.2.0, run
 // 20261008T143807Z-63060df3) via events().
 TestCase {
   name: "DomainRunEvents"
@@ -359,7 +359,7 @@ TestCase {
   }
 
   function test_unknown_keys_and_no_cost() {
-    // synthetic: the fixture's ok attempt with keys am no longer writes
+    // synthetic: the fixture's ok attempt with keys unlit no longer writes
     var e = events()[22]
     e.payload.cost = 0.12
     e.payload.tokens = 3400

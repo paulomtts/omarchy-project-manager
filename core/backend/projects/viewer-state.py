@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Remembers which brd project the panel was last showing, each project's run
+"""Remembers which unlit project the panel was last showing, each project's run
 settings, and the viewer-wide global settings.
 
     viewer-state.py get

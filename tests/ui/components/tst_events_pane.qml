@@ -372,7 +372,7 @@ TestCase {
   }
 
   function test_the_raw_message_is_one_click_away() {
-    var pane = make({ rows: mixedRows(), status: "error", errorMessage: "am events: exit 3: bad journal" })
+    var pane = make({ rows: mixedRows(), status: "error", errorMessage: "unlit events: exit 3: bad journal" })
     var toggle = H.find(pane, "eventsErrorToggle")
     var message = H.find(pane, "eventsErrorMessage")
     compare(toggle.visible, true)
@@ -380,7 +380,7 @@ TestCase {
     compare(message.visible, false, "hidden at first")
     mouseClick(toggle)
     compare(message.visible, true)
-    compare(message.text, "am events: exit 3: bad journal")
+    compare(message.text, "unlit events: exit 3: bad journal")
     compare(message.textFormat, Text.PlainText)
     compare(message.wrapMode, Text.WordWrap)
     compare(toggle.text, "Hide")

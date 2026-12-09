@@ -1,27 +1,27 @@
 #!/usr/bin/env python3
 """Print an alert when a run of a registered project escalates, from
-`am watch --all --follow --from-now`, or dies, from `am runs --repo-dir R`.
+`unlit watch --all --follow --from-now`, or dies, from `unlit runs --repo-dir R`.
 
     runs-alerts.py
 
-Takes no argument; any argument is a Usage error (exit 2) and neither am nor
-brd is looked up or run. Long-lived. Looks up `am` (AmMissing when it is not on
+Takes no argument; any argument is a Usage error (exit 2) and neither unlit nor
+unlit is looked up or run. Long-lived. Looks up `unlit` (UnlitMissing when it is not on
 PATH), reads the registry, reads each registered root once in the registry's
-order (the seed), then spawns `am watch --all --follow --from-now`; every am
-and brd command is an argv list, never a shell. Prints one JSON object per
+order (the seed), then spawns `unlit watch --all --follow --from-now`; every unlit
+and unlit command is an argv list, never a shell. Prints one JSON object per
 line, flushed at once:
   {"alert": {"run_id": R, "root": P, "project": N, "state": "escalated"}}
       for each transition into escalated of a run whose last repo_dir names
-      (realpath) a registered root; P is that root as brd printed it, N its
+      (realpath) a registered root; P is that root as unlit printed it, N its
       project name.
   {"alert": {"run_id": R, "root": P, "project": N, "state": "dead"}}
       when a read finds an armed tracked run started with a lease that is not
       live; the run is disarmed until a read finds it started with a live
       lease. P and N are those of the root it was first tracked under.
   {"ok": false, "error": {"type", "message"}}
-      then exit 1, with type SchemaMismatch, CorruptJournal (am exited 3),
-      HelperError or AmMissing (Usage exits 2). An am refusal envelope is
-      re-emitted unchanged when am exits other than 3, or when its type is
+      then exit 1, with type SchemaMismatch, CorruptJournal (unlit exited 3),
+      HelperError or UnlitMissing (Usage exits 2). An unlit refusal envelope is
+      re-emitted unchanged when unlit exits other than 3, or when its type is
       StoreBusyError.
 Every hello line (event "watch") must carry an integer schema of 1 or 2, else
 SchemaMismatch. A run_upsert (non-empty string run_id, object payload) after
@@ -30,29 +30,29 @@ last repo_dir (payload.repo_dir, when a non-empty string). A transition into
 escalated is a run_upsert whose payload.status is "escalated" while the run's
 last status before it was anything else, or none. Every other line is ignored.
 The registry maps realpath(root_path) to (root_path, name) for each entry of
-`brd projects` with a non-empty string root_path and a string name, the first
+`unlit projects` with a non-empty string root_path and a string name, the first
 entry winning. It is read at start and again when a transition names a
-repo_dir it does not hold; a successful read replaces it, a failed one (brd
+repo_dir it does not hold; a successful read replaces it, a failed one (unlit
 missing, non-zero exit, a 30 s timeout, any other output) keeps it and prints
 nothing.
-A read of root R is `am runs --repo-dir R`, R as brd printed it, bounded by
-60 s; am's ok:false envelope, any other output, a malformed run list, a
-timeout or am failing to start is a failed read, which prints nothing and
+A read of root R is `unlit runs --repo-dir R`, R as unlit printed it, bounded by
+60 s; unlit's ok:false envelope, any other output, a malformed run list, a
+timeout or unlit failing to start is a failed read, which prints nothing and
 changes nothing. A lease is live when it is an object whose live is the JSON
 true. Tracked runs are the runs last seen started. The seed tracks every
 started row of each root it reads, armed when its lease is live, and prints
 nothing. While a run is tracked, a poll is due 60 s after the latest of the
 seed, the previous poll and the tracked set becoming non-empty, checked after
-every am line and every 1 s idle wake; it reads each root holding a tracked
+every unlit line and every 1 s idle wake; it reads each root holding a tracked
 run, in registry order. A read of R arms each run tracked under R whose row is
 started with a live lease, alerts dead (when armed) a started row whose lease
 is not live, drops a run whose row has any other status or is absent, and
 tracks an untracked started row without alerting. A run_upsert whose status is
 "started" tracks, armed, a run not yet tracked whose last repo_dir is
 registered; any other status string drops the run. No run tracked, no read.
-am exiting 0, SIGINT, SIGTERM or a closed stdout end the helper with exit 0,
-an `am runs` read in progress included (that am is killed and reaped). Only
-the `am` and `brd` commands are used; am's database and on-disk layout are
+unlit exiting 0, SIGINT, SIGTERM or a closed stdout end the helper with exit 0,
+an `unlit runs` read in progress included (that unlit is killed and reaped). Only
+the `unlit` and `unlit` commands are used; unlit's database and on-disk layout are
 never read.
 """
 import json
@@ -71,7 +71,7 @@ from common.json_line import emit  # noqa: E402
 
 USAGE = "usage: runs-alerts.py"
 IDLE_POLL = 1.0  # seconds; the longest the main loop blocks with nothing pending
-BRD_TIMEOUT = 30  # seconds; the longest one `brd projects` may take
+BRD_TIMEOUT = 30  # seconds; the longest one `unlit projects` may take
 POLL_EVERY = 60  # seconds between lease polls while a run is tracked
 EOF = object()
 
@@ -103,7 +103,7 @@ def check_hello(hello):
     """Raises SchemaMismatch unless the hello line's schema is the integer 1 or 2."""
     schema = hello.get("schema")
     if not (type(schema) is int and schema in (1, 2)):
-        raise SchemaMismatch("am watch speaks schema " + json.dumps(schema)
+        raise SchemaMismatch("unlit watch speaks schema " + json.dumps(schema)
                              + "; this helper reads schema 1 or 2.")
 
 
@@ -116,15 +116,15 @@ def real(path):
 
 
 def read_registry():
-    """The registry from `brd projects`: realpath(root_path) -> (root_path,
+    """The registry from `unlit projects`: realpath(root_path) -> (root_path,
     name) for each entry that is an object with a non-empty string root_path
     realpath can take and a string name, the first entry winning. None when
     the read fails."""
-    brd = shutil.which("brd")
-    if brd is None:
+    unlit = shutil.which("unlit")
+    if unlit is None:
         return None
     try:
-        done = subprocess.run([brd, "projects"], stdin=subprocess.DEVNULL,
+        done = subprocess.run([unlit, "projects"], stdin=subprocess.DEVNULL,
                               capture_output=True, text=True, encoding="utf-8",
                               errors="replace", timeout=BRD_TIMEOUT)
     except (subprocess.TimeoutExpired, OSError):
@@ -173,19 +173,19 @@ class Tracker:
     under (registry key, root_path, name) and armed or not, and when the next
     lease poll is due. `clock` is its only time source; it never sleeps."""
 
-    def __init__(self, am, clock=time.monotonic):
-        self.am = am
+    def __init__(self, unlit, clock=time.monotonic):
+        self.unlit = unlit
         self.clock = clock
         self.runs = {}  # run id -> {"key", "root", "name", "armed"}
         self.order = []  # registry keys, in the registry's order
         self.since = None  # when the poll interval last restarted
 
     def read(self, root):
-        """The run list of one `am runs --repo-dir root`, or None when the read
-        fails (am's ok:false envelope, other output, a malformed run list, a
-        timeout, am failing to start)."""
+        """The run list of one `unlit runs --repo-dir root`, or None when the read
+        fails (unlit's ok:false envelope, other output, a malformed run list, a
+        timeout, unlit failing to start)."""
         try:
-            return run_list(call_am(self.am, ["runs", "--repo-dir", root], AM_TIMEOUT))
+            return run_list(call_am(self.unlit, ["runs", "--repo-dir", root], AM_TIMEOUT))
         except (AmFailure, subprocess.TimeoutExpired, OSError, ValueError):
             return None
 
@@ -306,27 +306,27 @@ class Watcher:
                            "state": "escalated"}})
 
 
-def spawn(am):
-    return subprocess.Popen([am, "watch", "--all", "--follow", "--from-now"],
+def spawn(unlit):
+    return subprocess.Popen([unlit, "watch", "--all", "--follow", "--from-now"],
                             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                             stderr=subprocess.PIPE, text=True, encoding="utf-8",
                             errors="replace")
 
 
 def pump(stream, sink):
-    """Reader thread: every line am prints, then EOF."""
+    """Reader thread: every line unlit prints, then EOF."""
     for raw in stream:
         sink.put(raw)
     sink.put(EOF)
 
 
 def collect(stream, parts):
-    """Reader thread: am's whole stderr, so a chatty am never blocks on a full pipe."""
+    """Reader thread: unlit's whole stderr, so a chatty unlit never blocks on a full pipe."""
     parts.append(stream.read())
 
 
 def stop(proc):
-    """Terminate am if it is still running, and reap it."""
+    """Terminate unlit if it is still running, and reap it."""
     if proc.poll() is None:
         proc.terminate()
         try:
@@ -337,10 +337,10 @@ def stop(proc):
 
 
 def stream(lines, watcher):
-    """Read am's stream until it ends, line by line as it arrives, giving the
+    """Read unlit's stream until it ends, line by line as it arrives, giving the
     tracker its "poll if due" call before each line and on each idle wake.
     Every hello line (event "watch") is checked; each run_upsert after the
-    first hello goes to `watcher`; every other line is ignored. Returns am's
+    first hello goes to `watcher`; every other line is ignored. Returns unlit's
     refusal envelope (the last line with an "ok" key) if it printed one, else
     None. Raises SchemaMismatch."""
     refusal, greeted = None, False
@@ -371,33 +371,33 @@ def stream(lines, watcher):
 
 
 def finish(code, refusal, stderr):
-    """Print the last line, if any, for how am ended; return the helper's exit code."""
+    """Print the last line, if any, for how unlit ended; return the helper's exit code."""
     if refusal is not None:
         error = refusal.get("error")
         if code != 3 or (isinstance(error, dict) and error.get("type") == "StoreBusyError"):
             return say(refusal, 1)
         message = error.get("message") if isinstance(error, dict) else None
         if not (isinstance(message, str) and message):
-            message = stderr or "am watch refused with exit 3."
+            message = stderr or "unlit watch refused with exit 3."
         return failure("CorruptJournal", message)
     if code == 0:
         return 0
     if code == 3:
-        return failure("CorruptJournal", stderr or "am watch exited 3.")
-    return failure("HelperError", stderr or "am watch exited " + str(code) + ".")
+        return failure("CorruptJournal", stderr or "unlit watch exited 3.")
+    return failure("HelperError", stderr or "unlit watch exited " + str(code) + ".")
 
 
 def main(argv):
     if argv:
         return failure("Usage", USAGE, 2)
-    am = shutil.which("am")
-    if am is None:
-        return failure("AmMissing", "am is not installed.")
+    unlit = shutil.which("unlit")
+    if unlit is None:
+        return failure("UnlitMissing", "unlit is not installed.")
     registry = read_registry() or {}
-    tracker = Tracker(am)
+    tracker = Tracker(unlit)
     tracker.seed(registry)
     watcher = Watcher(registry, tracker)
-    proc = spawn(am)
+    proc = spawn(unlit)
     lines, err = queue.Queue(), []
     threading.Thread(target=pump, args=(proc.stdout, lines), daemon=True).start()
     err_reader = threading.Thread(target=collect, args=(proc.stderr, err), daemon=True)
@@ -410,7 +410,7 @@ def main(argv):
         code = proc.wait()
         err_reader.join(timeout=2)
     finally:
-        stop(proc)  # no-op once am has exited; terminates it on every other path
+        stop(proc)  # no-op once unlit has exited; terminates it on every other path
     return finish(code, refusal, "".join(err).strip())
 
 
@@ -426,7 +426,7 @@ def quiet_exit():
 
 def guarded(argv):
     """SIGINT, SIGTERM and a closed stdout end the helper quietly with exit 0
-    (main's finally has already stopped am). Any other unexpected exception
+    (main's finally has already stopped unlit). Any other unexpected exception
     still ends with one HelperError line."""
     signal.signal(signal.SIGTERM, on_signal)
     signal.signal(signal.SIGINT, on_signal)  # explicit: SIGINT may be inherited as ignored

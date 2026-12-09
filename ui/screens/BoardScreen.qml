@@ -23,9 +23,9 @@ Column {
   visible: screen.app.nav.viewMode === "board" && !!screen.app.projects.selectedProject
   spacing: Style.space(10)
 
-  // ---- am run marks (5.3): read from the run store through `app`, never from
-  // brd status. A merged or canceled card (or archived, should brd ever report
-  // it) draws none -- a visibility rule only -- and no card draws any while am
+  // ---- unlit run marks (5.3): read from the run store through `app`, never from
+  // unlit status. A merged or canceled card (or archived, should unlit ever report
+  // it) draws none -- a visibility rule only -- and no card draws any while unlit
   // is not installed.
   readonly property bool amMissing: screen.app.runs.amStatus === "missing"
 
@@ -145,7 +145,7 @@ Column {
         }
       }
 
-      // A milestone's or story's am run rollup, under its title; hides itself
+      // A milestone's or story's unlit run rollup, under its title; hides itself
       // without one, and a subtask has none.
       UI.RunRollupBar {
         Layout.fillWidth: true

@@ -12,13 +12,13 @@ UNCHANGED = {
     "name": "Omarchy Project Manager",
     "author": "paulomtts",
     "license": "MIT",
-    "description": "Per-project board, milestone graph, documents and Claude memories for brd projects, right from the bar.",
+    "description": "Per-project board, milestone graph, documents and Claude memories for unlit projects, right from the bar.",
     "activation": "on-demand",
     "barWidget": {
         "displayName": "Project Manager",
         "description": "One bar icon and one panel: pick a project in the sidebar, then browse its board, milestone graph, documents or Claude memories.",
         "category": "Productivity",
-        "aliases": ["project manager", "brd", "board", "memories"],
+        "aliases": ["project manager", "unlit", "board", "memories"],
         "allowMultiple": False,
     },
 }

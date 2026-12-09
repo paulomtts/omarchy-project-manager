@@ -575,12 +575,12 @@ TestCase {
   function test_an_error_only_header_also_says_titles_unavailable() {
     var s = make([tagged(run("run-a-live0001", "started", true, {}), "/home/u/a", "alpha")]); if (!s) return
     s.runs.projectRoots = [{ root: "/home/u/a", name: "alpha" }, { root: "/home/u/b", name: "beta" }]
-    s.runs.projectErrors = { "/home/u/b": "AmFailed: boom" }
+    s.runs.projectErrors = { "/home/u/b": "UnlitFailed: boom" }
     s.titles.titleStatus = { "/home/u/b": "unreachable" }
     wait(20)
     compare(H.find(s.screen, "runGroupName1").text, "beta")
     compare(H.find(s.screen, "runGroupTitles1").visible, true)
-    compare(H.find(s.screen, "runGroupError1").text, "AmFailed: boom", "the error still shows")
+    compare(H.find(s.screen, "runGroupError1").text, "UnlitFailed: boom", "the error still shows")
     compare(H.find(s.screen, "runGroupTitles0").visible, false)
   }
 
@@ -705,8 +705,8 @@ TestCase {
     }
     s.runs.amStatus = "missing"
     wait(20)
-    compare(shown(s, "runStateChips"), false, "am missing")
-    compare(shown(s, "runAgeChips"), false, "am missing")
+    compare(shown(s, "runStateChips"), false, "unlit missing")
+    compare(shown(s, "runAgeChips"), false, "unlit missing")
   }
 
   function test_the_state_row_reads_and_toggles_the_finished_state() {
@@ -773,7 +773,7 @@ TestCase {
     var groups = Runs.groupByProject(a.concat(b, loose))
     var runs = Runs.displayOrder(groups)
     var roots = [{ root: "/home/u/a", name: "alpha" }, { root: "/home/u/b", name: "beta" }, { root: "/home/u/c", name: "gamma" }]
-    var errors = { "/home/u/c": "AmFailed: c" }
+    var errors = { "/home/u/c": "UnlitFailed: c" }
     var byProject = { "/home/u/a": a, "/home/u/b/": b, "/home/u/c": c, "": doneRuns(10, "", "", "x") }
     var history = { "/home/u/b/": page({ more: true }) }
     compare(shape(s.screen.entriesOf(groups, runs, roots, errors, "", {}, byProject, history, true)),
@@ -896,7 +896,7 @@ TestCase {
     verify(H.find(s.screen, "runsShowOlder0"), "back under All, with no new snapshot")
     s.runs.amStatus = "missing"
     wait(20)
-    compare(H.find(s.screen, "runsShowOlder0"), null, "am missing")
+    compare(H.find(s.screen, "runsShowOlder0"), null, "unlit missing")
     s.runs.amStatus = "ok"
     wait(20)
     verify(H.find(s.screen, "runsShowOlder0"))
@@ -996,7 +996,7 @@ TestCase {
     var a = [tagged(run("run-a-done0001", "done", null, {}), "/home/u/a", "alpha")]
     var s = make(a); if (!s) return
     s.runs.runsByProject = { "/home/u/a": a }
-    s.history.historyByProject = { "/home/u/a": page({ more: false, error: "am failed" }) }
+    s.history.historyByProject = { "/home/u/a": page({ more: false, error: "unlit failed" }) }
     wait(20)
     var button = H.find(s.screen, "runsShowOlder0")
     verify(button, "a failed page keeps the button even with more false")
@@ -1004,7 +1004,7 @@ TestCase {
     compare(button.enabled, true)
     var line = H.find(s.screen, "runsShowOlderError0")
     compare(line.visible, true)
-    compare(line.text, "am failed")
+    compare(line.text, "unlit failed")
     verify(Qt.colorEqual(line.color, s.screen.theme.urgent), "drawn urgent")
     compare(line.wrapMode, Text.WordWrap)
     verify(topOf(s, "runsShowOlder0") < topOf(s, "runsShowOlderError0"), "under the button")
@@ -1161,7 +1161,7 @@ TestCase {
     wait(20)
     compare(shown(s, "runGroup0"), false)
     compare(shown(s, "runsProjectError"), false)
-    compare(H.find(s.screen, "runsMessage").text, "am is not installed or not on PATH")
+    compare(H.find(s.screen, "runsMessage").text, "unlit is not installed or not on PATH")
   }
 
   // Review Focus 1.
@@ -1207,11 +1207,11 @@ TestCase {
 
   function test_a_failed_group_shows_its_error_under_its_header() {
     var s = make(twoProjects()); if (!s) return
-    s.runs.projectErrors = { "/home/u/b/": "AmTimeout: am status timed out." }
+    s.runs.projectErrors = { "/home/u/b/": "UnlitTimeout: unlit status timed out." }
     wait(20)
     var line = H.find(s.screen, "runGroupError1")
     compare(line.visible, true)
-    compare(line.text, "AmTimeout: am status timed out.")
+    compare(line.text, "UnlitTimeout: unlit status timed out.")
     verify(Qt.colorEqual(line.color, s.screen.theme.urgent), "drawn urgent")
     compare(line.wrapMode, Text.WordWrap)
     compare(H.find(s.screen, "runGroupError0").visible, false, "alpha did not fail")
@@ -1222,11 +1222,11 @@ TestCase {
   function test_a_failed_project_with_nothing_listed_still_shows_its_error() {
     var s = make([tagged(run("run-a-live0001", "started", true, {}), "/home/u/a", "alpha")]); if (!s) return
     s.runs.projectRoots = [{ root: "/home/u/a", name: "alpha" }, { root: "/home/u/b", name: "beta" }]
-    s.runs.projectErrors = { "/home/u/b": "AmFailed: boom", "/home/u/zzz": "AmFailed: not registered" }
+    s.runs.projectErrors = { "/home/u/b": "UnlitFailed: boom", "/home/u/zzz": "UnlitFailed: not registered" }
     compare(H.find(s.screen, "runGroupName0").text, "alpha")
     compare(H.find(s.screen, "runGroupName1").text, "beta")
     compare(H.find(s.screen, "runGroupCounts1").visible, false, "no counts")
-    compare(H.find(s.screen, "runGroupError1").text, "AmFailed: boom")
+    compare(H.find(s.screen, "runGroupError1").text, "UnlitFailed: boom")
     compare(H.find(s.screen, "runGroupError1").visible, true)
     compare(H.find(s.screen, "runGroup2"), null, "an error for an unregistered root shows nothing")
     compare(s.runs.filteredRuns.length, 1, "the extra header adds no run")
@@ -1237,7 +1237,7 @@ TestCase {
     compare(s.runs.filteredRuns.length, 0)
     compare(H.find(s.screen, "runsMessage").text, "No Parked runs.")
     compare(H.find(s.screen, "runGroupName0").text, "beta", "beta's runs are all filtered out; its error still shows")
-    compare(H.find(s.screen, "runGroupError0").text, "AmFailed: boom")
+    compare(H.find(s.screen, "runGroupError0").text, "UnlitFailed: boom")
     compare(H.find(s.screen, "runGroup1"), null, "alpha did not fail")
   }
 
@@ -1248,35 +1248,35 @@ TestCase {
     compare(H.find(s.screen, "runRowId0").text, "zeta")
     compare(H.find(s.screen, "runRow1"), null)
     compare(shown(s, "runsProjectError"), false)
-    s.runs.projectErrors = { "/home/u/b/": "AmTimeout: am status timed out." }
+    s.runs.projectErrors = { "/home/u/b/": "UnlitTimeout: unlit status timed out." }
     wait(20)
     var line = H.find(s.screen, "runsProjectError")
     compare(line.visible, true)
-    compare(line.text, "AmTimeout: am status timed out.")
+    compare(line.text, "UnlitTimeout: unlit status timed out.")
     verify(Qt.colorEqual(line.color, s.screen.theme.urgent))
     compare(line.wrapMode, Text.WordWrap)
     verify(topOf(s, "runsProjectError") < topOf(s, "runRow0"), "above the first row")
     compare(H.find(s.screen, "runGroup0"), null, "still no header")
     s.runs.projectFilter = ""
     compare(shown(s, "runsProjectError"), false, "only under a project filter")
-    compare(H.find(s.screen, "runGroupError1").text, "AmTimeout: am status timed out.")
+    compare(H.find(s.screen, "runGroupError1").text, "UnlitTimeout: unlit status timed out.")
     s.runs.amStatus = "missing"
     wait(20)
     compare(shown(s, "runGroup0"), false)
     compare(shown(s, "runGroup1"), false)
     s.runs.projectFilter = "/home/u/b"
-    compare(shown(s, "runsProjectError"), false, "am missing hides it too")
+    compare(shown(s, "runsProjectError"), false, "unlit missing hides it too")
   }
 
   // Review Focus 4.
   function test_malformed_errors_and_registry_entries_show_nothing_and_do_not_throw() {
     var s = make(twoProjects()); if (!s) return
     s.runs.projectRoots = [null, "x", { root: 7 }, { root: "/home/u/c", name: 3 }, { root: "/home/u/a", name: "alpha" }]
-    s.runs.projectErrors = { "/home/u/b": null, "/home/u/a": 42, "/home/u/c": "AmFailed: c" }
+    s.runs.projectErrors = { "/home/u/b": null, "/home/u/a": 42, "/home/u/c": "UnlitFailed: c" }
     compare(H.find(s.screen, "runGroupError0").visible, false, "a non-string error is no error")
     compare(H.find(s.screen, "runGroupError1").visible, false)
     compare(H.find(s.screen, "runGroupName2").text, "/home/u/c", "a non-string name falls back to the root")
-    compare(H.find(s.screen, "runGroupError2").text, "AmFailed: c")
+    compare(H.find(s.screen, "runGroupError2").text, "UnlitFailed: c")
     compare(H.find(s.screen, "runGroup3"), null)
     s.runs.projectErrors = null
     compare(H.find(s.screen, "runGroupError0").visible, false)
@@ -1289,7 +1289,7 @@ TestCase {
   function test_a_root_registered_twice_gets_one_failed_header() {
     var s = make([]); if (!s) return
     s.runs.projectRoots = [{ root: "/home/u/b", name: "beta" }, { root: "/home/u/b/", name: "beta again" }]
-    s.runs.projectErrors = { "/home/u/b": "AmFailed: boom" }
+    s.runs.projectErrors = { "/home/u/b": "UnlitFailed: boom" }
     compare(H.find(s.screen, "runGroupName0").text, "beta", "the first registration's name")
     compare(H.find(s.screen, "runGroup1"), null)
     compare(H.find(s.screen, "runsMessage").text, "No runs yet.", "the status line still speaks about runs")
@@ -1326,11 +1326,11 @@ TestCase {
     var s = make(sample()); if (!s) return
     s.runs.stale = true
     s.runs.watchWarning = "CorruptJournal: bad"
-    s.runs.lastError = "AmMissing: am is not installed."
+    s.runs.lastError = "UnlitMissing: unlit is not installed."
     s.runs.amStatus = "missing"
     wait(20)
     var msg = H.find(s.screen, "runsMessage")
-    compare(msg.text, "am is not installed or not on PATH")
+    compare(msg.text, "unlit is not installed or not on PATH")
     compare(msg.visible, true)
     compare(H.find(s.screen, "runChips").visible, false)
     compare(H.find(s.screen, "runRow0"), null, "no rows even before the store empties them")
@@ -1345,10 +1345,10 @@ TestCase {
   function test_the_footer_says_whether_the_runs_are_watched() {
     var s = make(sample()); if (!s) return
     var footer = H.find(s.screen, "runsFooter")
-    compare(footer.text, "am · watching")
+    compare(footer.text, "unlit · watching")
     compare(footer.visible, true)
     s.runs.watching = false
-    compare(footer.text, "am · not watching")
+    compare(footer.text, "unlit · not watching")
     compare(footer.visible, true)
   }
 
@@ -1367,15 +1367,15 @@ TestCase {
     compare(s.titles.refreshCalls, 2, "once per click")
     s.runs.amStatus = "missing"
     wait(20)
-    compare(H.find(s.screen, "runsRefreshTitles").visible, false, "hidden while am is missing")
+    compare(H.find(s.screen, "runsRefreshTitles").visible, false, "hidden while unlit is missing")
     compare(H.find(s.screen, "runsNotifyRow").visible, true, "the notify switch still shows")
   }
 
   function test_an_error_shows_the_last_error_in_the_footer_and_keeps_the_rows() {
     var s = make(sample()); if (!s) return
     s.runs.amStatus = "error"
-    s.runs.lastError = "AmBadOutput: am status did not print JSON (exit 3)."
-    compare(H.find(s.screen, "runsFooter").text, "AmBadOutput: am status did not print JSON (exit 3).")
+    s.runs.lastError = "UnlitBadOutput: unlit status did not print JSON (exit 3)."
+    compare(H.find(s.screen, "runsFooter").text, "UnlitBadOutput: unlit status did not print JSON (exit 3).")
     verify(H.find(s.screen, "runRow0"), "the last good runs stay")
   }
 
@@ -1421,9 +1421,9 @@ TestCase {
     var footer = H.find(s.screen, "runsFooter")
     s.runs.amVersion = "0.1.0"
     s.runs.amSchema = 1
-    compare(footer.text, "am 0.1.0 · schema 1 · watching")
+    compare(footer.text, "unlit 0.1.0 · schema 1 · watching")
     s.runs.watching = false
-    compare(footer.text, "am 0.1.0 · schema 1 · not watching")
+    compare(footer.text, "unlit 0.1.0 · schema 1 · not watching")
   }
 
   function test_the_footer_names_schema_2_from_the_hello() {
@@ -1431,19 +1431,19 @@ TestCase {
     var footer = H.find(s.screen, "runsFooter")
     s.runs.amVersion = "0.2.0"
     s.runs.amSchema = 2
-    compare(footer.text, "am 0.2.0 · schema 2 · watching")
+    compare(footer.text, "unlit 0.2.0 · schema 2 · watching")
   }
 
   function test_the_footer_without_a_hello_names_no_schema() {
     var s = make(sample()); if (!s) return
     var footer = H.find(s.screen, "runsFooter")
-    compare(footer.text, "am · watching")
+    compare(footer.text, "unlit · watching")
     s.runs.amSchema = 1
     s.runs.amVersion = "0.1.0"
-    compare(footer.text, "am 0.1.0 · schema 1 · watching", "a hello arrives")
+    compare(footer.text, "unlit 0.1.0 · schema 1 · watching", "a hello arrives")
     s.runs.amSchema = 0
     s.runs.amVersion = ""
-    compare(footer.text, "am · watching", "the hello is forgotten")
+    compare(footer.text, "unlit · watching", "the hello is forgotten")
   }
 
   function test_the_footer_leaves_out_an_unknown_version() {
@@ -1451,16 +1451,16 @@ TestCase {
     var footer = H.find(s.screen, "runsFooter")
     s.runs.amSchema = 2
     s.runs.amVersion = ""
-    compare(footer.text, "am · schema 2 · watching")
+    compare(footer.text, "unlit · schema 2 · watching")
   }
 
   function test_the_footer_shows_no_version_without_a_schema() {
     var s = make(sample()); if (!s) return
     var footer = H.find(s.screen, "runsFooter")
     s.runs.amVersion = "0.1.0"
-    compare(footer.text, "am · watching")
+    compare(footer.text, "unlit · watching")
     s.runs.watching = false
-    compare(footer.text, "am · not watching")
+    compare(footer.text, "unlit · not watching")
   }
 
   function test_flash_and_error_still_win_over_the_announced_hello() {
@@ -1469,18 +1469,18 @@ TestCase {
     s.runs.amSchema = 2
     s.runs.amVersion = "0.2.0"
     s.control.flashText = "The run has finished"
-    compare(footer.text, "The run has finished", "the flash alone, with no am prefix")
+    compare(footer.text, "The run has finished", "the flash alone, with no unlit prefix")
     s.control.flashText = ""
-    compare(footer.text, "am 0.2.0 · schema 2 · watching")
+    compare(footer.text, "unlit 0.2.0 · schema 2 · watching")
     s.runs.amStatus = "error"
-    s.runs.lastError = "AmFailed: boom"
-    compare(footer.text, "AmFailed: boom", "the error alone, with no am prefix")
+    s.runs.lastError = "UnlitFailed: boom"
+    compare(footer.text, "UnlitFailed: boom", "the error alone, with no unlit prefix")
     s.control.flashText = "The run is still running"
     compare(footer.text, "The run is still running", "the flash wins over the error line")
     s.control.flashText = ""
-    compare(footer.text, "AmFailed: boom")
+    compare(footer.text, "UnlitFailed: boom")
     s.runs.amStatus = "ok"
-    compare(footer.text, "am 0.2.0 · schema 2 · watching")
+    compare(footer.text, "unlit 0.2.0 · schema 2 · watching")
   }
 
   function test_the_hello_does_not_unhide_the_footer() {
@@ -1491,7 +1491,7 @@ TestCase {
     compare(footer.visible, true)
     s.runs.amStatus = "missing"
     wait(20)
-    compare(footer.visible, false, "am is missing")
+    compare(footer.visible, false, "unlit is missing")
     s.runs.amStatus = "schema"
     wait(20)
     compare(footer.visible, false, "the schema banner shows")
@@ -1502,12 +1502,12 @@ TestCase {
     var s = make(sample()); if (!s) return
     var footer = H.find(s.screen, "runsFooter")
     s.runs.amStatus = "error"
-    s.runs.lastError = "AmFailed: boom"
+    s.runs.lastError = "UnlitFailed: boom"
     s.runs.amSchema = 1
     s.runs.amVersion = "0.1.0"
-    compare(footer.text, "AmFailed: boom")
+    compare(footer.text, "UnlitFailed: boom")
     s.runs.amStatus = "ok"
-    compare(footer.text, "am 0.1.0 · schema 1 · watching")
+    compare(footer.text, "unlit 0.1.0 · schema 1 · watching")
   }
 
   // Review Focus 2.
@@ -1522,7 +1522,7 @@ TestCase {
     s.runs.watching = false
     compare(footer.text, "The run has finished")
     s.control.flashText = ""
-    compare(footer.text, "am · not watching")
+    compare(footer.text, "unlit · not watching")
   }
 
   // Review Focus 3.
@@ -1537,7 +1537,7 @@ TestCase {
     s.runs.amStatus = "ok"
     wait(20)
     compare(footer.visible, true)
-    compare(footer.text, "am 0.2.0 · schema 2 · watching")
+    compare(footer.text, "unlit 0.2.0 · schema 2 · watching")
   }
 
   // Review Focus 4.
@@ -1546,7 +1546,7 @@ TestCase {
     var footer = H.find(s.screen, "runsFooter")
     s.runs.amSchema = 10
     s.runs.amVersion = "1.0.0"
-    compare(footer.text, "am 1.0.0 · schema 10 · watching")
+    compare(footer.text, "unlit 1.0.0 · schema 10 · watching")
   }
 
   // Review Focus 5.
@@ -1555,7 +1555,7 @@ TestCase {
     var footer = H.find(s.screen, "runsFooter")
     s.runs.amSchema = 2
     s.runs.amVersion = "0.2.0-rc.1"
-    compare(footer.text, "am 0.2.0-rc.1 · schema 2 · watching")
+    compare(footer.text, "unlit 0.2.0-rc.1 · schema 2 · watching")
   }
 
   // ---- robustness and visibility
@@ -1822,13 +1822,13 @@ TestCase {
     compare(footer.text, "The run has finished")
     compare(footer.visible, true)
     s.control.flashText = ""
-    compare(footer.text, "am · watching")
+    compare(footer.text, "unlit · watching")
     s.runs.amStatus = "error"
-    s.runs.lastError = "AmFailed: boom"
+    s.runs.lastError = "UnlitFailed: boom"
     s.control.flashText = "The run is still running"
     compare(footer.text, "The run is still running", "the flash wins over the error line")
     s.control.flashText = ""
-    compare(footer.text, "AmFailed: boom")
+    compare(footer.text, "UnlitFailed: boom")
     s.runs.amStatus = "schema"
     s.runs.watchSchemaError = "SchemaMismatch: schema 2"
     compare(footer.visible, false)
@@ -1865,7 +1865,7 @@ TestCase {
     verify(row.y < H.find(s.screen, "runsFooter").y, "above the footer")
     s.runs.amStatus = "missing"
     wait(20)
-    compare(row.visible, true, "the setting is the project's, not am's")
+    compare(row.visible, true, "the setting is the project's, not unlit's")
     compare(caption.visible, true, "and so is its caption")
   }
 

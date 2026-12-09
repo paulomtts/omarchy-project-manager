@@ -19,7 +19,7 @@ TestCase {
 
   property var pA: ({ root_path: "/home/u/my proj", name: "alpha" })
   property var pB: ({ root_path: "/home/u/b", name: "beta" })
-  property string agentOk: '{"agent": "claude", "supported": true, "restricted": true, "note": "reads and brd only", "installed": true}'
+  property string agentOk: '{"agent": "claude", "supported": true, "restricted": true, "note": "reads and unlit only", "installed": true}'
   property string agentNone: '{"agent": "", "supported": false, "restricted": false, "note": "", "installed": false}'
   property string docList: '{"ok": true, "docs": [' +
     '{"path": "docs/architecture/a.md", "title": "Arch", "size": 1, "category": "architecture"},' +

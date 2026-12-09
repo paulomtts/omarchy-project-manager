@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""Read one project's brd tree, or probe project roots without running brd.
+"""Read one project's unlit tree, or probe project roots without running unlit.
 
     board-tree.py ROOT
     board-tree.py --probe [ROOT ...]
 
-Tree mode runs `brd tree` once with cwd=ROOT, stdin from /dev/null and a
-TIMEOUT_SECONDS timeout. It prints brd's payload unchanged, {"ok": true,
+Tree mode runs `unlit tree` once with cwd=ROOT, stdin from /dev/null and a
+TIMEOUT_SECONDS timeout. It prints unlit's payload unchanged, {"ok": true,
 "data": [...]}, or {"ok": false, "error": {"type", "message"}} where type is
-RootMissing, BrdMissing, BrdFailed (brd's own message, a non-zero exit or the
-timeout), BrdBadOutput or HelperError (bad usage or any unexpected exception).
+RootMissing, UnlitMissing, UnlitFailed (unlit's own message, a non-zero exit or the
+timeout), UnlitBadOutput or HelperError (bad usage or any unexpected exception).
 
 Probe mode runs no process and only stats paths. Every argument after --probe
 is a root. It prints {"ok": true, "projects": [{"root", "ok", "reason"?}]}, one
 entry per root in argv order with the root verbatim; a root is ok when it is a
-directory. brd writes nothing into a project, so whether its board can be read
+directory. unlit writes nothing into a project, so whether its board can be read
 is only known from tree mode.
 
 Every invocation prints exactly one JSON line and exits 0.
@@ -38,12 +38,12 @@ def tree(root):
     if not os.path.isdir(root):
         return failure("RootMissing", "project directory not found: %s" % root)
     try:
-        proc = subprocess.run(["brd", "tree"], cwd=root, stdin=subprocess.DEVNULL,
+        proc = subprocess.run(["unlit", "tree"], cwd=root, stdin=subprocess.DEVNULL,
                               capture_output=True, text=True, timeout=TIMEOUT_SECONDS)
     except FileNotFoundError:
-        return failure("BrdMissing", "brd was not found on PATH")
+        return failure("UnlitMissing", "unlit was not found on PATH")
     except subprocess.TimeoutExpired:
-        return failure("BrdFailed", "brd tree timed out after %g s" % TIMEOUT_SECONDS)
+        return failure("UnlitFailed", "unlit tree timed out after %g s" % TIMEOUT_SECONDS)
     try:
         payload = json.loads(proc.stdout)
     except ValueError:
@@ -53,12 +53,12 @@ def tree(root):
         return payload
     error = payload.get("error") if isinstance(payload, dict) else None
     if isinstance(error, dict) and isinstance(error.get("message"), str) and error["message"]:
-        return failure("BrdFailed", error["message"])
+        return failure("UnlitFailed", error["message"])
     if proc.returncode != 0:
         message = (proc.stderr.strip() or proc.stdout.strip()
-                   or "brd tree exited with %d" % proc.returncode)
-        return failure("BrdFailed", message)
-    return failure("BrdBadOutput", "brd tree returned unexpected output")
+                   or "unlit tree exited with %d" % proc.returncode)
+        return failure("UnlitFailed", message)
+    return failure("UnlitBadOutput", "unlit tree returned unexpected output")
 
 
 def probe(roots):

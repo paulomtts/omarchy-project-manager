@@ -7,7 +7,7 @@ import "../components" as UI
 import "../theme" as T
 import "../../core/domain/compat.js" as Compat
 
-// The Runs section: every registered project's am runs, grouped by project
+// The Runs section: every registered project's unlit runs, grouped by project
 // with a header each (name; live, parked and needs-attention counts; the
 // project's snapshot error; a dim `titles unavailable` while its titles
 // cannot be read), flat with no header under a project filter. Each run is
@@ -24,13 +24,13 @@ import "../../core/domain/compat.js" as Compat
 // has runs and none is open; clicking one asks the store to toggle its
 // project filter. Needs attention / Live / Parked / Finished / All chips
 // apply across groups and carry the store's runFilterCounts -- clicking the
-// active chip means All again. Under them, while am is present, a state row
+// active chip means All again. Under them, while unlit is present, a state row
 // (All finished / Done / Escalated / Cancelled) under Finished and an age
 // row (Today / 7 days / All time) under Finished and All ask the store to
 // toggle its finished state and age. After each project's last run (after
 // the last run under a project filter) a Show older button -- not a row,
 // never a cursor target -- asks app.runHistory for that project's next older
-// page; it shows while am is present, the chip has statuses to page and the
+// page; it shows while unlit is present, the chip has statuses to page and the
 // project's history entry is loading, failed or has more, or, with no entry,
 // its snapshot lists terminalLimit terminal runs; it reads `Loading older
 // runs…` and takes no click while its page is in flight, and a failed
@@ -58,7 +58,7 @@ Column {
   // A run's Cancel was clicked. Cancelling needs a typed confirmation, which is
   // the owner's to ask for; nothing here cancels a run.
   signal cancelRequested(string runId)
-  // A run's Close was clicked. Closing (am's reset) asks first, in a dialog
+  // A run's Close was clicked. Closing (unlit's reset) asks first, in a dialog
   // that is the owner's; nothing here resets a run.
   signal closeRequested(string runId)
 
@@ -91,7 +91,7 @@ Column {
     { id: "all", label: "All time", tint: screen.theme.dim }
   ]
   // The state row shows under Finished, the age row under Finished and All;
-  // neither while am is missing.
+  // neither while unlit is missing.
   readonly property bool stateRowShown: !screen.amMissing && screen.app.runs.runFilter === "finished"
   readonly property bool ageRowShown: !screen.amMissing
     && (screen.app.runs.runFilter === "finished" || screen.app.runs.runFilter === "")
@@ -103,7 +103,7 @@ Column {
   // The run history; null when the app has none.
   readonly property var runHistory: screen.app.runHistory !== undefined && screen.app.runHistory !== null
     ? screen.app.runHistory : null
-  // Show older may show at all: am is present, there is a run history and
+  // Show older may show at all: unlit is present, there is a run history and
   // the chip has statuses to page (Runs.historyStatuses; none under Live).
   readonly property bool canShowOlder: !screen.amMissing && screen.runHistory !== null
     && Runs.historyStatuses(screen.app.runs.runFilter, screen.app.runs.finishedState).length > 0
@@ -342,7 +342,7 @@ Column {
 
   // A row's id: the first 8 characters of the run's milestone_id when that is
   // a non-empty string, else the last 8 of its id when that is a string, else
-  // "". Raw, with no "…" (am's run ids end with the milestone's first 8).
+  // "". Raw, with no "…" (unlit's run ids end with the milestone's first 8).
   function rowIdOf(run) {
     if (run === null || typeof run !== "object") return ""
     if (typeof run.milestone_id === "string" && run.milestone_id !== "") return run.milestone_id.slice(0, 8)
@@ -494,7 +494,7 @@ Column {
       }
     }
 
-    error: screen.amMissing ? "am is not installed or not on PATH" : ""
+    error: screen.amMissing ? "unlit is not installed or not on PATH" : ""
     empty: screen.app.runs.filteredRuns.length === 0
     filtered: !screen.noProjects && (screen.app.nav.searchQuery !== "" || screen.app.runs.runFilter !== "")
     filteredText: screen.app.nav.searchQuery !== ""
@@ -508,8 +508,8 @@ Column {
 
   // The global desktop-notifications setting: a desktop notification for
   // every run alert, raised by the background service whether the panel is
-  // open or closed. Shown with or without a project, and while am is missing.
-  // Beside it, while am is present, Refresh titles asks the run titles to
+  // open or closed. Shown with or without a project, and while unlit is missing.
+  // Beside it, while unlit is present, Refresh titles asks the run titles to
   // read every project's titles again.
   Row {
     objectName: "runsNotifyRow"
@@ -551,7 +551,7 @@ Column {
     }
   }
 
-  // The watch line, naming the am version and journal schema the watch
+  // The watch line, naming the unlit version and journal schema the watch
   // announced once they are known, or why the last run key was refused while
   // that flash lasts; a flash shows even where the footer is otherwise hidden.
   UI.ThemedText {
@@ -564,7 +564,7 @@ Column {
       ? screen.app.runControl.flashText
       : screen.app.runs.amStatus === "error" && screen.app.runs.lastError !== ""
         ? screen.app.runs.lastError
-        : "am" +
+        : "unlit" +
           (screen.app.runs.amSchema > 0 && screen.app.runs.amVersion !== "" ? " " + screen.app.runs.amVersion : "") +
           (screen.app.runs.amSchema > 0 ? " · schema " + screen.app.runs.amSchema : "") +
           " · " + (screen.app.runs.watching ? "watching" : "not watching")

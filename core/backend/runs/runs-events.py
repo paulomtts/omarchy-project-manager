@@ -1,38 +1,38 @@
 #!/usr/bin/env python3
-"""One run's events snapshot: a one-shot `am watch RUN` read.
+"""One run's events snapshot: a one-shot `unlit watch RUN` read.
 
     runs-events.py RUN [--since SEQ] [--tail N]
 
-Runs `am watch RUN`, plus `--since SEQ` when given (SEQ verbatim), as an argv
+Runs `unlit watch RUN`, plus `--since SEQ` when given (SEQ verbatim), as an argv
 list (no shell, stdin /dev/null, 60 s timeout); never `--follow`, `--repo-dir`,
-`--all`, `--since-seq` or `--pretty`. am resolves RUN by id. `--tail` never
-reaches am.
+`--all`, `--since-seq` or `--pretty`. unlit resolves RUN by id. `--tail` never
+reaches unlit.
 
 Prints exactly one JSON line on EVERY path:
-- {"ok": true, "events": [...], "last_seq": N, "total": M} when am's envelope
-  is `ok: true`; the envelope's `ok` decides, not am's exit code. `total` is
-  the number of events am printed; `events` are those events in am's order,
+- {"ok": true, "events": [...], "last_seq": N, "total": M} when unlit's envelope
+  is `ok: true`; the envelope's `ok` decides, not unlit's exit code. `total` is
+  the number of events unlit printed; `events` are those events in unlit's order,
   each unchanged, only the last N with `--tail N`; `last_seq` is the highest
-  `seq` of every event am printed, or the `--since` value (0 without it) when
+  `seq` of every event unlit printed, or the `--since` value (0 without it) when
   there are none, so it can always be passed back as `--since`;
-- am's {"ok": false, "error": ...} envelope, unchanged (UnknownRunError,
-  StoreBusyError, ...), whatever am's exit code;
-- {"ok": false, "error": {"type": "CorruptJournal", ...}} when am exits 3 and
-  its stdout is not a JSON object with a boolean `ok`; the message is am's
-  stderr, stripped, or "am watch exited 3.";
-- {"ok": false, "error": {"type": "AmBadOutput", ...}} when am's stdout, at
+- unlit's {"ok": false, "error": ...} envelope, unchanged (UnknownRunError,
+  StoreBusyError, ...), whatever unlit's exit code;
+- {"ok": false, "error": {"type": "CorruptJournal", ...}} when unlit exits 3 and
+  its stdout is not a JSON object with a boolean `ok`; the message is unlit's
+  stderr, stripped, or "unlit watch exited 3.";
+- {"ok": false, "error": {"type": "UnlitBadOutput", ...}} when unlit's stdout, at
   any other exit code, is not a JSON object with a boolean `ok`, or when an
   `ok: true` envelope has no object `data`, no list `data.events`, or an event
   that is not an object with an integer `seq`;
-- {"ok": false, "error": {"type": "AmMissing", ...}} when am is not on PATH;
+- {"ok": false, "error": {"type": "UnlitMissing", ...}} when unlit is not on PATH;
 - {"ok": false, "error": {"type": "HelperError", ...}} on any unexpected
-  failure (a timeout, an am that cannot start);
+  failure (a timeout, an unlit that cannot start);
 - {"ok": false, "error": {"type": "Usage", ...}} for any other argv: no RUN, an
   empty or `-`-prefixed RUN, a second positional, an unknown, repeated or
   valueless option, a SEQ that is not ASCII digits, an N that is not ASCII
   digits or is 0.
 Exit 0 whenever a line was printed, refusals and errors included; exit 2 for
-Usage only. Only the documented `am watch` command is used; am's database and
+Usage only. Only the documented `unlit watch` command is used; unlit's database and
 on-disk layout are never read.
 """
 import json
@@ -50,7 +50,7 @@ OPTIONS = ("--since", "--tail")
 
 
 class BadOutput(Exception):
-    """am printed something that is not a usable envelope; the message says what."""
+    """unlit printed something that is not a usable envelope; the message says what."""
 
 
 def failure(kind, message, code=0):
@@ -84,7 +84,7 @@ def parse_args(argv):
 
 
 def watch_argv(run, since):
-    """am's argv after the executable: the run, then --since SEQ when given."""
+    """unlit's argv after the executable: the run, then --since SEQ when given."""
     return ["watch", run] + ([] if since is None else ["--since", since])
 
 
@@ -94,16 +94,16 @@ def is_int(value):
 
 
 def envelope_of(stdout, returncode):
-    """am's envelope, checked only for shape: a JSON object with a boolean `ok`."""
+    """unlit's envelope, checked only for shape: a JSON object with a boolean `ok`."""
     exit_note = " (exit " + str(returncode) + ")."
     try:
         envelope = json.loads(stdout)
     except ValueError:
-        raise BadOutput("am watch did not print JSON" + exit_note)
+        raise BadOutput("unlit watch did not print JSON" + exit_note)
     if not isinstance(envelope, dict):
-        raise BadOutput("am watch printed JSON that is not an object" + exit_note)
+        raise BadOutput("unlit watch printed JSON that is not an object" + exit_note)
     if not isinstance(envelope.get("ok"), bool):
-        raise BadOutput("am watch printed an object without a boolean ok field" + exit_note)
+        raise BadOutput("unlit watch printed an object without a boolean ok field" + exit_note)
     return envelope
 
 
@@ -112,17 +112,17 @@ def events_of(envelope, returncode):
     exit_note = " (exit " + str(returncode) + ")."
     data = envelope.get("data")
     if not isinstance(data, dict):
-        raise BadOutput("am watch printed ok without a data object" + exit_note)
+        raise BadOutput("unlit watch printed ok without a data object" + exit_note)
     events = data.get("events")
     if not isinstance(events, list):
-        raise BadOutput("am watch printed data without an events list" + exit_note)
+        raise BadOutput("unlit watch printed data without an events list" + exit_note)
     if not all(isinstance(event, dict) and is_int(event.get("seq")) for event in events):
-        raise BadOutput("am watch printed an event without an integer seq" + exit_note)
+        raise BadOutput("unlit watch printed an event without an integer seq" + exit_note)
     return events
 
 
 def snapshot(events, since, tail):
-    """The success line for am's events; see the module docstring."""
+    """The success line for unlit's events; see the module docstring."""
     floor = 0 if since is None else int(since)
     return {
         "ok": True,
@@ -137,29 +137,29 @@ def main(argv):
     if parsed is None:
         return failure("Usage", USAGE, 2)
     run, since, tail = parsed
-    am = shutil.which("am")
-    if am is None:
-        return failure("AmMissing", "am is not installed.")
-    proc = subprocess.run([am, *watch_argv(run, since)], capture_output=True, text=True,
+    unlit = shutil.which("unlit")
+    if unlit is None:
+        return failure("UnlitMissing", "unlit is not installed.")
+    proc = subprocess.run([unlit, *watch_argv(run, since)], capture_output=True, text=True,
                           stdin=subprocess.DEVNULL, timeout=AM_TIMEOUT)
     try:
         envelope = envelope_of(proc.stdout, proc.returncode)
     except BadOutput as e:
         if proc.returncode == 3:
-            return failure("CorruptJournal", proc.stderr.strip() or "am watch exited 3.")
-        return failure("AmBadOutput", str(e))
+            return failure("CorruptJournal", proc.stderr.strip() or "unlit watch exited 3.")
+        return failure("UnlitBadOutput", str(e))
     if not envelope["ok"]:
         return emit(envelope)
     try:
         events = events_of(envelope, proc.returncode)
     except BadOutput as e:
-        return failure("AmBadOutput", str(e))
+        return failure("UnlitBadOutput", str(e))
     return emit(snapshot(events, since, tail))
 
 
 def guarded(argv):
     """The store parses stdout for exactly one JSON line, so no path - not even an
-    unexpected exception (a timeout, an am that cannot start) - may end without one."""
+    unexpected exception (a timeout, an unlit that cannot start) - may end without one."""
     try:
         return main(argv)
     except SystemExit:

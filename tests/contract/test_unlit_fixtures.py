@@ -1,20 +1,20 @@
-"""The committed am captures in tests/fixtures/am keep the shapes real am prints,
-and the installed am still prints them.
+"""The committed unlit captures in tests/fixtures/unlit keep the shapes real unlit prints,
+and the installed unlit still prints them.
 
 Fixture contract: every capture is read with json.load and never written. Each
 level has one exact key set (keys starting with "_" are annotations and are
-ignored); status values come from am's run and attempt vocabularies. am status
+ignored); status values come from unlit's run and attempt vocabularies. unlit status
 data has no top-level "subtasks". Every capture carries a "_note" naming
 agent-manager 0.2.0; the captures share one store_id; an event's gseq strictly
-increases and an am events page's head is at least its last gseq.
+increases and an unlit events page's head is at least its last gseq.
 
-Live check: am runs with HOME, XDG_DATA_HOME and XDG_STATE_HOME under a scratch
-dir, never the user's data dir. am runs data must carry "as_of_seq" and the
-first line of am watch --all --follow (the hello) must carry "head", each a
+Live check: unlit runs with HOME, XDG_DATA_HOME and XDG_STATE_HOME under a scratch
+dir, never the user's data dir. unlit runs data must carry "as_of_seq" and the
+first line of unlit watch --all --follow (the hello) must carry "head", each a
 non-negative int; a missing one fails naming the key and "the plugin needs the
-newer am". Rows present, and am status of the newest, must print exactly the
+newer unlit". Rows present, and unlit status of the newest, must print exactly the
 capture key sets: a missing or an unknown key fails naming it. Skipped only
-when am is absent.
+when unlit is absent.
 """
 import json
 import os
@@ -26,10 +26,10 @@ from pathlib import Path
 
 import pytest
 
-from test_am_shapes import FOLLOW_TIMEOUT, read_lines
+from test_unlit_run_shapes import FOLLOW_TIMEOUT, read_lines
 
 HERE = Path(__file__).resolve().parent
-FIXTURES = HERE.parent / "fixtures" / "am"
+FIXTURES = HERE.parent / "fixtures" / "unlit"
 AM_TIMEOUT = 30
 
 FIXTURE_NAMES = (
@@ -104,7 +104,7 @@ def assert_keys(source, where, obj, expected):
 
 
 def run_row_levels(where, row):
-    """(where, obj, expected key set) for an am runs row and every object inside it."""
+    """(where, obj, expected key set) for an unlit runs row and every object inside it."""
     yield where, row, RUN_ROW_KEYS
     yield f"{where}.project", row.get("project"), PROJECT_KEYS
     if row.get("lease") is not None:
@@ -137,7 +137,7 @@ def runs_rows_of_fixtures():
 
 
 def status_levels(data):
-    """(where, obj, expected key set) for am status data and every level inside it."""
+    """(where, obj, expected key set) for unlit status data and every level inside it."""
     yield "data", data, STATUS_DATA_KEYS
     yield "data.run", data.get("run"), STATUS_RUN_KEYS
     for s, story in enumerate(data.get("stories") or []):
@@ -172,7 +172,7 @@ def status_statuses(data):
 
 
 def check_status_data(source, data):
-    """Every level's key set and every status of am status data."""
+    """Every level's key set and every status of unlit status data."""
     for where, obj, expected in status_levels(data):
         assert_keys(source, where, obj, expected)
     for where, status, vocabulary in status_statuses(data):
@@ -390,8 +390,8 @@ def test_captures_share_one_store_id():
 
 
 def am_json(env, *args):
-    # A hung am fails the test (TimeoutExpired) instead of hanging the suite.
-    proc = subprocess.run(["am", *args], env=env, capture_output=True, text=True, timeout=AM_TIMEOUT)
+    # A hung unlit fails the test (TimeoutExpired) instead of hanging the suite.
+    proc = subprocess.run(["unlit", *args], env=env, capture_output=True, text=True, timeout=AM_TIMEOUT)
     return proc.returncode, proc.stdout, proc.stderr
 
 
@@ -410,24 +410,24 @@ def scratch_env(tmp_path, path=None):
 
 
 def require_count(where, obj, key):
-    """obj[key] is a non-negative int (a bool is not); a missing key means the plugin needs the newer am."""
+    """obj[key] is a non-negative int (a bool is not); a missing key means the plugin needs the newer unlit."""
     if key not in obj:
-        pytest.fail(f"{where}: no {key}: the plugin needs the newer am")
+        pytest.fail(f"{where}: no {key}: the plugin needs the newer unlit")
     value = obj[key]
     if isinstance(value, bool) or not isinstance(value, int) or value < 0:
         pytest.fail(f"{where}.{key}: {value!r}")
 
 
 def watch_hello(env):
-    """The first line `am watch --all --follow` prints with `env`, as an object; am is
-    terminated afterwards. A silent or hung am fails within FOLLOW_TIMEOUT."""
-    with subprocess.Popen(["am", "watch", "--all", "--follow"], env=env,
+    """The first line `unlit watch --all --follow` prints with `env`, as an object; unlit is
+    terminated afterwards. A silent or hung unlit fails within FOLLOW_TIMEOUT."""
+    with subprocess.Popen(["unlit", "watch", "--all", "--follow"], env=env,
                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True) as proc:
         try:
             try:
                 (hello,) = read_lines(proc.stdout, 1, FOLLOW_TIMEOUT)
             except json.JSONDecodeError as err:
-                pytest.fail(f"live am watch hello: not JSON: {err}")
+                pytest.fail(f"live unlit watch hello: not JSON: {err}")
         finally:
             proc.terminate()
             try:
@@ -436,40 +436,40 @@ def watch_hello(env):
                 proc.kill()
                 proc.wait()
     if not isinstance(hello, dict):
-        pytest.fail(f"live am watch hello: expected an object, got {hello!r}")
+        pytest.fail(f"live unlit watch hello: expected an object, got {hello!r}")
     return hello
 
 
 def live_check(env, repo_dir):
-    """am run with `env` prints am runs data carrying as_of_seq and an am watch hello carrying
-    head; rows present match the capture key sets exactly, and so does am status of the
+    """unlit run with `env` prints unlit runs data carrying as_of_seq and an unlit watch hello carrying
+    head; rows present match the capture key sets exactly, and so does unlit status of the
     newest row."""
     code, out, err = am_json(env, "runs", "--repo-dir", str(repo_dir))
     if code != 0:
-        pytest.fail(f"live am runs exited {code}: {out}{err}")
+        pytest.fail(f"live unlit runs exited {code}: {out}{err}")
     try:
         data = json.loads(out).get("data")
     except (json.JSONDecodeError, AttributeError):
         data = None
     if not isinstance(data, dict):
-        pytest.fail(f"live am runs: no data object in {out!r}")
-    require_count("live am runs data", data, "as_of_seq")
+        pytest.fail(f"live unlit runs: no data object in {out!r}")
+    require_count("live unlit runs data", data, "as_of_seq")
     rows = data.get("runs") or []
-    check_runs_rows("live am runs", rows)
+    check_runs_rows("live unlit runs", rows)
     if rows:
         newest = max(rows, key=lambda row: row["started_at"])
         code, out, err = am_json(env, "status", newest["id"], "--repo-dir", str(repo_dir))
-        assert code == 0, f"am status {newest['id']} exited {code}: {out}{err}"
-        check_status_data(f"live am status {newest['id']}", json.loads(out)["data"])
+        assert code == 0, f"unlit status {newest['id']} exited {code}: {out}{err}"
+        check_status_data(f"live unlit status {newest['id']}", json.loads(out)["data"])
     hello = watch_hello(env)
     if hello.get("event") != "watch":
-        pytest.fail(f"live am watch hello: event {hello.get('event')!r}")
-    require_count("live am watch hello", hello, "head")
+        pytest.fail(f"live unlit watch hello: event {hello.get('event')!r}")
+    require_count("live unlit watch hello", hello, "head")
 
 
 def test_installed_am_prints_the_fixture_key_sets(tmp_path):
-    if shutil.which("am") is None:
-        pytest.skip("am is not installed here")
+    if shutil.which("unlit") is None:
+        pytest.skip("unlit is not installed here")
     live_check(*scratch_env(tmp_path))
 
 
@@ -478,13 +478,13 @@ def test_live_rows_and_status_must_match_the_capture_key_sets_exactly():
     row = load("runs.json")["data"]["runs"][0]
     del row["project"]
     with pytest.raises(pytest.fail.Exception) as failure:
-        check_runs_rows("live am runs", [row])
-    assert str(failure.value) == "live am runs runs[0]: missing ['project'], extra []"
+        check_runs_rows("live unlit runs", [row])
+    assert str(failure.value) == "live unlit runs runs[0]: missing ['project'], extra []"
     row = load("runs.json")["data"]["runs"][0]
     row["future_key"] = 1
     with pytest.raises(pytest.fail.Exception) as failure:
-        check_runs_rows("live am runs", [row])
-    assert str(failure.value) == "live am runs runs[0]: missing [], extra ['future_key']"
+        check_runs_rows("live unlit runs", [row])
+    assert str(failure.value) == "live unlit runs runs[0]: missing [], extra ['future_key']"
     # synthetic: capture status data with story_id dropped from the run, then warnings dropped
     data = load("status-done.json")["data"]
     del data["run"]["story_id"]
@@ -512,12 +512,12 @@ def test_live_status_check_rejects_a_status_outside_the_vocabularies():
 
 def test_live_check_skips_when_am_is_not_on_path(monkeypatch, tmp_path):
     monkeypatch.setenv("PATH", str(tmp_path))
-    with pytest.raises(pytest.skip.Exception, match="am is not installed here"):
+    with pytest.raises(pytest.skip.Exception, match="unlit is not installed here"):
         test_installed_am_prints_the_fixture_key_sets(tmp_path)
 
 
 def stub_runs_data(**extra):
-    """runs.json's data with no rows, no as_of_seq and no store_id (an older am's), updated
+    """runs.json's data with no rows, no as_of_seq and no store_id (an older unlit's), updated
     with `extra`."""
     data = load("runs.json")["data"]
     data.pop("as_of_seq", None)
@@ -529,7 +529,7 @@ def stub_runs_data(**extra):
 
 def stub_hello(**extra):
     """watch-hello.json's schema_2 hello without "_" keys and without head, cursor_reset and
-    store_id (an older am's), updated with `extra`."""
+    store_id (an older unlit's), updated with `extra`."""
     hello = {key: value for key, value in load("watch-hello.json")["schema_2"].items()
              if not key.startswith("_")}
     for key in ("head", "cursor_reset", "store_id"):
@@ -545,10 +545,10 @@ def test_stubs_model_an_older_am():
 
 
 def stub_am(tmp_path, runs_data, hello_line, runs_exit=0):
-    """(env, repo_dir) of scratch_env with an executable am first on PATH.
+    """(env, repo_dir) of scratch_env with an executable unlit first on PATH.
 
-    The stub am: `am runs` prints {"ok": true, "data": runs_data} and exits runs_exit;
-    `am watch` prints hello_line and then execs `sleep 30`. Every call writes
+    The stub unlit: `unlit runs` prints {"ok": true, "data": runs_data} and exits runs_exit;
+    `unlit watch` prints hello_line and then execs `sleep 30`. Every call writes
     $XDG_DATA_HOME to tmp_path/seen-xdg and appends its first argument to tmp_path/calls.
     """
     bin_dir = tmp_path / "bin"
@@ -569,9 +569,9 @@ def stub_am(tmp_path, runs_data, hello_line, runs_exit=0):
         "esac\n"
         "exit 2\n"
     )
-    am = bin_dir / "am"
-    am.write_text(script, encoding="utf-8")
-    am.chmod(0o755)
+    unlit = bin_dir / "unlit"
+    unlit.write_text(script, encoding="utf-8")
+    unlit.chmod(0o755)
     return scratch_env(tmp_path, path=f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}")
 
 
@@ -579,7 +579,7 @@ def test_live_check_fails_naming_as_of_seq_when_am_runs_lacks_it(tmp_path):
     env, repo_dir = stub_am(tmp_path, stub_runs_data(), json.dumps(stub_hello(head=0)))
     with pytest.raises(pytest.fail.Exception) as failure:
         live_check(env, repo_dir)
-    assert str(failure.value) == "live am runs data: no as_of_seq: the plugin needs the newer am"
+    assert str(failure.value) == "live unlit runs data: no as_of_seq: the plugin needs the newer unlit"
     assert (tmp_path / "calls").read_text(encoding="utf-8").splitlines() == ["runs"]
 
 
@@ -588,7 +588,7 @@ def test_live_check_fails_on_a_null_as_of_seq(tmp_path):
     env, repo_dir = stub_am(tmp_path, stub_runs_data(as_of_seq=None), json.dumps(stub_hello(head=0)))
     with pytest.raises(pytest.fail.Exception) as failure:
         live_check(env, repo_dir)
-    assert str(failure.value) == "live am runs data.as_of_seq: None"
+    assert str(failure.value) == "live unlit runs data.as_of_seq: None"
 
 
 def test_live_check_runs_am_under_the_scratch_data_dir(monkeypatch, tmp_path):
@@ -606,7 +606,7 @@ def test_live_check_fails_when_am_runs_exits_non_zero(tmp_path):
     # synthetic: as_of_seq added; synthetic: head added
     env, repo_dir = stub_am(tmp_path, stub_runs_data(as_of_seq=0), json.dumps(stub_hello(head=0)),
                             runs_exit=3)
-    with pytest.raises(pytest.fail.Exception, match=r"^live am runs exited 3: "):
+    with pytest.raises(pytest.fail.Exception, match=r"^live unlit runs exited 3: "):
         live_check(env, repo_dir)
 
 
@@ -616,7 +616,7 @@ def test_live_check_fails_naming_head_when_the_watch_hello_lacks_it(tmp_path):
     started = time.monotonic()
     with pytest.raises(pytest.fail.Exception) as failure:
         live_check(env, repo_dir)
-    assert str(failure.value) == "live am watch hello: no head: the plugin needs the newer am"
+    assert str(failure.value) == "live unlit watch hello: no head: the plugin needs the newer unlit"
     # The stub sleeps 30 s after the hello: returning sooner means it was terminated.
     assert time.monotonic() - started < 20
     assert (tmp_path / "calls").read_text(encoding="utf-8").splitlines() == ["runs", "watch"]
@@ -634,13 +634,13 @@ def test_live_check_rejects_a_bool_head(tmp_path):
     env, repo_dir = stub_am(tmp_path, stub_runs_data(as_of_seq=0), json.dumps(stub_hello(head=True)))
     with pytest.raises(pytest.fail.Exception) as failure:
         live_check(env, repo_dir)
-    assert str(failure.value) == "live am watch hello.head: True"
+    assert str(failure.value) == "live unlit watch hello.head: True"
 
 
 def test_live_check_fails_naming_the_hello_when_it_is_not_json(tmp_path):
     # synthetic: as_of_seq added; synthetic: a first watch line that is not JSON
     env, repo_dir = stub_am(tmp_path, stub_runs_data(as_of_seq=0), "synthetic: not json")
-    with pytest.raises(pytest.fail.Exception, match=r"^live am watch hello: not JSON"):
+    with pytest.raises(pytest.fail.Exception, match=r"^live unlit watch hello: not JSON"):
         live_check(env, repo_dir)
 
 
@@ -650,7 +650,7 @@ def test_live_check_fails_when_the_first_watch_line_is_not_the_hello(tmp_path):
     env, repo_dir = stub_am(tmp_path, stub_runs_data(as_of_seq=0), json.dumps(hello))
     with pytest.raises(pytest.fail.Exception) as failure:
         live_check(env, repo_dir)
-    assert str(failure.value) == "live am watch hello: event 'run_upsert'"
+    assert str(failure.value) == "live unlit watch hello: event 'run_upsert'"
 
 
 def test_live_check_accepts_a_schema_1_hello_with_head_and_unknown_keys(tmp_path):

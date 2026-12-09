@@ -7,7 +7,7 @@ import "../components" as UI
 import "../theme" as T
 
 // The dispatch modal over a dimmed backdrop: what will run, the form the store
-// checks, what am would do, and what it costs. Renders and emits only -- the
+// checks, what unlit would do, and what it costs. Renders and emits only -- the
 // owner passes RunDispatchStore's dispatch values in and maps fieldEdited,
 // startRequested and cancelRequested onto setDispatchField, dispatchStart and
 // closeDispatch. Only a click on Start starts a run: Return never does. The
@@ -47,7 +47,7 @@ Item {
   property string logPath: ""
   property string logTail: ""
   property var exitCode: null
-  // am has no dry run for one subtask, so the owner composes these instead.
+  // unlit has no dry run for one subtask, so the owner composes these instead.
   property string storyTitle: ""
   property string blockedText: ""
   // The Runs entry's targets, [{id, label}]; [] hides the row. targetChoice is
@@ -143,7 +143,7 @@ Item {
   readonly property string summaryText: {
     var summary = dialog.preview && typeof dialog.preview.summary === "string" ? dialog.preview.summary : ""
     return summary === "" && dialog.integrateText === ""
-      ? "am accepted the plan; it could not be summarised here" : summary
+      ? "unlit accepted the plan; it could not be summarised here" : summary
   }
   // The tail's last lines only: the log holds the rest, and the card keeps its
   // buttons in view (start-run.py sends up to 20 lines).
@@ -769,10 +769,10 @@ Item {
       theme: dialog.theme
       visible: dialog.atForm
       text: dialog.targetLevel === "board" || dialog.targetLevel === "milestone"
-        ? "Preview  (am run --dry-run)" : "Preview"
+        ? "Preview  (unlit run --dry-run)" : "Preview"
     }
 
-    // A refusal (the store's, am's or a failed launch's) verbatim: no parsing.
+    // A refusal (the store's, unlit's or a failed launch's) verbatim: no parsing.
     UI.ThemedText {
       objectName: "dispatchRefusal"
       variant: "small"
@@ -828,7 +828,7 @@ Item {
       theme: dialog.theme
       visible: dialog.showSubtask
       width: parent.width
-      text: "No preview: am has no dry run for one subtask"
+      text: "No preview: unlit has no dry run for one subtask"
       wrapMode: Text.WordWrap
     }
 

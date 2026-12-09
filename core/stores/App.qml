@@ -57,7 +57,7 @@ QtObject {
     onRefetched: app.extras.fetchExtras()
   }
 
-  // The extras follow the board: same triggers, one extra read-only brd call.
+  // The extras follow the board: same triggers, one extra read-only unlit call.
   // They never feed the board back -- the blocker rows and the graph keep
   // reading BoardStore's own issue map.
   readonly property ExtrasStore extras: ExtrasStore {
@@ -138,6 +138,9 @@ QtObject {
       app.nav.cursorIndex = 0
       app.nav.scrollOnCursor = false
     }
+    // The board database is in WAL mode and a running `unlit run` holds it
+    // open, so the cards it writes may not touch the file the board watches.
+    onRunsNudged: app.board.noteChange()
     onSnapshotReplied: function(root, outcome, previousRuns, runs) {
       if (outcome === "ok") app.runControl.settleAfterSnapshot()
       app.runAlerts.snapshotReplied(root, outcome, previousRuns, runs)

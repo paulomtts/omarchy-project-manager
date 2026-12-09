@@ -1,9 +1,9 @@
-"""runs-logs.py: an `am logs` passthrough for one attempt, one JSON line on every path.
+"""runs-logs.py: an `unlit logs` passthrough for one attempt, one JSON line on every path.
 
-Hermetic: a fake `am` lives on a temp PATH and serves, from FAKE_AM_DIR, the
-committed captures in tests/fixtures/am/ (a payload no capture holds is labelled
+Hermetic: a fake `unlit` lives on a temp PATH and serves, from FAKE_AM_DIR, the
+committed captures in tests/fixtures/unlit/ (a payload no capture holds is labelled
 `synthetic:`), appending each call's argv to calls.log; HOME and XDG_DATA_HOME
-are temp. The real `am` and real data are never touched.
+are temp. The real `unlit` and real data are never touched.
 """
 import importlib.util
 import json
@@ -18,10 +18,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..", "..", "..", "..")
 SCRIPT = os.path.join(ROOT, "core", "backend", "runs", "runs-logs.py")
 
-# The fake am logs its argv, then (keyed on the subcommand, so "logs") writes
+# The fake unlit logs its argv, then (keyed on the subcommand, so "logs") writes
 # FAKE_AM_DIR/logs.err to stderr if present, prints FAKE_AM_DIR/logs.out verbatim
 # and exits with FAKE_AM_DIR/logs.code (default 0). A missing .out fixture behaves
-# like real am for an unknown run: an UnknownRunError envelope and exit 3.
+# like real unlit for an unknown run: an UnknownRunError envelope and exit 3.
 FAKE_AM = '''#!/usr/bin/env python3
 import json, os, sys
 d = os.environ["FAKE_AM_DIR"]
@@ -44,11 +44,11 @@ sys.exit(int(open(code).read()) if os.path.exists(code) else 0)
 '''
 
 RUN_ARGS = ["r1", "c1", "implement", "2"]
-FIXTURES = os.path.join(ROOT, "tests", "fixtures", "am")
-# synthetic: am's error envelope for an unknown run; no capture holds one.
+FIXTURES = os.path.join(ROOT, "tests", "fixtures", "unlit")
+# synthetic: unlit's error envelope for an unknown run; no capture holds one.
 UNKNOWN_RUN = {"error": {"message": "unknown run", "type": "UnknownRunError"}, "ok": False}
 
-# The fake am, plus real am's resolution rule: it answers UnknownRunError (exit 3)
+# The fake unlit, plus real unlit's resolution rule: it answers UnknownRunError (exit 3)
 # unless the value after --repo-dir is FAKE_AM_REPO. It still logs every call.
 REPO_CHECK = '''repo = args[args.index("--repo-dir") + 1] if "--repo-dir" in args[:-1] else None
 if repo != os.environ["FAKE_AM_REPO"]:
@@ -60,15 +60,15 @@ assert REPO_CHECKING_AM != FAKE_AM
 
 
 def fixture(name):
-    """A fresh json.load of tests/fixtures/am/<name>, so an edit never reaches
+    """A fresh json.load of tests/fixtures/unlit/<name>, so an edit never reaches
     another call."""
     with open(os.path.join(FIXTURES, name)) as f:
         return json.load(f)
 
 
 def logs_data():
-    """The captured `am logs` data of one attempt. Opaque to the helper: it must
-    pass whatever `data` am prints through untouched."""
+    """The captured `unlit logs` data of one attempt. Opaque to the helper: it must
+    pass whatever `data` unlit prints through untouched."""
     return fixture("logs-attempt.json")["data"]
 
 
@@ -79,12 +79,12 @@ def write_exec(path, text):
 
 @pytest.fixture
 def world(tmp_path):
-    """A temp PATH with a fake am, its fixture dir, a temp HOME/XDG_DATA_HOME, and a
+    """A temp PATH with a fake unlit, its fixture dir, a temp HOME/XDG_DATA_HOME, and a
     project root whose name would break if it ever went through a shell."""
     bindir = tmp_path / "bin"
     bindir.mkdir()
-    write_exec(bindir / "am", FAKE_AM)
-    amdir = tmp_path / "am"
+    write_exec(bindir / "unlit", FAKE_AM)
+    amdir = tmp_path / "unlit"
     amdir.mkdir()
     home = tmp_path / "home"
     home.mkdir()
@@ -144,7 +144,7 @@ def calls(world):
 
 def test_logs_data_is_the_capture():
     assert logs_data() == fixture("logs-attempt.json")["data"]
-    # The capture's top-level `_note` is an annotation, not part of am's envelope.
+    # The capture's top-level `_note` is an annotation, not part of unlit's envelope.
     assert {"ok": True, "data": logs_data()} == \
         {k: v for k, v in fixture("logs-attempt.json").items() if not k.startswith("_")}
     # Each call is a fresh copy: an edit to one never reaches the next.
@@ -176,8 +176,8 @@ def test_exact_am_argv(world):
 
 @pytest.mark.parametrize("phase", ["verify", "implement"])
 def test_attempt_zero_sends_no_attempt_flag(world, phase):
-    # Attempt 0 means "no --attempt": am returns the phase's newest recorded output,
-    # the only way to read a step, which records no attempts in `am status`.
+    # Attempt 0 means "no --attempt": unlit returns the phase's newest recorded output,
+    # the only way to read a step, which records no attempts in `unlit status`.
     proj = str(world["proj"])
     envelope = {"ok": True, "data": logs_data()}
     set_logs(world, envelope)
@@ -205,7 +205,7 @@ def test_nonzero_attempt_is_sent_verbatim(world, attempt):
                               "plus-zero", "trailing-space", "trailing-newline"])
 def test_only_exact_zero_is_special(world, attempt):
     # Only the exact string "0" drops --attempt: the helper parses no integers and
-    # strips nothing, so am refuses these itself.
+    # strips nothing, so unlit refuses these itself.
     proj = str(world["proj"])
     set_logs(world, {"ok": True, "data": logs_data()})
     code, _ = run(world, [proj, "r1", "c1", "verify", attempt])
@@ -216,7 +216,7 @@ def test_only_exact_zero_is_special(world, attempt):
 
 def test_attempt_zero_refusal_passed_through(world):
     proj = str(world["proj"])
-    # synthetic: am's refusal when the phase has no recorded output; no capture holds one.
+    # synthetic: unlit's refusal when the phase has no recorded output; no capture holds one.
     refusal = {"ok": False, "error": {"type": "NotFoundError",
                                       "message": "no output recorded for phase verify"}}
     set_logs(world, refusal, code=3)
@@ -227,13 +227,13 @@ def test_attempt_zero_refusal_passed_through(world):
 
 
 def test_attempt_zero_bad_output_is_am_bad_output(world):
-    # synthetic: am output that is not JSON.
+    # synthetic: unlit output that is not JSON.
     set_raw(world, "not json\n", 1)
     code, out = run(world, [str(world["proj"]), "r1", "c1", "verify", "0"])
     assert code == 0
     assert out["ok"] is False
-    assert out["error"]["type"] == "AmBadOutput"
-    assert "am logs" in out["error"]["message"]
+    assert out["error"]["type"] == "UnlitBadOutput"
+    assert "unlit logs" in out["error"]["message"]
     assert "(exit 1)" in out["error"]["message"]
 
 
@@ -253,7 +253,7 @@ def test_args_reach_am_verbatim(world):
 @pytest.mark.parametrize("root", [".", "/some/proj/", "", "-proj"],
                          ids=["relative-dot", "trailing-slash", "empty", "leading-dash"])
 def test_root_reaches_am_unnormalised(world, root):
-    # The root is neither resolved, stripped nor checked: am refuses a bad one itself.
+    # The root is neither resolved, stripped nor checked: unlit refuses a bad one itself.
     set_logs(world, {"ok": True, "data": logs_data()})
     code, _ = run(world, [root, *RUN_ARGS])
     assert code == 0
@@ -264,7 +264,7 @@ def test_root_reaches_am_unnormalised(world, root):
 def test_root_that_is_a_file_is_left_to_am(world):
     root = world["tmp"] / "not-a-dir"
     root.write_text("")
-    # synthetic: am's refusal of a repo dir that is not a directory; no capture holds one.
+    # synthetic: unlit's refusal of a repo dir that is not a directory; no capture holds one.
     refusal = {"ok": False, "error": {"type": "UsageError",
                                       "message": "--repo-dir is not a directory"}}
     set_logs(world, refusal, code=3)
@@ -284,7 +284,7 @@ def test_pretty_printed_am_output_becomes_one_line(world):
 
 
 def test_refusal_passed_through_exit_0(world):
-    # synthetic: an am refusal envelope; no capture holds one.
+    # synthetic: an unlit refusal envelope; no capture holds one.
     refusal = {"ok": False, "error": {"type": "UsageError",
                                       "message": "--attempt must be an integer"}}
     set_logs(world, refusal, code=3)
@@ -294,7 +294,7 @@ def test_refusal_passed_through_exit_0(world):
 
 
 def test_missing_fixture_unknown_run(world):
-    # No logs.out: the fake am answers UnknownRunError with exit 3.
+    # No logs.out: the fake unlit answers UnknownRunError with exit 3.
     code, out = run(world)
     assert code == 0
     assert out == UNKNOWN_RUN
@@ -303,10 +303,10 @@ def test_missing_fixture_unknown_run(world):
 
 
 def test_ok_wins_over_am_exit_code_and_stderr(world):
-    # The envelope's `ok` decides, not am's exit code; am's stderr never reaches
+    # The envelope's `ok` decides, not unlit's exit code; unlit's stderr never reaches
     # the helper's stdout line.
     envelope = {"ok": True, "data": logs_data()}
-    # synthetic: am stderr noise.
+    # synthetic: unlit stderr noise.
     set_raw(world, json.dumps(envelope) + "\n", code=3, stderr="warning: noisy\nmore noise\n")
     code, out = run(world)
     assert code == 0
@@ -340,12 +340,12 @@ def test_control_and_unicode_text_round_trips(world):
     assert out == envelope
 
 
-def test_am_does_not_inherit_stdin(world):
-    # The helper's stdin is an open pipe that never sends EOF. An am that reads
+def test_unlit_does_not_inherit_stdin(world):
+    # The helper's stdin is an open pipe that never sends EOF. An unlit that reads
     # stdin must get EOF at once (stdin is /dev/null), not block on that pipe.
     envelope = {"ok": True, "data": logs_data()}
     set_logs(world, envelope)
-    write_exec(world["bin"] / "am",
+    write_exec(world["bin"] / "unlit",
                "#!/usr/bin/env python3\nimport os, sys\nsys.stdin.read()\n"
                "sys.stdout.write(open(os.path.join(os.environ['FAKE_AM_DIR'], 'logs.out')).read())\n")
     p = subprocess.Popen([sys.executable, SCRIPT, *default_args(world)], stdin=subprocess.PIPE,
@@ -356,7 +356,7 @@ def test_am_does_not_inherit_stdin(world):
     except subprocess.TimeoutExpired:
         p.kill()
         p.wait()
-        pytest.fail("am blocked reading the helper's stdin")
+        pytest.fail("unlit blocked reading the helper's stdin")
     finally:
         p.stdin.close()
     lines = p.stdout.read().splitlines()
@@ -383,7 +383,7 @@ def test_attempt_0_omits_attempt(world):
 
 @pytest.mark.parametrize("attempt", ["00", " 0", ""], ids=["double-zero", "space-zero", "empty"])
 def test_only_the_literal_0_is_a_step(world, attempt):
-    # The helper never parses ATTEMPT: anything but the string "0" goes to am as is.
+    # The helper never parses ATTEMPT: anything but the string "0" goes to unlit as is.
     set_logs(world, {"ok": True, "data": logs_data()})
     proj = str(world["proj"])
     code, _ = run(world, [proj, "r1", "c1", "verify", attempt])
@@ -393,7 +393,7 @@ def test_only_the_literal_0_is_a_step(world, attempt):
 
 
 def test_a_step_refusal_passes_through(world):
-    # synthetic: am's refusal of a step that records no log yet; no capture holds one.
+    # synthetic: unlit's refusal of a step that records no log yet; no capture holds one.
     refusal = {"ok": False, "error": {"type": "UnknownAttemptError",
                                       "message": "phase 'worktree' has no recorded attempt yet"}}
     set_logs(world, refusal, code=3)
@@ -407,8 +407,8 @@ def test_a_step_refusal_passes_through(world):
 @pytest.mark.parametrize("attempt", ["2", "0"], ids=["attempt", "step"])
 @pytest.mark.parametrize("where", ["elsewhere", "root"])
 def test_a_cwd_outside_the_repo_still_reaches_it(world, attempt, where):
-    # am resolves the run against --repo-dir only; the helper's cwd never matters.
-    write_exec(world["bin"] / "am", REPO_CHECKING_AM)
+    # unlit resolves the run against --repo-dir only; the helper's cwd never matters.
+    write_exec(world["bin"] / "unlit", REPO_CHECKING_AM)
     envelope = {"ok": True, "data": logs_data()}
     set_logs(world, envelope)
     proj = str(world["proj"])
@@ -430,16 +430,16 @@ def test_a_cwd_outside_the_repo_still_reaches_it(world, attempt, where):
 
 def test_the_repo_checking_am_refuses_another_repo(world):
     # The check above is real: a --repo-dir other than FAKE_AM_REPO is an unknown run.
-    write_exec(world["bin"] / "am", REPO_CHECKING_AM)
+    write_exec(world["bin"] / "unlit", REPO_CHECKING_AM)
     set_logs(world, {"ok": True, "data": logs_data()})
     code, out = run(world, FAKE_AM_REPO=str(world["tmp"] / "other"))
     assert code == 0
     assert out == UNKNOWN_RUN
 
 
-# --- bad output, am missing, usage, catch-all ---------------------------------
+# --- bad output, unlit missing, usage, catch-all ---------------------------------
 
-# synthetic: am output that is not JSON.
+# synthetic: unlit output that is not JSON.
 @pytest.mark.parametrize("text,exit_code", [
     ("not json\n", 0),
     ("", 1),
@@ -450,13 +450,13 @@ def test_non_json_output_is_am_bad_output(world, text, exit_code):
     code, out = run(world)  # run() asserts exactly one JSON line
     assert code == 0
     assert out["ok"] is False
-    assert out["error"]["type"] == "AmBadOutput"
-    assert "am logs" in out["error"]["message"]
-    # am's exit code is named in the message, so a crash is told from a bad print.
+    assert out["error"]["type"] == "UnlitBadOutput"
+    assert "unlit logs" in out["error"]["message"]
+    # unlit's exit code is named in the message, so a crash is told from a bad print.
     assert "(exit %d)" % exit_code in out["error"]["message"]
 
 
-# synthetic: am JSON that is not an object or has no boolean ok.
+# synthetic: unlit JSON that is not an object or has no boolean ok.
 @pytest.mark.parametrize("text", [
     "[1, 2]\n",
     "null\n",
@@ -471,18 +471,18 @@ def test_non_object_or_no_ok_is_am_bad_output(world, text):
     code, out = run(world)
     assert code == 0
     assert out["ok"] is False
-    assert out["error"]["type"] == "AmBadOutput"
-    assert "am logs" in out["error"]["message"]
+    assert out["error"]["type"] == "UnlitBadOutput"
+    assert "unlit logs" in out["error"]["message"]
     assert "(exit 0)" in out["error"]["message"]
 
 
-def test_am_missing(world):
+def test_unlit_missing(world):
     empty = world["tmp"] / "empty-bin"
     empty.mkdir()
     code, out = run(world, PATH=str(empty))
     assert code == 0
     assert out["ok"] is False
-    assert out["error"]["type"] == "AmMissing"
+    assert out["error"]["type"] == "UnlitMissing"
     assert out["error"]["message"]
 
 
@@ -503,10 +503,10 @@ def test_usage_wrong_argc(world, shape):
     assert calls(world) == []
 
 
-def test_am_cannot_start_is_helper_error(world):
+def test_unlit_cannot_start_is_helper_error(world):
     # Executable (so shutil.which finds it) but unstartable: subprocess raises
     # OSError and guarded() must still print exactly one JSON line.
-    write_exec(world["bin"] / "am", "#!/nonexistent/interpreter\n")
+    write_exec(world["bin"] / "unlit", "#!/nonexistent/interpreter\n")
     code, out = run(world)
     assert code == 0
     assert out["ok"] is False
@@ -522,10 +522,10 @@ def load_helper():
     return module
 
 
-def test_am_timeout_is_helper_error(world, monkeypatch, capsys):
-    # An am that hangs is cut off after AM_TIMEOUT and reported as HelperError
+def test_unlit_timeout_is_helper_error(world, monkeypatch, capsys):
+    # An unlit that hangs is cut off after AM_TIMEOUT and reported as HelperError
     # (shortened here so the test does not wait the real 60 s).
-    write_exec(world["bin"] / "am", "#!/usr/bin/env python3\nimport time\ntime.sleep(10)\n")
+    write_exec(world["bin"] / "unlit", "#!/usr/bin/env python3\nimport time\ntime.sleep(10)\n")
     helper = load_helper()
     assert helper.AM_TIMEOUT == 60
     monkeypatch.setattr(helper, "AM_TIMEOUT", 0.5)
