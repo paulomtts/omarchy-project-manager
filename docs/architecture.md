@@ -42,8 +42,9 @@ manifest's `barWidget` entry point and `core/stores/RunAlertsService.qml` its
   map, for each node's open-issue count): the milestone graph and the story
   graph (`graph.js`'s `graphModel` / `storyGraphModel`). `graphView`
   ("milestone", the default, or "story") picks which one `currentNodes` /
-  `currentEdges` / `currentGroups` / `currentGroupEdges` (the story view's
-  box-to-box dependency) -- and so the canvas, the arrow keys and
+  `currentEdges` / `currentRoutes` / `currentGroups` / `currentGroupEdges` (the
+  story view's box-to-box dependency) / `currentGroupRoutes` -- and so the
+  canvas, the arrow keys and
   Enter -- work on; `setGraphView` refuses anything else, so one of the two
   chips is always active, and keeps the selection on a node of the new view.
   Nothing resets it, so the choice is remembered for the session and survives a
@@ -307,8 +308,8 @@ would load its own type instead of ours.
 - `StatusPips` uses `radius: height / 2` too: a subtask pip is a small circle
   carrying no text, so neither `Badge` nor `Chip` fits.
 - `GraphView`'s story boxes are an Item INSIDE the vendored canvas with `z: -1`,
-  mirroring its camera (`panX`/`panY`/`zoom`): the canvas draws nodes and edges
-  only, and the boxes must paint behind them. The canvas's own `fitAll()` frames
+  mirroring its camera (`panX`/`panY`/`zoom`): the canvas draws nodes only, and
+  the boxes must paint behind them. The canvas's own `fitAll()` frames
   the NODES, so `GraphView.fitAll()` unions the boxes in and hands the result to
   the canvas's public `fitBounds(rect)`.
 - A box is never a rect from the model: `graph.js`'s `storyGroupRects` derives it
@@ -323,8 +324,30 @@ would load its own type instead of ours.
   the nodes' own coordinates (`Graph.placedNodes`), which the canvas treats as
   pinned; a new `nodes` array (a board change) clears it, so a refresh resets an
   arranged story graph exactly as it resets a dragged node in the milestone view.
+- **Edge lanes.** The vendored layout ranks nodes into columns and its
+  `CanvasEdges` draws an edge as one curve from source to target, so an edge
+  that skips columns would run behind the nodes of the columns it crosses.
+  `graph.js`'s `routedLayout` wraps the vendored `layout()` instead of changing
+  it: every column an edge crosses gets a thin lane node (a Sugiyama dummy), the
+  vendored layout orders and places lanes like any node (so they count in its
+  barycenter sweeps and each takes a slot of its own), and the edge's `route`
+  is the entry and exit point of each lane (plus, for a source narrower than its
+  column, the column's end at the source's height). `graphModel` and
+  `storyGraphModel` (inside each box, and between the boxes) lay out through it
+  and return `routes` / `groupRoutes` by edge id; a story edge between two
+  boxes has no route. `GraphView` hands the canvas no edges at all
+  and draws them in its own `graphEdgeLayer` (an Item under the canvas camera
+  with `z: -1`, declared after the boxes): `Graph.routedEdges` cuts each edge
+  at its route's points into links between point-sized pseudo-nodes, which a
+  vendored `CanvasEdges` (`graphEdges`, `hitWidth: 0`) draws with its own
+  curve, anchors and ink. A route records where its two ends were; it moves
+  with them when both moved alike (a box drag) and is dropped -- the edge drawn
+  as one curve again -- when one moved alone (a dragged node), until the next
+  **Organize**. The milestone view's **Organize** runs `routedLayout` over the
+  view's nodes and edges (not the canvas's own `organize()`), adopting its
+  positions as `arranged` and its routes as `organizedRoutes`.
 - The box-to-box edges reuse the vendored `CanvasEdges` unchanged, declared
-  inside that box layer before the boxes: same curve, same anchors (a box's right
+  inside that box layer before the boxes, fed through `Graph.routedEdges` too: same curve, same anchors (a box's right
   border to the next box's left), thicker and at a lower opacity than a story
   edge, and with `hitWidth: 0` so a box edge never swallows a click or a pan.
   The one derivation behind them, `storyGraphModel`'s `groupEdges`, is also what
@@ -332,9 +355,8 @@ would load its own type instead of ours.
 - The vendored `CanvasControls` are pointed at a small `QtObject` in `GraphView`
   rather than at the canvas: **Organize** and **Fit** are the view's (a story
   graph organizes per box, and framing has to take the boxes in), zoom and
-  culling stay the canvas's own. Both views re-frame after Organize: the
-  canvas's own `organize()` ends in `fitAll()`, and the story path re-fits with
-  the boxes in.
+  culling stay the canvas's own. Both views re-frame after Organize, through
+  `GraphView.fitAll()`, the boxes included.
 - A box is dragged by its label strip only. The rest of a box is either a story,
   which drags itself, or empty space, where a drag has to stay the canvas's pan.
 - The box `Repeater`'s model is the STABLE group list, never the live rects: a

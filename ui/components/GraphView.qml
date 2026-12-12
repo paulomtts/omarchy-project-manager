@@ -28,6 +28,12 @@ Item {
   // [{ id, from, to }] between two of those boxes: the milestone-level reading
   // of the story view, empty in the milestone view.
   property var groupEdges: []
+  // Where an edge runs through the columns it crosses, by edge id (graph.js's
+  // routedLayout): `routes` for `edges`, `groupRoutes` for `groupEdges`. An
+  // edge with no route is drawn as one curve, as an edge between neighbouring
+  // columns always is.
+  property var routes: ({})
+  property var groupRoutes: ({})
   property string cursorId: ""
   // ---- unlit run marks (5.3), handed in by GraphScreen, which reads the run
   // store: this view has no `app`. By card id -- runMarks: Runs.cardRunState,
@@ -60,7 +66,14 @@ Item {
   // refresh resets an arranged story graph exactly as it resets a dragged node
   // in the milestone view -- one behaviour, both views.
   property var arranged: ({})
-  onNodesChanged: view.arranged = ({})
+  // The routes of the milestone view's own Organize, which lays the graph out
+  // again; null while the model's routes stand. A new model drops them, like
+  // the arrangement they were made for.
+  property var organizedRoutes: null
+  onNodesChanged: {
+    view.arranged = ({})
+    view.organizedRoutes = null
+  }
 
   // What the canvas is actually given: the nodes at their arranged positions.
   // The canvas treats a node's coordinates as pinned, so this is what makes an
@@ -87,14 +100,25 @@ Item {
   // milestone's box is not adopted by it.
   readonly property var liveGroups: Graph.storyGroupRects(view.groups, view.nodes, view.livePositions)
 
-  // The same boxes as the canvas edge layer wants them: by its own key, each
-  // rect carrying both the anchor ({x, y}) and the size ({w, h}).
+  // The live boxes by the canvas's own key, which is how each box delegate
+  // looks its rect up.
   readonly property var boxByKey: {
     var out = ({})
     ;(view.liveGroups || []).forEach(function(box) { out[Positions.key(box.id)] = box })
     return out
   }
-  readonly property var boxKeys: (view.liveGroups || []).map(function(box) { return Positions.key(box.id) })
+
+  // What the two edge layers draw: every edge cut into links at the points of
+  // its route, anchored on the nodes (or boxes) where they are NOW. A route
+  // stays while it fits the nodes it was made for -- see Graph.routedEdges.
+  readonly property var edgeLayerModel: Graph.routedEdges(
+    view.edges, view.organizedRoutes !== null ? view.organizedRoutes : view.routes,
+    Graph.nodeBoxes(view.nodes, view.livePositions), Positions.key)
+  readonly property var groupEdgeLayerModel: {
+    var boxes = Object.create(null)
+    ;(view.liveGroups || []).forEach(function(box) { boxes[box.id] = box })
+    return Graph.routedEdges(view.mode === "story" ? view.groupEdges : [], view.groupRoutes, boxes, Positions.key)
+  }
 
   // One frame of a box move: the stories it holds are moved in the canvas's own
   // working positions, so the boxes, the box edges and the nodes all follow the
@@ -125,9 +149,17 @@ Item {
   // dropping the arrangement and going back to it -- a fresh (empty) map is
   // assigned even when there was none, so the canvas re-reads the model and a
   // dragged story returns too.
+  // The milestone view lays its nodes out again instead, with the model's own
+  // routed layout -- never the canvas's, which knows nothing of routes -- so
+  // a graph handed over with stacked nodes comes apart too.
   function organize() {
-    if (view.mode !== "story") { canvas.organize(); return }
-    view.arranged = ({})
+    if (view.mode !== "story") {
+      var laid = Graph.routedLayout(view.nodes, view.edges)
+      view.organizedRoutes = laid.routes
+      view.arranged = laid.positions
+    } else {
+      view.arranged = ({})
+    }
     Qt.callLater(view.fitAll)
   }
 
@@ -244,8 +276,10 @@ Item {
     id: canvas
     objectName: "graphCanvas"
     anchors.fill: parent
-    nodes: view.mode === "story" ? view.placedNodes : view.nodes
-    edges: view.edges
+    nodes: view.placedNodes
+    // The edges are drawn by this view's own edge layer below, routed; the
+    // canvas draws none of its own.
+    edges: []
     nodeDelegate: view.mode === "story" ? storyDelegate : milestoneDelegate
     // A dropped story keeps its place: the arrangement is this view's, so the
     // canvas is handed the new coordinates rather than owning them alone.
@@ -280,11 +314,11 @@ Item {
       // edge is not clickable, and must not swallow a pan.
       Local.CanvasEdges {
         objectName: "graphGroupEdges"
-        edges: view.mode === "story" ? view.groupEdges : []
+        edges: view.groupEdgeLayerModel.edges
         // The box rects serve as both: {x, y} to anchor on, {w, h} to size.
-        positions: view.boxByKey
-        nodeByKey: view.boxByKey
-        visibleKeys: view.boxKeys
+        positions: view.groupEdgeLayerModel.boxes
+        nodeByKey: view.groupEdgeLayerModel.boxes
+        visibleKeys: view.groupEdgeLayerModel.keys
         strokeColor: Qt.alpha(view.theme.foreground, 0.22)
         strokeWidth: 5
         hitWidth: 0
@@ -378,6 +412,31 @@ Item {
             elide: Text.ElideRight
           }
         }
+      }
+    }
+
+    // The node edges, routed. Like the boxes, an Item inside the canvas under
+    // the same camera and pushed behind its world item, so an edge never paints
+    // over a node; declared after the boxes, so it paints over them. Drawn by
+    // the canvas's own edge layer -- same curve, same anchors, same ink -- fed
+    // the edges cut at their routes' points. Not clickable (`hitWidth: 0`): the
+    // board is read-only, and an edge must not swallow a pan.
+    Item {
+      id: edgeLayer
+      objectName: "graphEdgeLayer"
+      z: -1
+      x: canvas.panX
+      y: canvas.panY
+      scale: canvas.zoom
+      transformOrigin: Item.TopLeft
+
+      Local.CanvasEdges {
+        objectName: "graphEdges"
+        edges: view.edgeLayerModel.edges
+        positions: view.edgeLayerModel.boxes
+        nodeByKey: view.edgeLayerModel.boxes
+        visibleKeys: view.edgeLayerModel.keys
+        hitWidth: 0
       }
     }
   }

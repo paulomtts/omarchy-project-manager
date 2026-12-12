@@ -1,6 +1,8 @@
 import QtQuick
 import QtTest
 import "../../ui/components"
+import "../../core/domain/graph.js" as Graph
+import "../helpers/edgeGeometry.js" as Geo
 TestCase {
   id: tc
   name: "GraphView"
@@ -125,7 +127,7 @@ TestCase {
   function test_the_box_edges_are_told_apart_from_the_story_edges() {
     var v = story()
     var boxes = find(v, "graphGroupEdges")
-    var stories = find(find(v, "graphCanvas"), "canvasEdges")
+    var stories = find(v, "graphEdges")
     verify(boxes.strokeWidth > stories.strokeWidth, "a thicker line")
     verify(boxes.strokeColor.a < 1, "at a lower opacity")
     verify(find(v, "graphGroupLayer").z < 0, "behind the story nodes")
@@ -492,5 +494,81 @@ TestCase {
     wait(20)
     compare(find(find(v, "graphNodeconstructor"), "runMark").visible, false, "an inherited name is not an entry")
     compare(find(find(v, "graphNodeconstructor"), "runRollupBar").visible, false)
+  }
+
+  // ---- Edge lanes: what is DRAWN never runs behind a node.
+
+  function card(id, blockedBy) {
+    return { id: id, title: id, status: "todo", blocked_by: blockedBy || [], children: [] }
+  }
+
+  // Long links across busy columns (see tst_graph.qml's clutteredRoots).
+  function clutteredGraph() {
+    return Graph.graphModel([
+      card("m1"), card("m2", ["m1"]), card("m3", ["m2"]), card("m4", ["m3", "m1"]),
+      card("m5", ["m1"]), card("m6", ["m5", "m2"]), card("m7", ["m6", "m4", "m1"]),
+      card("m8", ["m2"]), card("m9", ["m8", "m5"]), card("m10", ["m9", "m3"])])
+  }
+
+  // The drawn curves of the edge layer, each with the two ends it joins, and
+  // where every node is drawn right now.
+  function drawnCollisions(v) {
+    var links = {}
+    v.edgeLayerModel.edges.forEach(function(link) { links[link.id] = link })
+    var pieces = find(v, "graphEdges").segments.map(function(segment) {
+      var link = links[segment.id]
+      return { edgeId: segment.id.split("\u0000")[0], from: link.from, to: link.to, segment: segment }
+    })
+    var nodes = v.nodes.map(function(n) {
+      var at = v.livePositions[n.id] || n
+      return { id: n.id, x: at.x, y: at.y, w: n.w, h: n.h }
+    })
+    return Geo.collisions(pieces, nodes)
+  }
+
+  function test_no_drawn_edge_runs_behind_a_milestone() {
+    var g = clutteredGraph()
+    var v = createTemporaryObject(viewC, tc)
+    v.nodes = g.nodes
+    v.edges = g.edges
+    v.routes = g.routes
+    wait(100)
+    var layer = find(v, "graphEdges")
+    verify(layer, "the routed edge layer")
+    verify(layer.segments.length > g.edges.length, "long edges are drawn through their lanes")
+    compare(drawnCollisions(v).join("; "), "")
+    compare(find(find(v, "graphCanvas"), "canvasEdges").segments.length, 0,
+            "the canvas draws no second, unrouted copy of an edge")
+    verify(find(v, "graphEdgeLayer").z < 0, "the edges sit behind the nodes")
+  }
+
+  function test_organize_routes_the_milestone_edges_again() {
+    var g = clutteredGraph()
+    var v = createTemporaryObject(viewC, tc)
+    // Every node handed over on one spot, and no routes: organizing has to
+    // lay the graph out AND route it.
+    v.nodes = g.nodes.map(function(n) { return Object.assign({}, n, { x: 0, y: 0 }) })
+    v.edges = g.edges
+    wait(100)
+    find(v, "organizeButton").clicked()
+    wait(150)
+    verify(v.livePositions.m4.x > v.livePositions.m1.x, "laid out left to right")
+    compare(drawnCollisions(v).join("; "), "")
+  }
+
+  function test_a_dragged_milestone_takes_its_edges_with_it() {
+    var g = clutteredGraph()
+    var v = createTemporaryObject(viewC, tc)
+    v.nodes = g.nodes
+    v.edges = g.edges
+    v.routes = g.routes
+    wait(100)
+    var before = find(v, "graphEdges").segments.length
+    dragNode(v, "m4", v.livePositions.m4.x, v.livePositions.m4.y + 400)
+    var segments = find(v, "graphEdges").segments
+    verify(segments.length < before, "the routes into m4 no longer fit, so they are dropped")
+    var direct = segments.filter(function(s) { return s.id === "m1>m4" })[0]
+    verify(direct, "m1 -> m4 is drawn as one curve again")
+    compare(direct.toY, v.livePositions.m4.y + 78 / 2, "ending on m4 where it is now")
   }
 }

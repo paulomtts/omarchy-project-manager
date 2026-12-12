@@ -68,8 +68,10 @@ Item {
     anchors.fill: parent
     nodes: graphScreen.app.graph.currentNodes
     edges: graphScreen.app.graph.currentEdges
+    routes: graphScreen.app.graph.currentRoutes
     groups: graphScreen.app.graph.currentGroups
     groupEdges: graphScreen.app.graph.currentGroupEdges
+    groupRoutes: graphScreen.app.graph.currentGroupRoutes
     mode: graphScreen.app.graph.graphView
     cursorId: graphScreen.app.graph.graphCursor
     theme: graphScreen.theme

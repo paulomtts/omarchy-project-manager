@@ -27,10 +27,14 @@ QtObject {
 
   readonly property var currentNodes: graphStore.graphView === "story" ? graphStore.storyGraph.nodes : graphStore.graph.nodes
   readonly property var currentEdges: graphStore.graphView === "story" ? graphStore.storyGraph.edges : graphStore.graph.edges
+  // Where those edges run through the columns they cross, by edge id, so none
+  // is drawn behind a node in between (graph.js's routedLayout).
+  readonly property var currentRoutes: graphStore.graphView === "story" ? graphStore.storyGraph.routes : graphStore.graph.routes
   // Only the story view groups its nodes; the milestone view has no boxes, and
   // so no box-to-box dependency to draw between them either.
   readonly property var currentGroups: graphStore.graphView === "story" ? graphStore.storyGraph.groups : []
   readonly property var currentGroupEdges: graphStore.graphView === "story" ? graphStore.storyGraph.groupEdges : []
+  readonly property var currentGroupRoutes: graphStore.graphView === "story" ? graphStore.storyGraph.groupRoutes : ({})
 
   property string graphCursor: ""
 

@@ -2,6 +2,7 @@
 import QtQuick
 import QtTest
 import "../../../core/domain/graph.js" as Graph
+import "../../helpers/edgeGeometry.js" as Geo
 
 TestCase {
   name: "DomainGraph"
@@ -444,5 +445,142 @@ TestCase {
     verify(shown.edges.some(function(e) { return e.from === "m2" }), "visible when archived are shown")
     var hidden = Graph.graphModel(Graph.withoutArchived(archivedRoots()))
     compare(hidden.edges.map(function(e) { return e.id }).join(","), "m1>m3", "only the live blocker's edge is left")
+  }
+
+  // ---- Edge lanes: an edge that skips columns never runs behind a node.
+
+  // A board where long links cross busy columns: m1 blocks m4 three columns on
+  // and m7 four columns on, m3 blocks m10 two columns on, with other
+  // milestones in every column in between.
+  function clutteredRoots() {
+    return [
+      makeCard("m1", "done", []),
+      makeCard("m2", "done", [], ["m1"]),
+      makeCard("m3", "in_progress", [], ["m2"]),
+      makeCard("m4", "todo", [], ["m3", "m1"]),
+      makeCard("m5", "done", [], ["m1"]),
+      makeCard("m6", "todo", [], ["m5", "m2"]),
+      makeCard("m7", "todo", [], ["m6", "m4", "m1"]),
+      makeCard("m8", "todo", [], ["m2"]),
+      makeCard("m9", "todo", [], ["m8", "m5"]),
+      makeCard("m10", "todo", [], ["m9", "m3"]),
+      makeCard("m11", "todo", [])
+    ]
+  }
+
+  function key(id) { return "n" + id }
+
+  // Every link the edge layer would draw for these edges and routes, with the
+  // curve it draws for it.
+  function drawnPieces(edges, routes, boxes) {
+    var drawn = Graph.routedEdges(edges, routes, boxes, key)
+    return drawn.edges.map(function(link) {
+      return { edgeId: link.id.split("\u0000")[0], from: link.from, to: link.to,
+               segment: Geo.curve(drawn.boxes[key(link.from)], drawn.boxes[key(link.to)]) }
+    })
+  }
+
+  function test_no_milestone_edge_runs_behind_another_milestone() {
+    var g = Graph.graphModel(clutteredRoots())
+    var boxes = Graph.nodeBoxes(g.nodes, {})
+    // The fixture is one where a plain curve per edge DOES cut nodes -- what
+    // the graph drew before edges had lanes.
+    verify(Geo.collisions(drawnPieces(g.edges, {}, boxes), g.nodes).length > 0,
+           "without lanes, a long edge runs behind a node in between")
+    compare(Geo.collisions(drawnPieces(g.edges, g.routes, boxes), g.nodes).join("; "), "")
+  }
+
+  function test_a_long_edge_gets_a_lane_through_every_column_it_crosses() {
+    var g = Graph.graphModel(clutteredRoots())
+    var at = {}
+    g.nodes.forEach(function(n) { at[n.id] = n })
+    var route = g.routes["m1>m4"]
+    verify(route, "m1 -> m4 skips two columns, so it is routed")
+    // Two columns crossed: an entry and an exit point in each, at one height,
+    // and the points run left to right between the two ends.
+    compare(route.points.length, 4)
+    compare(route.points[0].y, route.points[1].y, "straight through a column")
+    var x = at.m1.x + at.m1.w
+    route.points.forEach(function(p) { verify(p.x > x, "left to right"); x = p.x })
+    verify(x < at.m4.x)
+    compare(route.from.x, at.m1.x)
+    compare(route.to.y, at.m4.y)
+    verify(g.routes["m1>m2"] === undefined, "a link between neighbouring columns needs no route")
+  }
+
+  function test_lanes_keep_their_own_slot_in_each_column() {
+    var g = Graph.graphModel(clutteredRoots())
+    // No point of any lane lies inside a node, and no two lanes share a height
+    // in one column.
+    var seen = {}
+    for (var id in g.routes) {
+      g.routes[id].points.forEach(function(p, index) {
+        g.nodes.forEach(function(n) {
+          verify(!(p.x > n.x && p.x < n.x + n.w && p.y > n.y && p.y < n.y + n.h),
+                 id + " point " + index + " is inside " + n.id)
+        })
+        var slot = Math.round(p.x) + ":" + Math.round(p.y)
+        verify(!seen[slot] || seen[slot] === id, id + " shares a lane slot with " + seen[slot])
+        seen[slot] = id
+      })
+    }
+  }
+
+  function test_no_story_edge_or_box_edge_runs_behind_another() {
+    var roots = [
+      makeCard("m1", "todo", [
+        makeCard("s1", "todo", []), makeCard("s2", "todo", [], ["s1"]),
+        makeCard("s3", "todo", [], ["s2"]), makeCard("s4", "todo", [], ["s3", "s1"]),
+        makeCard("s5", "todo", [], ["s1"]), makeCard("s6", "todo", [], ["s5", "s1"])]),
+      makeCard("m2", "todo", [makeCard("s7", "todo", [])], ["m1"]),
+      makeCard("m3", "todo", [makeCard("s8", "todo", []), makeCard("s9", "todo", [])], ["m2"]),
+      makeCard("m4", "todo", [makeCard("s10", "todo", [])], ["m3", "m1"])
+    ]
+    var g = Graph.storyGraphModel(roots)
+    var inner = g.edges.filter(function(e) {
+      var of = {}
+      g.nodes.forEach(function(n) { of[n.id] = n.milestoneId })
+      return of[e.from] === of[e.to]
+    })
+    verify(g.routes["s1>s4"], "a story edge that skips columns inside its box is routed")
+    compare(Geo.collisions(drawnPieces(inner, g.routes, Graph.nodeBoxes(g.nodes, {})), g.nodes).join("; "), "")
+
+    var rects = {}
+    g.groups.forEach(function(r) { rects[r.id] = r })
+    verify(g.groupRoutes["m1>m4"], "a box edge that skips columns is routed")
+    compare(Geo.collisions(drawnPieces(g.groupEdges, g.groupRoutes, rects), g.groups).join("; "), "")
+  }
+
+  function test_a_route_follows_both_ends_and_is_dropped_when_one_moves_alone() {
+    var g = Graph.graphModel(clutteredRoots())
+    var edge = g.edges.filter(function(e) { return e.id === "m1>m4" })[0]
+    var boxes = Graph.nodeBoxes(g.nodes, {})
+    var routed = Graph.routedEdges([edge], g.routes, boxes, key)
+    compare(routed.edges.length, 5, "cut at its four points")
+    compare(routed.edges[0].from, "m1")
+    compare(routed.edges[4].to, "m4")
+
+    var both = Graph.nodeBoxes(g.nodes, { m1: { x: boxes.m1.x + 50, y: boxes.m1.y + 20 },
+                                          m4: { x: boxes.m4.x + 50, y: boxes.m4.y + 20 } })
+    var moved = Graph.routedEdges([edge], g.routes, both, key)
+    compare(moved.edges.length, 5, "both ends moved alike: the route moves along")
+    var point = moved.boxes[key(moved.edges[1].from)]
+    fuzzyCompare(point.x, g.routes["m1>m4"].points[0].x + 50, 0.01)
+
+    var one = Graph.nodeBoxes(g.nodes, { m4: { x: boxes.m4.x, y: boxes.m4.y + 300 } })
+    var dropped = Graph.routedEdges([edge], g.routes, one, key)
+    compare(dropped.edges.length, 1, "one end dragged away: drawn as a single curve again")
+    compare(dropped.edges[0].id, "m1>m4")
+  }
+
+  function test_routing_survives_cycles_and_odd_ids() {
+    var roots = [makeCard("constructor", "todo", [], ["__proto__"]),
+                 makeCard("__proto__", "todo", [], ["constructor"]),
+                 makeCard("toString", "todo", [], ["constructor"]),
+                 makeCard("valueOf", "todo", [], ["toString", "constructor"])]
+    var g = Graph.graphModel(roots)
+    g.nodes.forEach(function(n) { verify(isFinite(n.x) && isFinite(n.y), n.id) })
+    compare(Geo.collisions(drawnPieces(g.edges, g.routes, Graph.nodeBoxes(g.nodes, {})), g.nodes).join("; "), "")
+    compare(JSON.stringify(Graph.graphModel(roots)), JSON.stringify(g), "deterministic")
   }
 }

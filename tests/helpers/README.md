@@ -18,3 +18,10 @@ fixtures is the rule in `docs/architecture.md`'s Tests section. From a test
 under `tests/<dir>/`:
 
     import "../helpers/amFixtures.js" as F
+
+`edgeGeometry.js` is a `.pragma library` for the tests that check no drawn edge
+runs behind a node: `curve(fromBox, toBox)` is the cubic the vendored
+`CanvasEdges` draws between two boxes, and `collisions(pieces, nodes)` lists
+every drawn piece that passes through a node other than its own two ends.
+
+    import "../helpers/edgeGeometry.js" as Geo
