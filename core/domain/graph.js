@@ -71,6 +71,177 @@ function withoutArchived(cards) {
   })
 }
 
+// ---- Edge lanes -------------------------------------------------------------
+// The canvas's layout puts every node in a column by rank and draws an edge as
+// one curve from its source to its target. An edge that skips columns would so
+// cross the columns in between at whatever height the curve happens to be,
+// behind the nodes there. routedLayout gives such an edge a LANE instead: one
+// lane node per column it crosses (the classic Sugiyama dummy node), laid out by
+// the canvas's own layout like any node -- so the lanes take part in the
+// in-column ordering that keeps crossings down, and each one gets a slot of its
+// own that no node occupies. The edge is then drawn through those slots.
+
+// A lane is a thin node: the gap the layout keeps around it is what separates
+// it from its neighbours.
+var LANE_W = 1
+var LANE_H = 2
+// The vendored layout's own defaults, for a caller that names none.
+var LAYOUT_RANK_GAP = 80
+var LAYOUT_DEFAULT_W = 160
+var LAYOUT_DEFAULT_H = 60
+
+// "\u0000" is never part of an unlit id, so neither a lane nor a waypoint can
+// ever be mistaken for a card.
+function laneId(edgeId, index) { return "\u0000lane\u0000" + edgeId + "\u0000" + index }
+function waypointId(edgeId, index) { return "\u0000point\u0000" + edgeId + "\u0000" + index }
+function segmentId(edgeId, index) { return edgeId + "\u0000" + index }
+
+function sizeOr(value, fallback) { return isNumber(value) && value > 0 ? value : fallback }
+
+// layout(nodes, edges) with a lane for every column an edge crosses:
+// { positions: {id: {x, y}}, routes: {edgeId: route} }. A route is where the
+// edge has to pass, in order -- `points`, each {x, y} -- plus where its two
+// ends were when it was routed (`from`, `to`), so a drawing can tell whether
+// the route still fits the nodes. An edge between two neighbouring columns of
+// equal width needs no route and gets none; neither does a back edge of a
+// cycle, which the layout does not rank by. Positions are those of `nodes`
+// only, which are laid out stripped of any x/y they carry (nothing pinned).
+function routedLayout(nodes, edges, options) {
+  var result = { positions: Object.create(null), routes: Object.create(null) }
+  var list = nodes || []
+  if (list.length === 0) return result
+  var opts = options || {}
+  var rankGap = isNumber(opts.rankGap) && opts.rankGap >= 0 ? opts.rankGap : LAYOUT_RANK_GAP
+  var defaultW = sizeOr(opts.defaultWidth, LAYOUT_DEFAULT_W)
+  var defaultH = sizeOr(opts.defaultHeight, LAYOUT_DEFAULT_H)
+
+  var size = {}
+  var input = []
+  list.forEach(function(node) {
+    if (has(size, mapKey(node.id))) return
+    size[mapKey(node.id)] = { w: sizeOr(node.w, defaultW), h: sizeOr(node.h, defaultH) }
+    input.push({ id: node.id, w: size[mapKey(node.id)].w, h: size[mapKey(node.id)].h })
+  })
+
+  var ranks = Layout.assignRanks(input, (edges || []).filter(function(edge) {
+    return has(size, mapKey(edge.from)) && has(size, mapKey(edge.to))
+  }))
+
+  // Every forward edge becomes a chain of one-column links through its lanes.
+  // Back edges and self-links are left out: the layout drops them anyway, and
+  // leaving them out keeps the ranks of the chained graph exactly the ranks above.
+  var chains = []
+  var links = []
+  ;(edges || []).forEach(function(edge) {
+    if (!has(size, mapKey(edge.from)) || !has(size, mapKey(edge.to))) return
+    var span = get(ranks, edge.to) - get(ranks, edge.from)
+    if (!(span >= 1)) return
+    var chain = [edge.from]
+    for (var i = 1; i < span; i++) {
+      var lane = laneId(edge.id, i)
+      input.push({ id: lane, w: LANE_W, h: LANE_H })
+      chain.push(lane)
+    }
+    chain.push(edge.to)
+    for (var j = 0; j + 1 < chain.length; j++)
+      links.push({ id: segmentId(edge.id, j), from: chain[j], to: chain[j + 1] })
+    chains.push({ edge: edge, chain: chain })
+  })
+
+  var placed = Layout.layout(input, links, opts)
+  list.forEach(function(node) {
+    var at = get(placed, node.id)
+    if (at && !has(result.positions, node.id)) result.positions[node.id] = { x: at.x, y: at.y }
+  })
+
+  chains.forEach(function(entry) {
+    var chain = entry.chain
+    var points = []
+    for (var i = 0; i + 1 < chain.length; i++) {
+      var at = get(placed, chain[i])
+      var next = get(placed, chain[i + 1])
+      if (!at || !next) return
+      // Where this column ends: the next column starts one rank gap later.
+      var columnEnd = next.x - rankGap
+      if (i === 0) {
+        // A source narrower than its column first runs straight to the
+        // column's end, at its own height, so it cannot cut a wider node of
+        // that column on its way out.
+        var own = get(size, mapKey(chain[0]))
+        if (columnEnd > at.x + own.w + 0.5) points.push({ x: columnEnd, y: at.y + own.h / 2 })
+      } else {
+        points.push({ x: at.x, y: at.y + LANE_H / 2 })
+        points.push({ x: columnEnd, y: at.y + LANE_H / 2 })
+      }
+    }
+    if (points.length === 0) return
+    var from = get(placed, entry.edge.from)
+    var to = get(placed, entry.edge.to)
+    result.routes[entry.edge.id] = { points: points, from: { x: from.x, y: from.y }, to: { x: to.x, y: to.y } }
+  })
+  return result
+}
+
+// A route moved by (dx, dy), as a new route.
+function shiftedRoute(route, dx, dy) {
+  return { points: route.points.map(function(p) { return { x: p.x + dx, y: p.y + dy } }),
+           from: { x: route.from.x + dx, y: route.from.y + dy },
+           to: { x: route.to.x + dx, y: route.to.y + dy } }
+}
+
+// What an edge layer draws: every edge, cut at its route's points into links
+// between pseudo-nodes the size of a point. `boxes` holds every endpoint as it
+// is NOW ({id: {x, y, w, h}}); the result is the edge layer's own input --
+// `edges`, and `boxes` keyed by `keyOf(id)` with their visible `keys` -- so
+// the layer anchors each link exactly as it anchors any edge.
+// A route is followed while it still fits: both ends where they were routed,
+// or both moved by the same distance (a whole box dragged), which moves the
+// route along. An end moved on its own (a dragged node) drops the route, and
+// that edge is drawn straight again until the graph is organized.
+function routedEdges(edges, routes, boxes, keyOf) {
+  var out = { edges: [], boxes: ({}), keys: [] }
+  function addBox(id, box) {
+    var key = keyOf(id)
+    if (has(out.boxes, key)) return
+    out.boxes[key] = box
+    out.keys.push(key)
+  }
+  ;(edges || []).forEach(function(edge) {
+    var from = get(boxes, edge.from)
+    var to = get(boxes, edge.to)
+    if (from) addBox(edge.from, from)
+    if (to) addBox(edge.to, to)
+    var route = get(routes, edge.id)
+    var dx = from && route ? from.x - route.from.x : 0
+    var dy = from && route ? from.y - route.from.y : 0
+    var fits = !!(route && from && to
+                  && Math.abs(to.x - route.to.x - dx) < 0.5 && Math.abs(to.y - route.to.y - dy) < 0.5)
+    if (!fits) { out.edges.push(edge); return }
+    var stops = [edge.from]
+    route.points.forEach(function(point, index) {
+      var id = waypointId(edge.id, index)
+      addBox(id, { x: point.x + dx, y: point.y + dy - 0.005, w: 0.01, h: 0.01 })
+      stops.push(id)
+    })
+    stops.push(edge.to)
+    for (var i = 0; i + 1 < stops.length; i++)
+      out.edges.push({ id: segmentId(edge.id, i), from: stops[i], to: stops[i + 1] })
+  })
+  return out
+}
+
+// The boxes routedEdges anchors on, from nodes and where they are now: the
+// position `at` holds for a node, else its own.
+function nodeBoxes(nodes, at) {
+  var out = Object.create(null)
+  ;(nodes || []).forEach(function(node) {
+    var position = positionOf(node, at)
+    if (!isNumber(position.x) || !isNumber(position.y)) return
+    out[node.id] = { x: position.x, y: position.y, w: node.w, h: node.h }
+  })
+  return out
+}
+
 function graphModel(roots, issueMap) {
   var cards = roots || []
   var known = {}
@@ -85,13 +256,13 @@ function graphModel(roots, issueMap) {
   })
   var edges = dependencyEdges(cards, known)
 
-  var placed = nodes.length > 0 ? Layout.layout(nodes, edges) : {}
+  var laid = routedLayout(nodes, edges)
   nodes.forEach(function(node) {
-    var at = get(placed, node.id)
+    var at = get(laid.positions, node.id)
     node.x = at ? at.x : 0
     node.y = at ? at.y : 0
   })
-  return { nodes: nodes, edges: edges }
+  return { nodes: nodes, edges: edges, routes: laid.routes }
 }
 
 // ---- Story view -----------------------------------------------------------
@@ -282,25 +453,36 @@ function storyGraphModel(roots, issueMap) {
   // stay inside it. The box is the bounding box of the result, padded, with a
   // strip at the top for the label.
   var offsets = {}
+  var innerRoutes = []
   groups.forEach(function(group) {
     var inner = edges.filter(function(edge) {
       return get(groupOf, mapKey(edge.from)) === group.id && get(groupOf, mapKey(edge.to)) === group.id
     })
-    var placed = Layout.layout(group.stories, inner,
-                               { rankGap: 60, nodeGap: 24,
-                                 defaultWidth: STORY_NODE_W, defaultHeight: STORY_NODE_H })
+    var laid = routedLayout(group.stories, inner,
+                            { rankGap: 60, nodeGap: 24,
+                              defaultWidth: STORY_NODE_W, defaultHeight: STORY_NODE_H })
     var minX = 0, minY = 0, maxX = 0, maxY = 0
     group.stories.forEach(function(node, index) {
-      var at = get(placed, node.id) || { x: 0, y: 0 }
+      var at = get(laid.positions, node.id) || { x: 0, y: 0 }
       if (index === 0) { minX = at.x; minY = at.y; maxX = at.x + node.w; maxY = at.y + node.h }
       minX = Math.min(minX, at.x); minY = Math.min(minY, at.y)
       maxX = Math.max(maxX, at.x + node.w); maxY = Math.max(maxY, at.y + node.h)
       offsets[mapKey(node.id)] = at
     })
+    // The box keeps room for its lanes too, so the next box is never laid
+    // over a lane that runs past the edge of this one's stories.
+    for (var id in laid.routes) {
+      laid.routes[id].points.forEach(function(p) {
+        minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y)
+      })
+    }
     group.stories.forEach(function(node) {
       offsets[mapKey(node.id)] = { x: get(offsets, mapKey(node.id)).x - minX + GROUP_PAD,
                                    y: get(offsets, mapKey(node.id)).y - minY + GROUP_HEADER }
     })
+    for (var edgeId in laid.routes)
+      innerRoutes.push({ group: group, id: edgeId,
+                         route: shiftedRoute(laid.routes[edgeId], GROUP_PAD - minX, GROUP_HEADER - minY) })
     group.w = (maxX - minX) + 2 * GROUP_PAD
     group.h = (maxY - minY) + GROUP_HEADER + GROUP_PAD
   })
@@ -329,12 +511,10 @@ function storyGraphModel(roots, issueMap) {
     groupEdges.push({ id: key, from: from, to: to })
   })
 
-  var placedGroups = groups.length > 0
-    ? Layout.layout(groups.map(function(group) { return { id: group.id, w: group.w, h: group.h } }),
-                    groupEdges, { rankGap: 100, nodeGap: 60 })
-    : {}
+  var laidGroups = routedLayout(groups.map(function(group) { return { id: group.id, w: group.w, h: group.h } }),
+                                groupEdges, { rankGap: 100, nodeGap: 60 })
   groups.forEach(function(group) {
-    var at = get(placedGroups, group.id) || { x: 0, y: 0 }
+    var at = get(laidGroups.positions, group.id) || { x: 0, y: 0 }
     group.x = at.x
     group.y = at.y
     group.stories.forEach(function(node) {
@@ -343,11 +523,31 @@ function storyGraphModel(roots, issueMap) {
     })
   })
 
+  var routes = Object.create(null)
+  innerRoutes.forEach(function(entry) {
+    routes[entry.id] = shiftedRoute(entry.route, entry.group.x, entry.group.y)
+  })
+
   // The boxes themselves come from the stories' final positions, through the
   // very function the view re-runs live while a story is dragged: the model's
   // boxes and the drawn ones are one derivation, so they cannot drift apart.
-  return { nodes: nodes, edges: edges, groupEdges: groupEdges,
-           groups: storyGroupRects(groups, nodes, {}) }
+  var rects = storyGroupRects(groups, nodes, {})
+
+  // A box edge's route was laid out around the room each box keeps; it is
+  // drawn from the box as it is drawn, so that is where its ends are recorded.
+  var rectOf = {}
+  rects.forEach(function(rect) { rectOf[mapKey(rect.id)] = rect })
+  var groupRoutes = Object.create(null)
+  groupEdges.forEach(function(edge) {
+    var route = get(laidGroups.routes, edge.id)
+    var from = get(rectOf, mapKey(edge.from))
+    var to = get(rectOf, mapKey(edge.to))
+    if (!route || !from || !to) return
+    groupRoutes[edge.id] = { points: route.points, from: { x: from.x, y: from.y }, to: { x: to.x, y: to.y } }
+  })
+
+  return { nodes: nodes, edges: edges, routes: routes, groupEdges: groupEdges,
+           groupRoutes: groupRoutes, groups: rects }
 }
 
 // Keyboard selection on the graph: the nearest node whose centre lies in the

@@ -40,7 +40,10 @@ until it is next saved, and existing snapshots and backups are left in their
 - **Graph** (Ctrl+2) - a pan/zoom canvas with one node per milestone (title,
   status colour, done/total progress, and a flag with the count when open unlit
   issues block it) and an arrow for each `blocked_by` link between
-  milestones, laid out left to right. Arrow keys move the selection to
+  milestones, laid out left to right. An arrow that skips columns runs through
+  a lane of its own in each column it crosses, so it never passes behind
+  another milestone (dragging a node draws its arrows straight again until the
+  next organize). Arrow keys move the selection to
   the nearest node in that direction and the view follows; Enter or a click
   opens the milestone's card, and Back returns to the graph. The canvas also
   has mouse pan/zoom, `+`/`-` and on-screen zoom/organize/fit buttons. On a
