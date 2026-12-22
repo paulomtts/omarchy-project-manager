@@ -420,8 +420,17 @@ Item {
   // Live refreshes replace the model every time the board changes; only a
   // different set of milestones (or showing the view again) reframes it, so a
   // pan/zoom survives an unrelated edit.
+  // A refetch can hand the view an empty board for a moment (a restarted fetch
+  // drops its old answer) before the same cards come back; that blip is not a
+  // different set of cards, so only a non-empty key that differs from the last
+  // one framed reframes the view.
   readonly property string idKey: nodes.map(function(n) { return n.id }).join("|")
-  onIdKeyChanged: Qt.callLater(view.fitAll)
+  property string framedKey: ""
+  onIdKeyChanged: {
+    if (view.idKey === "" || view.idKey === view.framedKey) return
+    view.framedKey = view.idKey
+    Qt.callLater(view.fitAll)
+  }
   onVisibleChanged: if (visible) Qt.callLater(view.fitAll)
 
   // The vendored controls drive a canvas; here they drive the VIEW where the

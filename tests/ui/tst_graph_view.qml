@@ -264,6 +264,53 @@ TestCase {
     verify(milestoneCanvas.panX !== 5000 && milestoneCanvas.zoom !== 3, "and so does the milestone view")
   }
 
+  // ---- A reload keeps the camera.
+
+  function test_a_reload_with_the_same_cards_keeps_the_zoom_and_pan() {
+    var v = story()
+    var canvas = find(v, "graphCanvas")
+    canvas.panX = 123; canvas.panY = -45; canvas.zoom = 2.5
+    v.nodes = storyNodes.map(function(n) { return Object.assign({}, n) })
+    v.edges = v.edges.slice()
+    wait(150)
+    compare(canvas.panX, 123)
+    compare(canvas.panY, -45)
+    compare(canvas.zoom, 2.5)
+  }
+
+  function test_a_reload_that_briefly_empties_the_board_keeps_the_zoom_and_pan() {
+    var m = createTemporaryObject(viewC, tc)
+    m.nodes = nodes
+    m.edges = edges
+    wait(100)
+    var canvas = find(m, "graphCanvas")
+    canvas.panX = 123; canvas.panY = -45; canvas.zoom = 2.5
+    // The fetch is restarted: the old answer is dropped (an empty board) and
+    // the new one lands right after, with the very same cards.
+    m.nodes = []
+    m.edges = []
+    wait(20)
+    m.nodes = nodes.map(function(n) { return Object.assign({}, n) })
+    m.edges = edges.slice()
+    wait(150)
+    compare(canvas.panX, 123)
+    compare(canvas.panY, -45)
+    compare(canvas.zoom, 2.5)
+  }
+
+  function test_a_different_set_of_cards_still_reframes_the_view() {
+    var m = createTemporaryObject(viewC, tc)
+    m.nodes = nodes
+    m.edges = edges
+    wait(100)
+    var canvas = find(m, "graphCanvas")
+    canvas.panX = 5000; canvas.panY = 5000; canvas.zoom = 3
+    m.nodes = [nodes[0]]
+    m.edges = []
+    wait(150)
+    verify(canvas.panX !== 5000 && canvas.zoom !== 3, "new cards are framed")
+  }
+
   function test_a_moved_box_survives_a_live_refresh_no_worse_than_a_dragged_node() {
     var v = story()
     v.moveGroup("m1", 60, 0)
