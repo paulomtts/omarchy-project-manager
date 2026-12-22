@@ -77,6 +77,8 @@ Item {
     cameras: graphScreen.app.graph.cameras
     cameraKey: (graphScreen.app.projects.selectedProject ? graphScreen.app.projects.selectedProject.root_path : "")
                + "|" + graphScreen.app.graph.graphView
+    layouts: graphScreen.app.graph.layouts
+    onLayoutSaved: function(key, layout) { graphScreen.app.graph.saveLayout(key, layout) }
     onCameraSaved: function(key, camera) { graphScreen.app.graph.saveCamera(key, camera) }
     theme: graphScreen.theme
     runMarks: graphScreen.runMarkData.marks

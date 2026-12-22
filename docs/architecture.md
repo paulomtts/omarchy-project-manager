@@ -322,8 +322,14 @@ would load its own type instead of ours.
   canvas's bookkeeping, read-only. What the user arranged (a dropped story, a
   moved box) lives in `GraphView.arranged` and is handed back to the canvas as
   the nodes' own coordinates (`Graph.placedNodes`), which the canvas treats as
-  pinned; a new `nodes` array (a board change) clears it, so a refresh resets an
-  arranged story graph exactly as it resets a dragged node in the milestone view.
+  pinned. Only **Organize** clears it: a board change, a reload or the panel
+  closing and opening never does. Both views keep it, and what **Organize** made
+  (`organizedRoutes`) stays with it. The camera (`panX`/`panY`/`zoom`) is kept the
+  same way: `GraphView` hands both to its owner (`cameraSaved`, `layoutSaved`),
+  `GraphStore` holds them for the session by `"<project root>|<view>"` (`cameras`,
+  `layouts`), and `GraphScreen` gives them back. Until the user first moves a
+  graph's camera the view frames what it shows; after that nothing reframes it
+  (**Fit** and **Organize** are the user's own reframings).
 - **Edge lanes.** The vendored layout ranks nodes into columns and its
   `CanvasEdges` draws an edge as one curve from source to target, so an edge
   that skips columns would run behind the nodes of the columns it crosses.
