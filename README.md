@@ -43,7 +43,9 @@ until it is next saved, and existing snapshots and backups are left in their
   milestones, laid out left to right. An arrow that skips columns runs through
   a lane of its own in each column it crosses, so it never passes behind
   another milestone (dragging a node draws its arrows straight again until the
-  next organize). Arrow keys move the selection to
+  next organize). Where you pan and zoom, and where you drop a node, stays
+  put through reloads and closing the panel (until Organize or Fit, which are
+  yours to press). Arrow keys move the selection to
   the nearest node in that direction and the view follows; Enter or a click
   opens the milestone's card, and Back returns to the graph. The canvas also
   has mouse pan/zoom, `+`/`-` and on-screen zoom/organize/fit buttons. On a

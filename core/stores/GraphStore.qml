@@ -43,6 +43,16 @@ QtObject {
   // project round trip all find the camera where it was left.
   property var cameras: ({})
 
+  // Where the user put the nodes and what Organize made, by the same key: the
+  // arrangement outlives a reload and the panel closing, like the camera.
+  property var layouts: ({})
+
+  function saveLayout(key, layout) {
+    var next = Object.assign({}, graphStore.layouts)
+    next[key] = layout
+    graphStore.layouts = next
+  }
+
   function saveCamera(key, camera) {
     var next = Object.assign({}, graphStore.cameras)
     next[key] = camera

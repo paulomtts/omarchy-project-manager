@@ -126,6 +126,27 @@ TestCase {
     compare(canvas.zoom, 2.5)
   }
 
+  function test_a_dragged_node_survives_a_reload_and_the_panel_closing_and_opening() {
+    var p = make(); if (!p) return
+    p.app.projects.selectProject(pA)
+    p.navigator.showSection("graph")
+    wait(100)
+    var gv = find(p, "graphView")
+    find(gv, "graphCanvas").nodeMoved("m2", 700, 400)
+    wait(50)
+    verify(p.app.graph.layouts[pA.root_path + "|milestone"], "the store keeps the arrangement")
+    p.app.board.applyTreeData([])
+    p.app.board.applyTreeData(roots())
+    wait(150)
+    compare(gv.livePositions.m2.x, 700)
+    p.opened = false
+    wait(50)
+    p.opened = true
+    wait(150)
+    compare(find(p, "graphView").livePositions.m2.x, 700)
+    compare(find(p, "graphView").livePositions.m2.y, 400)
+  }
+
   // ---- The Milestone | Story switch in the toolbar.
 
   function storyRoots() {

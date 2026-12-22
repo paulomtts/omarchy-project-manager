@@ -60,19 +60,63 @@ Item {
 
   // ---- Where things are -----------------------------------------------------
   //
-  // The user's own arrangement: the position a story was dropped at, or moved
-  // to with its whole box, by card id. It overrides what the layout decided.
-  // A board change hands this view a new `nodes` array and clears it, so a
-  // refresh resets an arranged story graph exactly as it resets a dragged node
-  // in the milestone view -- one behaviour, both views.
+  // The user's own arrangement: the position a node was dropped at (a story, or
+  // a milestone), or a story moved with its whole box, by card id. It overrides
+  // what the layout decided, and it is the user's: a reload, a model rebuilt for
+  // any reason, the panel closing and opening -- none of them undoes it. Only
+  // the Organize button does, and a card that is gone leaves its entry behind,
+  // unseen. Like the camera, it is handed to the owner on every change
+  // (`layoutSaved`) and given back through `layouts`, by `cameraKey`, so it
+  // outlives this view.
   property var arranged: ({})
   // The routes of the milestone view's own Organize, which lays the graph out
-  // again; null while the model's routes stand. A new model drops them, like
-  // the arrangement they were made for.
+  // again; null while the model's routes stand. They belong to the arrangement
+  // Organize made, so they stay with it; an edge whose route no longer fits its
+  // nodes is drawn straight (see Graph.routedEdges).
   property var organizedRoutes: null
-  onNodesChanged: {
-    view.arranged = ({})
-    view.organizedRoutes = null
+  property var layouts: ({})
+  signal layoutSaved(string key, var layout)
+
+  property var _savedLayouts: ({})
+  property bool _loadingLayout: false
+
+  onArrangedChanged: view.saveLayout()
+  onOrganizedRoutesChanged: view.saveLayout()
+  Component.onCompleted: view.loadLayout()
+
+  function saveLayout() {
+    if (view._loadingLayout || view.cameraKey === "") return
+    var layout = { arranged: view.arranged, routes: view.organizedRoutes }
+    var next = Object.assign({}, view._savedLayouts)
+    next[view.cameraKey] = layout
+    view._savedLayouts = next
+    view.layoutSaved(view.cameraKey, layout)
+  }
+
+  // The layout the owner holds for this graph, or a clean one.
+  function loadLayout() {
+    var own = Object.prototype.hasOwnProperty
+    var layout = null
+    if (view.cameraKey !== "") {
+      if (own.call(view._savedLayouts, view.cameraKey)) layout = view._savedLayouts[view.cameraKey]
+      else if (view.layouts && own.call(view.layouts, view.cameraKey)) layout = view.layouts[view.cameraKey]
+    }
+    view._loadingLayout = true
+    view.arranged = layout ? layout.arranged : ({})
+    view.organizedRoutes = layout ? layout.routes : null
+    view._loadingLayout = false
+  }
+
+  // The routes the edges are drawn on: the model's, with what Organize made laid
+  // over them, so an edge Organize never saw still has its model route.
+  readonly property var effectiveRoutes: {
+    var out = Graph.copyPositions(view.routes)
+    if (view.organizedRoutes !== null) {
+      for (var key in view.organizedRoutes) {
+        if (Object.prototype.hasOwnProperty.call(view.organizedRoutes, key)) out[key] = view.organizedRoutes[key]
+      }
+    }
+    return out
   }
 
   // What the canvas is actually given: the nodes at their arranged positions.
@@ -112,7 +156,7 @@ Item {
   // its route, anchored on the nodes (or boxes) where they are NOW. A route
   // stays while it fits the nodes it was made for -- see Graph.routedEdges.
   readonly property var edgeLayerModel: Graph.routedEdges(
-    view.edges, view.organizedRoutes !== null ? view.organizedRoutes : view.routes,
+    view.edges, view.effectiveRoutes,
     Graph.nodeBoxes(view.nodes, view.livePositions), Positions.key)
   readonly property var groupEdgeLayerModel: {
     var boxes = Object.create(null)
@@ -284,7 +328,7 @@ Item {
     // A dropped story keeps its place: the arrangement is this view's, so the
     // canvas is handed the new coordinates rather than owning them alone.
     onNodeMoved: function(id, x, y) {
-      if (view.mode === "story") view.arranged = Graph.withPosition(view.arranged, id, x, y)
+      view.arranged = Graph.withPosition(view.arranged, id, x, y)
     }
     // Read-only board: the canvas may drag nodes around, but never draws a
     // dependency of its own.
@@ -537,7 +581,7 @@ Item {
 
   readonly property string idKey: nodes.map(function(n) { return n.id }).join("|")
   onIdKeyChanged: Qt.callLater(view.settle)
-  onCameraKeyChanged: Qt.callLater(view.settle)
+  onCameraKeyChanged: { view.loadLayout(); Qt.callLater(view.settle) }
   onVisibleChanged: if (visible) Qt.callLater(view.settle)
 
   // The vendored controls drive a canvas; here they drive the VIEW where the

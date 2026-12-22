@@ -367,16 +367,100 @@ TestCase {
     verify(before !== canvas.panX + "," + canvas.panY + "," + canvas.zoom, "new cards are framed")
   }
 
-  function test_a_moved_box_survives_a_live_refresh_no_worse_than_a_dragged_node() {
+  // ---- The arrangement stays where the user put it.
+
+  function reload(v, list) {
+    v.nodes = list.map(function(n) { return Object.assign({}, n) })
+    wait(80)
+  }
+
+  function test_a_moved_box_survives_a_live_refresh() {
     var v = story()
     v.moveGroup("m1", 60, 0)
     wait(50)
     compare(v.livePositions.s1.x, storyNodes[0].x + 60)
-    // A board change rebuilds the model: the layout the user arranged goes,
-    // exactly as a dragged node's position does in the milestone view.
-    v.nodes = storyNodes.map(function(n) { return Object.assign({}, n) })
+    reload(v, storyNodes)
+    compare(v.livePositions.s1.x, storyNodes[0].x + 60)
+  }
+
+  function test_a_dropped_story_survives_a_live_refresh() {
+    var v = story()
+    find(v, "graphCanvas").nodeMoved("s1", 900, 420)
     wait(50)
-    compare(v.livePositions.s1.x, storyNodes[0].x)
+    reload(v, storyNodes)
+    compare(v.livePositions.s1.x, 900)
+    compare(v.livePositions.s1.y, 420)
+  }
+
+  function test_a_dropped_milestone_survives_a_live_refresh_and_an_emptied_board() {
+    var m = createTemporaryObject(viewC, tc)
+    m.nodes = nodes
+    m.edges = edges
+    wait(100)
+    find(m, "graphCanvas").nodeMoved("m1", 500, 300)
+    wait(50)
+    reload(m, nodes)
+    compare(m.livePositions.m1.x, 500)
+    compare(m.livePositions.m1.y, 300)
+    m.nodes = []
+    wait(20)
+    reload(m, nodes)
+    compare(m.livePositions.m1.x, 500)
+    compare(m.livePositions.m1.y, 300)
+  }
+
+  function test_what_organize_made_survives_a_live_refresh() {
+    var g = clutteredGraph()
+    var v = createTemporaryObject(viewC, tc)
+    v.nodes = g.nodes
+    v.edges = g.edges
+    v.routes = g.routes
+    wait(100)
+    find(v, "organizeButton").clicked()
+    wait(150)
+    var organized = JSON.stringify(v.livePositions)
+    verify(v.organizedRoutes !== null, "organize made routes")
+    reload(v, g.nodes)
+    compare(JSON.stringify(v.livePositions), organized)
+    verify(v.organizedRoutes !== null, "and its routes stay with it")
+  }
+
+  function test_the_arrangement_comes_back_in_a_new_view() {
+    var v = createTemporaryObject(viewC, tc)
+    var saved = {}
+    v.layoutSaved.connect(function(key, layout) { saved[key] = layout })
+    v.cameraKey = "/p|milestone"
+    v.nodes = nodes
+    v.edges = edges
+    wait(100)
+    find(v, "graphCanvas").nodeMoved("m1", 500, 300)
+    wait(50)
+    verify(saved["/p|milestone"], "the arrangement was handed to the owner")
+    // The panel closes and opens: a new view, the owner's saved layouts.
+    var again = createTemporaryObject(viewC, tc)
+    again.layouts = saved
+    again.cameraKey = "/p|milestone"
+    again.nodes = nodes
+    again.edges = edges
+    wait(150)
+    compare(again.livePositions.m1.x, 500)
+    compare(again.livePositions.m1.y, 300)
+  }
+
+  function test_each_graph_keeps_its_own_arrangement() {
+    var v = createTemporaryObject(viewC, tc)
+    v.cameraKey = "/p|milestone"
+    v.nodes = nodes
+    v.edges = edges
+    wait(100)
+    find(v, "graphCanvas").nodeMoved("m1", 500, 300)
+    wait(50)
+    v.cameraKey = "/p|other"
+    wait(50)
+    compare(Object.keys(v.arranged).length, 0)
+    v.cameraKey = "/p|milestone"
+    wait(50)
+    compare(v.arranged.m1.x, 500)
   }
 
   // ---- Organize.
