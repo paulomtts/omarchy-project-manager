@@ -104,6 +104,28 @@ TestCase {
     compare(p.app.board.selectedCardId, "m2")
   }
 
+  function test_the_camera_survives_a_reload_and_the_panel_closing_and_opening() {
+    var p = make(); if (!p) return
+    p.app.projects.selectProject(pA)
+    p.navigator.showSection("graph")
+    wait(100)
+    var canvas = find(find(p, "graphView"), "graphCanvas")
+    canvas.panX = 123; canvas.panY = -45; canvas.zoom = 2.5
+    verify(p.app.graph.cameras[pA.root_path + "|milestone"], "the store keeps the camera")
+    p.app.board.applyTreeData([])
+    p.app.board.applyTreeData(roots())
+    wait(150)
+    compare(canvas.panX, 123)
+    compare(canvas.zoom, 2.5)
+    p.opened = false
+    wait(50)
+    p.opened = true
+    wait(150)
+    compare(canvas.panX, 123)
+    compare(canvas.panY, -45)
+    compare(canvas.zoom, 2.5)
+  }
+
   // ---- The Milestone | Story switch in the toolbar.
 
   function storyRoots() {

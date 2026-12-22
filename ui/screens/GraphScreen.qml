@@ -72,6 +72,10 @@ Item {
     groupEdges: graphScreen.app.graph.currentGroupEdges
     mode: graphScreen.app.graph.graphView
     cursorId: graphScreen.app.graph.graphCursor
+    cameras: graphScreen.app.graph.cameras
+    cameraKey: (graphScreen.app.projects.selectedProject ? graphScreen.app.projects.selectedProject.root_path : "")
+               + "|" + graphScreen.app.graph.graphView
+    onCameraSaved: function(key, camera) { graphScreen.app.graph.saveCamera(key, camera) }
     theme: graphScreen.theme
     runMarks: graphScreen.runMarkData.marks
     runRollups: graphScreen.runMarkData.rollups
