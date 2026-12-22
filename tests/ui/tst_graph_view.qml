@@ -266,6 +266,107 @@ TestCase {
     verify(milestoneCanvas.panX !== 5000 && milestoneCanvas.zoom !== 3, "and so does the milestone view")
   }
 
+  // ---- The camera stays where the user left it.
+
+  // A milestone view whose camera the user has already moved.
+  function moved() {
+    var m = createTemporaryObject(viewC, tc)
+    m.cameraKey = "/p|milestone"
+    m.nodes = nodes
+    m.edges = edges
+    wait(100)
+    var canvas = find(m, "graphCanvas")
+    canvas.panX = 123; canvas.panY = -45; canvas.zoom = 2.5
+    return m
+  }
+
+  function assertKept(m) {
+    var canvas = find(m, "graphCanvas")
+    compare(canvas.panX, 123)
+    compare(canvas.panY, -45)
+    compare(canvas.zoom, 2.5)
+  }
+
+  function test_a_reload_with_the_same_cards_keeps_the_camera() {
+    var m = moved()
+    m.nodes = nodes.map(function(n) { return Object.assign({}, n) })
+    m.edges = edges.slice()
+    wait(150)
+    assertKept(m)
+  }
+
+  function test_a_reload_that_briefly_empties_the_board_keeps_the_camera() {
+    var m = moved()
+    m.nodes = []
+    m.edges = []
+    wait(20)
+    m.nodes = nodes.map(function(n) { return Object.assign({}, n) })
+    m.edges = edges.slice()
+    wait(150)
+    assertKept(m)
+  }
+
+  function test_different_cards_do_not_reframe_a_moved_camera() {
+    var m = moved()
+    m.nodes = [nodes[0]]
+    m.edges = []
+    wait(150)
+    assertKept(m)
+  }
+
+  function test_a_resize_or_a_hide_and_show_keeps_the_camera() {
+    var m = moved()
+    m.width = 420
+    wait(100)
+    m.visible = false
+    wait(50)
+    m.visible = true
+    wait(100)
+    assertKept(m)
+  }
+
+  function test_the_camera_comes_back_in_a_new_view() {
+    var m = moved()
+    var saved = {}
+    m.cameraSaved.connect(function(key, camera) { saved[key] = camera })
+    find(m, "graphCanvas").panX = 124
+    find(m, "graphCanvas").panX = 123
+    verify(saved["/p|milestone"], "the move was handed to the owner")
+    // The panel closes and opens: a new view, the owner's saved cameras.
+    var again = createTemporaryObject(viewC, tc)
+    again.cameras = saved
+    again.cameraKey = "/p|milestone"
+    again.nodes = nodes
+    again.edges = edges
+    wait(150)
+    assertKept(again)
+  }
+
+  function test_each_graph_keeps_its_own_camera() {
+    var m = moved()
+    m.cameraKey = "/p|story"
+    wait(100)
+    var canvas = find(m, "graphCanvas")
+    verify(canvas.panX !== 123 || canvas.zoom !== 2.5, "a graph never moved is framed, not given another one's camera")
+    m.cameraKey = "/p|milestone"
+    wait(100)
+    assertKept(m)
+  }
+
+  function test_until_the_camera_is_moved_the_view_frames_what_it_shows() {
+    var m = createTemporaryObject(viewC, tc)
+    m.cameraKey = "/p|milestone"
+    m.nodes = nodes
+    m.edges = edges
+    wait(100)
+    var canvas = find(m, "graphCanvas")
+    var before = canvas.panX + "," + canvas.panY + "," + canvas.zoom
+    m.nodes = [nodes[0]]
+    m.edges = []
+    wait(150)
+    verify(before !== canvas.panX + "," + canvas.panY + "," + canvas.zoom, "new cards are framed")
+  }
+
   function test_a_moved_box_survives_a_live_refresh_no_worse_than_a_dragged_node() {
     var v = story()
     v.moveGroup("m1", 60, 0)

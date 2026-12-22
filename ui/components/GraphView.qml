@@ -290,8 +290,11 @@ Item {
     // dependency of its own.
     canConnect: function() { return false }
     onNodeClicked: function(id) { view.nodeClicked(id) }
-    onWidthChanged: Qt.callLater(view.fitAll)
-    Component.onCompleted: Qt.callLater(view.fitAll)
+    onWidthChanged: Qt.callLater(view.settle)
+    Component.onCompleted: Qt.callLater(view.settle)
+    onPanXChanged: view.noteCamera()
+    onPanYChanged: view.noteCamera()
+    onZoomChanged: view.noteCamera()
 
     // The story view's milestone boxes. The canvas draws nodes and edges only,
     // so this layer sits inside it, applies the very same camera, and is pushed
@@ -479,9 +482,63 @@ Item {
   // Live refreshes replace the model every time the board changes; only a
   // different set of milestones (or showing the view again) reframes it, so a
   // pan/zoom survives an unrelated edit.
+  // ---- The camera ------------------------------------------------------
+  //
+  // Where the user left the pan and zoom is theirs: once they have moved the
+  // camera for a graph (a project's milestone view, its story view), nothing
+  // reframes it again -- not a reload, not an emptied board, not a resize, not
+  // the panel closing and opening. The camera is handed to the owner on every
+  // move (`cameraSaved`) and given back through `cameras`, by `cameraKey`, so
+  // it outlives this view. Until the first move there is nothing to keep, so
+  // the view frames itself to what it shows, as it always did. The Fit and
+  // Organize buttons are the user's own moves and do reframe.
+  property var cameras: ({})
+  property string cameraKey: ""
+  signal cameraSaved(string key, var camera)
+
+  property var _saved: ({})
+  property bool _applying: false
+  property string _restoredKey: ""
+
+  function _storedCamera() {
+    if (view.cameraKey === "") return null
+    var own = Object.prototype.hasOwnProperty
+    if (own.call(view._saved, view.cameraKey)) return view._saved[view.cameraKey]
+    if (view.cameras && own.call(view.cameras, view.cameraKey)) return view.cameras[view.cameraKey]
+    return null
+  }
+
+  // The automatic framing: put back the camera the user left, or, when they
+  // never moved it, frame the graph.
+  function settle() {
+    var camera = view._storedCamera()
+    view._applying = true
+    if (camera === null) {
+      view._restoredKey = ""
+      view.fitAll()
+    } else if (view._restoredKey !== view.cameraKey) {
+      view._restoredKey = view.cameraKey
+      canvas.panX = camera.panX
+      canvas.panY = camera.panY
+      canvas.zoom = camera.zoom
+    }
+    view._applying = false
+  }
+
+  function noteCamera() {
+    if (view._applying || view.cameraKey === "") return
+    var camera = { panX: canvas.panX, panY: canvas.panY, zoom: canvas.zoom }
+    var next = Object.assign({}, view._saved)
+    next[view.cameraKey] = camera
+    view._saved = next
+    view._restoredKey = view.cameraKey
+    view.cameraSaved(view.cameraKey, camera)
+  }
+
   readonly property string idKey: nodes.map(function(n) { return n.id }).join("|")
-  onIdKeyChanged: Qt.callLater(view.fitAll)
-  onVisibleChanged: if (visible) Qt.callLater(view.fitAll)
+  onIdKeyChanged: Qt.callLater(view.settle)
+  onCameraKeyChanged: Qt.callLater(view.settle)
+  onVisibleChanged: if (visible) Qt.callLater(view.settle)
 
   // The vendored controls drive a canvas; here they drive the VIEW where the
   // view knows more than the canvas does -- organizing a story graph is per

@@ -38,6 +38,17 @@ QtObject {
 
   property string graphCursor: ""
 
+  // Where the user left each graph's pan and zoom, by "<project root>|<view>".
+  // Remembered for the session, so closing and opening the panel, a reload or a
+  // project round trip all find the camera where it was left.
+  property var cameras: ({})
+
+  function saveCamera(key, camera) {
+    var next = Object.assign({}, graphStore.cameras)
+    next[key] = camera
+    graphStore.cameras = next
+  }
+
   // Switches view. An unknown name is refused, so the two chips can never end
   // up with neither active. A selection the new view does not have moves to its
   // first node, because the arrow keys and Enter walk THAT model now.
