@@ -46,8 +46,13 @@ until it is next saved, and existing snapshots and backups are left in their
   next organize). Where you pan and zoom, and where you drop a node, stays
   put through reloads and closing the panel (until Organize or Fit, which are
   yours to press). Arrow keys move the selection to
-  the nearest node in that direction and the view follows; Enter or a click
-  opens the milestone's card, and Back returns to the graph. The canvas also
+  the nearest node in that direction and the view follows; Enter, or the eye
+  button on a node, opens the milestone's card, and Back returns to the graph.
+  A click on a node focuses its branch: the node, everything it depends on,
+  everything that depends on it and the arrows between them stay as they are,
+  and all the rest fades. Click another node to move the focus; click the same
+  node again, or the empty canvas, to end it (dragging and panning leave it
+  alone, and it is not saved). The canvas also
   has mouse pan/zoom, `+`/`-` and on-screen zoom/organize/fit buttons. On a
   touchpad, two fingers moving the SAME way pan the canvas and a pinch zooms it;
   Ctrl with either zooms about the pointer. (If a slide does not pan on your
@@ -70,8 +75,10 @@ until it is next saved, and existing snapshots and backups are left in their
   and replaces the done/total text with **pips**: one small circle per subtask
   in its status colour (todo / in progress / blocked / done, a subtask blocked
   by an open issue counted as blocked), the in-progress ones gently pulsing.
-  More subtasks than fit collapse into a `+N`. Arrow keys, Enter, a click and
-  Back work exactly as they do in the milestone view, on the story's own card.
+  More subtasks than fit collapse into a `+N`. Arrow keys, Enter, the eye,
+  a click and Back work exactly as they do in the milestone view, on the story's
+  own card; the focus follows story links, and a box with no story in the branch
+  and the box edges it does not use fade too.
   A box is always exactly its own stories' bounding box: drag a story and its
   box grows, shrinks or moves to keep containing it, and no other milestone's
   box ever adopts it. Drag a box by its **label strip** to move the whole group

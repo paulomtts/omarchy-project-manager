@@ -583,4 +583,67 @@ TestCase {
     compare(Geo.collisions(drawnPieces(g.edges, g.routes, Graph.nodeBoxes(g.nodes, {})), g.nodes).join("; "), "")
     compare(JSON.stringify(Graph.graphModel(roots)), JSON.stringify(g), "deterministic")
   }
+
+  // ---- The branch through one node.
+
+  // "a>b" -> an edge a -> b with that id.
+  function links(list) {
+    return list.map(function(id) { var ends = id.split(">"); return { id: id, from: ends[0], to: ends[1] } })
+  }
+  function ids(set) {
+    return Object.keys(set).map(function(key) { return key.slice(Graph.mapKey("").length) }).sort().join(",")
+  }
+
+  function test_the_branch_of_a_chain_is_the_whole_chain_from_any_node() {
+    var edges = links(["a>b", "b>c", "c>d", "x>y"])
+    ;["a", "b", "d"].forEach(function(id) {
+      var branch = Graph.branchOf(edges, id)
+      compare(ids(branch.nodes), "a,b,c,d", id)
+      compare(ids(branch.edges), "a>b,b>c,c>d", id)
+    })
+  }
+
+  function test_the_branch_of_a_diamond() {
+    var edges = links(["a>b", "a>c", "b>d", "c>d", "a>d"])
+    var top = Graph.branchOf(edges, "a")
+    compare(ids(top.nodes), "a,b,c,d")
+    compare(ids(top.edges), "a>b,a>c,a>d,b>d,c>d")
+    var side = Graph.branchOf(edges, "b")
+    compare(ids(side.nodes), "a,b,d", "the other side is no ancestor and no descendant")
+    compare(ids(side.edges), "a>b,b>d", "a>d goes past b, not through it")
+  }
+
+  function test_a_branch_leaves_out_siblings_and_co_parents() {
+    var edges = links(["p>a", "p>sibling", "a>child", "other>child"])
+    var branch = Graph.branchOf(edges, "a")
+    compare(ids(branch.nodes), "a,child,p")
+    compare(ids(branch.edges), "a>child,p>a")
+  }
+
+  function test_the_branch_walk_ends_in_a_cycle() {
+    var edges = links(["a>b", "b>c", "c>a", "c>out", "in>a"])
+    var branch = Graph.branchOf(edges, "a")
+    compare(ids(branch.nodes), "a,b,c,in,out")
+    compare(ids(branch.edges), "a>b,b>c,c>a,c>out,in>a")
+  }
+
+  function test_a_branch_of_a_lone_node_and_of_odd_ids() {
+    var alone = Graph.branchOf([], "a")
+    compare(ids(alone.nodes), "a")
+    compare(ids(alone.edges), "")
+    compare(ids(Graph.branchOf(null, "a").nodes), "a")
+    var odd = Graph.branchOf(links(["__proto__>constructor", "constructor>toString"]), "constructor")
+    compare(ids(odd.nodes), "__proto__,constructor,toString")
+    compare(Graph.inBranch(odd, "nodes", "valueOf"), false, "an inherited name is not in it")
+    compare(Graph.inBranch(null, "nodes", "anything"), true, "no branch holds everything")
+  }
+
+  function test_the_boxes_of_a_branch_are_those_its_stories_and_edges_touch() {
+    var nodes = [{ id: "s1", milestoneId: "m1" }, { id: "s2", milestoneId: "m2" },
+                 { id: "s3", milestoneId: "m3" }, { id: "s4", milestoneId: "m1" }]
+    var edges = links(["s1>s2", "s4>s3"])
+    var groups = Graph.groupBranchOf(nodes, edges, links(["m1>m2", "m1>m3", "m2>m3"]), Graph.branchOf(edges, "s1"))
+    compare(ids(groups.nodes), "m1,m2")
+    compare(ids(groups.edges), "m1>m2")
+  }
 }

@@ -756,4 +756,231 @@ TestCase {
     verify(direct, "m1 -> m4 is drawn as one curve again")
     compare(direct.toY, v.livePositions.m4.y + 78 / 2, "ending on m4 where it is now")
   }
+
+  // ---- A click focuses a branch; the eye asks for the card.
+
+  // a -> b -> c, with b2 beside b and an unrelated z. The camera is set by hand
+  // so every node is on screen and drawn at a known scale.
+  function mapNode(id, x, y) {
+    return { id: id, title: "Node " + id, status: "todo", done: 0, total: 0, openIssues: 0, x: x, y: y, w: 230, h: 78 }
+  }
+  property var mapNodes: [mapNode("a", 0, 0), mapNode("b", 300, 0), mapNode("b2", 300, 120),
+                          mapNode("c", 600, 0), mapNode("z", 0, 240)]
+  property var mapEdges: [{ id: "a>b", from: "a", to: "b" }, { id: "a>b2", from: "a", to: "b2" },
+                          { id: "b>c", from: "b", to: "c" }]
+  SignalSpy { id: clickedSpy; signalName: "nodeClicked" }
+  SignalSpy { id: viewSpy; signalName: "viewRequested" }
+
+  function focusView() {
+    var v = createTemporaryObject(viewC, tc)
+    v.cameraKey = "/p|milestone"
+    v.nodes = mapNodes
+    v.edges = mapEdges
+    wait(100)
+    var canvas = find(v, "graphCanvas")
+    canvas.zoom = 0.6; canvas.panX = 10; canvas.panY = 10
+    clickedSpy.target = v; clickedSpy.clear()
+    viewSpy.target = v; viewSpy.clear()
+    wait(50)
+    return v
+  }
+  // The opacity a node is really drawn at: the canvas's node, ports included.
+  function strength(v, id) {
+    var node = find(v, "graphNode" + id)
+    return node.parent.parent.opacity * node.opacity
+  }
+  function faded(v) {
+    return v.nodes.filter(function(n) { return strength(v, n.id) < 0.5 }).map(function(n) { return n.id }).join(",")
+  }
+  function drawn(v, layer) {
+    return find(v, layer).segments.map(function(s) { return s.id }).join(",")
+  }
+  function clickNodeBody(v, id) {
+    mouseClick(find(v, "graphNode" + id), 60, 60)
+    wait(30)
+  }
+  function clickEye(v, id) {
+    var button = find(find(v, "graphNode" + id), "graphNodeViewButton")
+    mouseClick(button, button.width / 2, button.height / 2)
+    wait(30)
+  }
+
+  function test_clicking_a_node_fades_all_but_its_branch_and_opens_nothing() {
+    var v = focusView()
+    compare(faded(v), "")
+    compare(drawn(v, "graphEdgesFaded"), "")
+    clickNodeBody(v, "b")
+    compare(v.focusedId, "b")
+    compare(clickedSpy.count, 1)
+    compare(viewSpy.count, 0, "the card is not asked for")
+    compare(faded(v), "b2,z")
+    compare(drawn(v, "graphEdges"), "a>b,b>c")
+    compare(drawn(v, "graphEdgesFaded"), "a>b2")
+    verify(find(v, "graphEdgesFaded").opacity < 0.5)
+    clickNodeBody(v, "b2")
+    compare(v.focusedId, "b2", "a faded node is still clickable, and the focus moves to it")
+    compare(faded(v), "b,c,z")
+  }
+
+  function test_clicking_the_focused_node_again_clears_the_focus() {
+    var v = focusView()
+    clickNodeBody(v, "b")
+    clickNodeBody(v, "b")
+    compare(v.focusedId, "")
+    compare(faded(v), "")
+    compare(drawn(v, "graphEdgesFaded"), "")
+  }
+
+  function test_clicking_the_empty_canvas_clears_the_focus_but_a_pan_does_not() {
+    var v = focusView()
+    clickNodeBody(v, "b")
+    var canvas = find(v, "graphCanvas")
+    var pan = canvas.panX
+    mousePress(v, 300, 280)
+    for (var i = 1; i <= 6; i++) mouseMove(v, 300 + i * 8, 280)
+    mouseRelease(v, 348, 280)
+    wait(30)
+    verify(canvas.panX !== pan, "it panned")
+    compare(v.focusedId, "b")
+    mouseClick(v, 300, 280)
+    wait(30)
+    compare(v.focusedId, "")
+  }
+
+  function test_the_canvas_controls_do_not_clear_the_focus() {
+    var v = focusView()
+    clickNodeBody(v, "b")
+    var fit = find(v, "organizeButton")
+    mouseClick(fit, fit.width / 2, fit.height / 2)
+    wait(100)
+    compare(v.focusedId, "b")
+  }
+
+  function test_the_eye_asks_for_the_card_and_leaves_the_focus_alone() {
+    var v = focusView()
+    clickEye(v, "c")
+    compare(viewSpy.count, 1)
+    compare(viewSpy.signalArguments[0][0], "c")
+    compare(clickedSpy.count, 0)
+    compare(v.focusedId, "")
+    clickNodeBody(v, "b")
+    clickEye(v, "b")
+    clickEye(v, "z")
+    compare(viewSpy.count, 3, "a faded node's eye works too")
+    compare(v.focusedId, "b")
+  }
+
+  function test_a_drag_from_the_eye_moves_neither_the_node_nor_the_canvas() {
+    var v = focusView()
+    var canvas = find(v, "graphCanvas")
+    var pan = canvas.panX
+    var at = find(find(v, "graphNodeb"), "graphNodeViewButton").mapToItem(v, 6, 6)
+    mousePress(v, at.x, at.y)
+    for (var i = 1; i <= 8; i++) mouseMove(v, at.x + i * 8, at.y + i * 6)
+    mouseRelease(v, at.x + 64, at.y + 48)
+    wait(50)
+    compare(v.livePositions.b.x, 300)
+    compare(v.livePositions.b.y, 0)
+    compare(canvas.panX, pan)
+    compare(v.focusedId, "")
+    compare(viewSpy.count, 0, "and it is not a click")
+  }
+
+  function test_dragging_a_node_does_not_change_the_focus() {
+    var v = focusView()
+    clickNodeBody(v, "b")
+    var at = find(v, "graphNodez").mapToItem(v, 60, 60)
+    mousePress(v, at.x, at.y)
+    for (var i = 1; i <= 8; i++) mouseMove(v, at.x + i * 8, at.y)
+    mouseRelease(v, at.x + 64, at.y)
+    wait(50)
+    verify(v.livePositions.z.x > 50, "it was dragged")
+    compare(v.focusedId, "b")
+    compare(faded(v), "b2,z")
+  }
+
+  function test_the_focus_survives_a_refresh_and_ends_with_its_node_the_mode_or_the_project() {
+    var v = focusView()
+    v.clickNode("b")
+    reload(v, mapNodes)
+    compare(v.focusedId, "b")
+    compare(faded(v), "b2,z")
+    reload(v, mapNodes.filter(function(n) { return n.id !== "b" }))
+    compare(v.focusedId, "", "its node is gone")
+    reload(v, mapNodes)
+    compare(v.focusedId, "", "and coming back does not bring the focus back")
+    v.clickNode("b")
+    v.cameraKey = "/other|milestone"
+    compare(v.focusedId, "", "another project")
+    v.clickNode("b")
+    v.mode = "story"
+    compare(v.focusedId, "", "another view")
+  }
+
+  function test_the_eye_sits_beside_the_title_and_the_run_mark() {
+    var v = focusView()
+    v.nodes = mapNodes.map(function(n) { return Object.assign({}, n, { title: "A very long title that has to be cut short somewhere" }) })
+    v.runMarks = { b: runMark("running") }
+    wait(80)
+    var node = find(v, "graphNodeb")
+    var eye = find(node, "graphNodeView")
+    var mark = find(node, "runMark")
+    var title = find(node, "graphNodeTitle")
+    compare(eye.visible, true)
+    compare(mark.visible, true)
+    verify(mark.x + mark.width <= eye.x, "the mark ends before the eye")
+    verify(title.x + title.width <= mark.x, "the title ends before the mark")
+    var bare = find(v, "graphNodea")
+    verify(find(bare, "graphNodeTitle").x + find(bare, "graphNodeTitle").width <= find(bare, "graphNodeView").x)
+    var top = eye.mapToItem(node, 0, 0)
+    verify(top.y >= 0 && top.x + eye.width <= node.width, "inside the node")
+    var progress = find(node, "graphNodeProgress")
+    verify(top.y + eye.height <= progress.mapToItem(node, 0, 0).y + 2, "clear of the line below")
+  }
+
+  function test_the_fade_multiplies_with_the_run_mark_dimming() {
+    var v = focusView()
+    v.runMarks = { z: runMark("done", true) }
+    v.clickNode("b")
+    wait(50)
+    compare(find(find(v, "graphNodez"), "runMark").opacity, 0.5, "the mark keeps its own dimming")
+    verify(strength(v, "z") < 0.5, "inside a faded node")
+  }
+
+  function test_a_story_focus_fades_the_boxes_and_box_edges_outside_the_branch() {
+    var v = story()
+    v.nodes = storyNodes.concat([{ id: "s3", title: "Third", status: "todo", milestoneId: "m3", openIssues: 0,
+      pips: [], morePips: 0, x: 820, y: 40, w: 230, h: 78 }])
+    v.groups = storyGroups.concat([{ id: "m3", title: "Milestone three" }])
+    v.groupEdges = storyGroupEdges.concat([{ id: "m2>m3", from: "m2", to: "m3" }])
+    wait(100)
+    v.clickNode("s1")
+    wait(50)
+    compare(faded(v), "s3")
+    compare(box(v, "m1").opacity, 1)
+    compare(box(v, "m2").opacity, 1)
+    verify(box(v, "m3").opacity < 0.5)
+    compare(drawn(v, "graphGroupEdges"), "m1>m2")
+    compare(drawn(v, "graphGroupEdgesFaded"), "m2>m3")
+    verify(find(find(v, "graphNodes1"), "graphNodeView").visible, "story nodes have the eye too")
+  }
+
+  function test_a_routed_edge_outside_the_branch_fades_with_all_its_pieces() {
+    var g = clutteredGraph()
+    var v = createTemporaryObject(viewC, tc)
+    v.nodes = g.nodes
+    v.edges = g.edges
+    v.routes = g.routes
+    wait(100)
+    var all = find(v, "graphEdges").segments.length
+    v.clickNode("m5")
+    wait(50)
+    var strong = find(v, "graphEdges").segments
+    var weak = find(v, "graphEdgesFaded").segments
+    compare(strong.length + weak.length, all, "every piece is drawn once")
+    var inside = {}
+    strong.forEach(function(s) { inside[s.id.split("\u0000")[0]] = true })
+    verify(inside["m1>m5"] && inside["m5>m6"] && inside["m5>m9"] && inside["m6>m7"] && inside["m9>m10"])
+    compare(Object.keys(inside).length, 5)
+  }
 }

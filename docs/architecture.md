@@ -146,7 +146,7 @@ in it the row is exactly as tall as before),
 `NewMemoryDialog`, `NewMilestoneDialog` (the from-spec modal),
 `ArchiveFinishedDialog` (the confirm list behind the Board toolbar's
 **Archive finished (N)** button), `MilestoneJobIndicator` (the toolbar strip while a milestone job runs, and its
-result), `StatusPips` (one status circle per subtask on a story node, the
+result), `ViewCardButton` (the eye on a graph node: emits `clicked`, and swallows a drag that starts on it so neither the node nor the canvas moves), `StatusPips` (one status circle per subtask on a story node, the
 overflow as a `+N`; its single pulse animation runs only while the row is
 visible AND holds an in-progress pip, so an idle graph animates nothing; `ringedIds` rings, with the pip's own border, the subtasks an unlit run is working on now -- `GraphScreen` picks each pip whose winning run is running and whose own unlit row is in the running bucket, and `GraphView` hands the list down),
 `Pulse` (that one fade, shared: `level` swings 1 -> 0.3 -> 1 while the owner
@@ -363,6 +363,17 @@ would load its own type instead of ours.
   graph organizes per box, and framing has to take the boxes in), zoom and
   culling stay the canvas's own. Both views re-frame after Organize, through
   `GraphView.fitAll()`, the boxes included.
+- **Branch focus.** A click on a node sets `GraphView.focusedId` (and emits
+  `nodeClicked`, which only moves the cursor); its eye (`ViewCardButton`) emits
+  `viewRequested`, which opens the card. `Graph.branchOf` walks the edges up and
+  down from the node, each walk in one direction only, and `Graph.groupBranchOf`
+  reads the same branch for the story view's boxes and box edges. What is outside
+  is drawn at `fadedStrength`: edges move to a second `CanvasEdges` under the
+  first (`graphEdgesFaded`, `graphGroupEdgesFaded`), because a layer has one ink;
+  a node fades through `BranchFade`, which sets the opacity of the canvas's own
+  node item around the delegate -- the canvas draws the ports there, so fading
+  the delegate alone would leave them at full ink. The focus is view state only:
+  it ends when its node leaves `nodes` or when `mode` or `cameraKey` changes.
 - A box is dragged by its label strip only. The rest of a box is either a story,
   which drags itself, or empty space, where a drag has to stay the canvas's pan.
 - The box `Repeater`'s model is the STABLE group list, never the live rects: a

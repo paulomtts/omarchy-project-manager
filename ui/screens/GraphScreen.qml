@@ -85,6 +85,8 @@ Item {
     runRollups: graphScreen.runMarkData.rollups
     runRinged: graphScreen.runMarkData.ringed
     runStale: graphScreen.app.runs.stale
-    onNodeClicked: function(id) { graphScreen.app.graph.graphCursor = id; graphScreen.navigator.openCard(id) }
+    // A click selects the node (the view focuses its branch); its eye opens it.
+    onNodeClicked: function(id) { graphScreen.app.graph.graphCursor = id }
+    onViewRequested: function(id) { graphScreen.app.graph.graphCursor = id; graphScreen.navigator.openCard(id) }
   }
 }
