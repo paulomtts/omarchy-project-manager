@@ -91,17 +91,39 @@ TestCase {
     compare(p.app.nav.viewMode, "board")
   }
 
-  function test_the_graph_view_receives_the_model_and_clicks_open_the_card() {
+  function test_the_graph_view_receives_the_model_and_the_eye_opens_the_card() {
     var p = make(); if (!p) return
     p.navigator.showSection("graph")
     var gv = find(p, "graphView")
     verify(gv, "graphView")
     compare(gv.nodes.length, 3)
     compare(gv.edges.length, 2)
-    gv.nodeClicked("m2")
+    gv.viewRequested("m2")
     compare(p.app.graph.graphCursor, "m2")
     compare(p.app.nav.viewMode, "entry")
     compare(p.app.board.selectedCardId, "m2")
+  }
+
+  function test_a_click_focuses_and_enter_still_opens_the_clicked_node() {
+    var p = make(); if (!p) return
+    p.app.projects.selectProject(pA)
+    p.app.board.applyTreeData(roots())
+    p.navigator.showSection("graph")
+    var gv = find(p, "graphView")
+    gv.clickNode("m2")
+    compare(p.app.nav.viewMode, "graph", "a click opens nothing")
+    compare(gv.focusedId, "m2")
+    compare(p.app.graph.graphCursor, "m2")
+    p.focusItem.activateRequested()
+    compare(p.app.nav.viewMode, "entry")
+    compare(p.app.board.selectedCardId, "m2")
+    p.navigator.goBack()
+    compare(gv.focusedId, "m2", "Back finds the graph as it was left")
+    p.focusItem.moveRequested(1, 0)
+    compare(p.app.graph.graphCursor, "m3", "the arrows still walk the graph")
+    compare(gv.focusedId, "m2", "and leave the focus alone")
+    p.app.projects.selectProject(pB)
+    compare(gv.focusedId, "", "another project starts without a focus")
   }
 
   function test_the_camera_survives_a_reload_and_the_panel_closing_and_opening() {

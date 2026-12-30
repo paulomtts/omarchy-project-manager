@@ -54,7 +54,42 @@ Item {
   // and a standalone instance renders with the shell defaults.
   property var theme: T.Theme {}
 
+  // A click on a node, which also focuses its branch (below), and a click on
+  // its eye, which asks for its card.
   signal nodeClicked(string id)
+  signal viewRequested(string id)
+
+  // ---- The focused branch ---------------------------------------------------
+  //
+  // A click on a node keeps its branch -- the node, its ancestors, its
+  // descendants and the edges between them -- at full strength and fades
+  // everything else. Clicking it again, or the empty canvas, ends it. It is a
+  // way of looking, not an arrangement: nothing saves it, and it ends with its
+  // node, the view or the project. An ordinary reload keeps it.
+  property string focusedId: ""
+  readonly property real fadedStrength: 0.2
+  readonly property var branch: view.focusedId === "" ? null : Graph.branchOf(view.edges, view.focusedId)
+  readonly property var groupBranch: view.branch === null ? null
+    : Graph.groupBranchOf(view.nodes, view.edges, view.groupEdges, view.branch)
+
+  function clickNode(id) {
+    view.focusedId = view.focusedId === id ? "" : id
+    view.nodeClicked(id)
+  }
+  function clearFocus() { view.focusedId = "" }
+
+  function nodeStrength(id) { return Graph.inBranch(view.branch, "nodes", id) ? 1 : view.fadedStrength }
+  function groupStrength(id) { return Graph.inBranch(view.groupBranch, "nodes", id) ? 1 : view.fadedStrength }
+
+  // The edges in (or out of) the branch, for the two layers that draw them.
+  function edgesOf(edges, branch, inside) {
+    return (edges || []).filter(function(edge) { return Graph.inBranch(branch, "edges", edge.id) === inside })
+  }
+
+  onModeChanged: view.clearFocus()
+  onNodesChanged: {
+    if (!(view.nodes || []).some(function(node) { return node.id === view.focusedId })) view.clearFocus()
+  }
 
   function centerOn(id) { canvas.centerOn(id) }
 
@@ -155,13 +190,22 @@ Item {
   // What the two edge layers draw: every edge cut into links at the points of
   // its route, anchored on the nodes (or boxes) where they are NOW. A route
   // stays while it fits the nodes it was made for -- see Graph.routedEdges.
-  readonly property var edgeLayerModel: Graph.routedEdges(
-    view.edges, view.effectiveRoutes,
-    Graph.nodeBoxes(view.nodes, view.livePositions), Positions.key)
-  readonly property var groupEdgeLayerModel: {
+  // While a branch is focused the edges outside it move to a second, faded
+  // layer; without one, that layer is empty.
+  readonly property var edgeLayerModel: view.routedPart(true)
+  readonly property var fadedEdgeLayerModel: view.routedPart(false)
+  readonly property var groupEdgeLayerModel: view.routedGroupPart(true)
+  readonly property var fadedGroupEdgeLayerModel: view.routedGroupPart(false)
+
+  function routedPart(inside) {
+    return Graph.routedEdges(view.edgesOf(view.edges, view.branch, inside), view.effectiveRoutes,
+                             Graph.nodeBoxes(view.nodes, view.livePositions), Positions.key)
+  }
+  function routedGroupPart(inside) {
     var boxes = Object.create(null)
     ;(view.liveGroups || []).forEach(function(box) { boxes[box.id] = box })
-    return Graph.routedEdges(view.mode === "story" ? view.groupEdges : [], view.groupRoutes, boxes, Positions.key)
+    return Graph.routedEdges(view.mode === "story" ? view.edgesOf(view.groupEdges, view.groupBranch, inside) : [],
+                             view.groupRoutes, boxes, Positions.key)
   }
 
   // One frame of a box move: the stories it holds are moved in the canvas's own
@@ -333,7 +377,17 @@ Item {
     // Read-only board: the canvas may drag nodes around, but never draws a
     // dependency of its own.
     canConnect: function() { return false }
-    onNodeClicked: function(id) { view.nodeClicked(id) }
+    onNodeClicked: function(id) { view.clickNode(id) }
+
+    // A click on the empty canvas ends the focus. The default gesture policy,
+    // like the canvas's own background handler: a node or a button under the
+    // pointer has taken the click, and a pan is not one.
+    TapHandler {
+      objectName: "graphBackgroundTapHandler"
+      acceptedButtons: Qt.LeftButton
+      onTapped: view.clearFocus()
+    }
+
     onWidthChanged: Qt.callLater(view.settle)
     Component.onCompleted: Qt.callLater(view.settle)
     onPanXChanged: view.noteCamera()
@@ -359,6 +413,18 @@ Item {
       // it paints behind the boxes and their stories, and thicker and fainter
       // than a story edge so the two are never confused. No hit width: a box
       // edge is not clickable, and must not swallow a pan.
+      Local.CanvasEdges {
+        objectName: "graphGroupEdgesFaded"
+        edges: view.fadedGroupEdgeLayerModel.edges
+        positions: view.fadedGroupEdgeLayerModel.boxes
+        nodeByKey: view.fadedGroupEdgeLayerModel.boxes
+        visibleKeys: view.fadedGroupEdgeLayerModel.keys
+        strokeColor: Qt.alpha(view.theme.foreground, 0.22)
+        strokeWidth: 5
+        hitWidth: 0
+        opacity: view.fadedStrength
+      }
+
       Local.CanvasEdges {
         objectName: "graphGroupEdges"
         edges: view.groupEdgeLayerModel.edges
@@ -389,6 +455,8 @@ Item {
           objectName: "graphGroup" + box.boxId
           // A group whose stories are all gone has no rect, and no box.
           visible: !!box.rect
+          // A box with no story in the focused branch fades with its stories.
+          opacity: view.groupStrength(box.boxId)
           x: box.rect ? box.rect.x : 0
           y: box.rect ? box.rect.y : 0
           width: box.rect ? box.rect.w : 0
@@ -476,6 +544,17 @@ Item {
       y: canvas.panY
       scale: canvas.zoom
       transformOrigin: Item.TopLeft
+
+      // The edges outside the focused branch, under the ones in it.
+      Local.CanvasEdges {
+        objectName: "graphEdgesFaded"
+        edges: view.fadedEdgeLayerModel.edges
+        positions: view.fadedEdgeLayerModel.boxes
+        nodeByKey: view.fadedEdgeLayerModel.boxes
+        visibleKeys: view.fadedEdgeLayerModel.keys
+        hitWidth: 0
+        opacity: view.fadedStrength
+      }
 
       Local.CanvasEdges {
         objectName: "graphEdges"
@@ -581,7 +660,7 @@ Item {
 
   readonly property string idKey: nodes.map(function(n) { return n.id }).join("|")
   onIdKeyChanged: Qt.callLater(view.settle)
-  onCameraKeyChanged: { view.loadLayout(); Qt.callLater(view.settle) }
+  onCameraKeyChanged: { view.clearFocus(); view.loadLayout(); Qt.callLater(view.settle) }
   onVisibleChanged: if (visible) Qt.callLater(view.settle)
 
   // The vendored controls drive a canvas; here they drive the VIEW where the
@@ -607,6 +686,17 @@ Item {
     text: view.mode === "story" ? "No stories in this project." : "No milestones in this project."
   }
 
+  // Fades a whole node. The canvas draws a node's two ports itself, beside the
+  // delegate, so the strength goes on the canvas's node around both rather than
+  // on the delegate, which would leave the ports of a faded node at full ink.
+  component BranchFade: Binding {
+    property Item delegate: null
+    property real strength: 1
+    target: delegate && delegate.parent ? delegate.parent.parent : null
+    property: "opacity"
+    value: strength
+  }
+
   Component {
     id: milestoneDelegate
 
@@ -617,6 +707,7 @@ Item {
       readonly property bool current: entry.id !== "" && view.cursorId === entry.id
       readonly property color tint: Board.statusColor(entry.status, view.theme.dim)
       objectName: "graphNode" + entry.id
+      BranchFade { delegate: node; strength: view.nodeStrength(node.entry.id) }
       implicitWidth: Graph.GRAPH_NODE_W
       implicitHeight: Graph.GRAPH_NODE_H
       radius: 8
@@ -651,18 +742,29 @@ Item {
             objectName: "graphNodeTitle"
             theme: view.theme
             anchors.left: parent.left
-            anchors.right: nodeRunMark.shown ? nodeRunMark.left : parent.right
-            anchors.rightMargin: nodeRunMark.shown ? 6 : 0
+            anchors.right: nodeRunMark.shown ? nodeRunMark.left : nodeEye.left
+            anchors.rightMargin: 6
             anchors.verticalCenter: parent.verticalCenter
             text: node.entry.title
             font.bold: true
             elide: Text.ElideRight
           }
 
+          // Opens the card. Taller than the title line it sits on, which it
+          // overlaps into the node's own padding rather than growing the row.
+          UI.ViewCardButton {
+            id: nodeEye
+            theme: view.theme
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            onClicked: view.viewRequested(node.entry.id)
+          }
+
           UI.RunMark {
             id: nodeRunMark
             theme: view.theme
-            anchors.right: parent.right
+            anchors.right: nodeEye.left
+            anchors.rightMargin: 4
             anchors.verticalCenter: parent.verticalCenter
             runState: view.runMarkOf(node.entry.id)
             rollup: view.runRollupOf(node.entry.id)
@@ -722,6 +824,7 @@ Item {
       readonly property bool current: entry.id !== "" && view.cursorId === entry.id
       readonly property color tint: Board.statusColor(entry.status, view.theme.dim)
       objectName: "graphNode" + entry.id
+      BranchFade { delegate: storyNode; strength: view.nodeStrength(storyNode.entry.id) }
       implicitWidth: Graph.STORY_NODE_W
       implicitHeight: Graph.STORY_NODE_H
       radius: 8
@@ -756,18 +859,29 @@ Item {
             objectName: "graphNodeTitle"
             theme: view.theme
             anchors.left: parent.left
-            anchors.right: storyRunMark.shown ? storyRunMark.left : parent.right
-            anchors.rightMargin: storyRunMark.shown ? 6 : 0
+            anchors.right: storyRunMark.shown ? storyRunMark.left : storyEye.left
+            anchors.rightMargin: 6
             anchors.verticalCenter: parent.verticalCenter
             text: storyNode.entry.title
             font.bold: true
             elide: Text.ElideRight
           }
 
+          // Opens the card. Taller than the title line it sits on, which it
+          // overlaps into the node's own padding rather than growing the row.
+          UI.ViewCardButton {
+            id: storyEye
+            theme: view.theme
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            onClicked: view.viewRequested(storyNode.entry.id)
+          }
+
           UI.RunMark {
             id: storyRunMark
             theme: view.theme
-            anchors.right: parent.right
+            anchors.right: storyEye.left
+            anchors.rightMargin: 4
             anchors.verticalCenter: parent.verticalCenter
             runState: view.runMarkOf(storyNode.entry.id)
             rollup: view.runRollupOf(storyNode.entry.id)

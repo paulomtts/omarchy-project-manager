@@ -550,6 +550,69 @@ function storyGraphModel(roots, issueMap) {
            groupRoutes: groupRoutes, groups: rects }
 }
 
+// The branch through one node: the node itself, everything it depends on and
+// everything that depends on it, at any distance, and the edges those walks
+// follow -- so an edge belongs to the branch exactly when it lies on a path
+// through the node. Each walk keeps its own direction: a sibling is neither
+// above nor below, and an edge that goes past the node from an ancestor to a
+// descendant is no part of its branch. A node is walked from once per
+// direction, so a cycle ends. Returns { nodes, edges }, both `true` by mapKey
+// of the id.
+function branchOf(edges, id) {
+  var out = { nodes: {}, edges: {} }
+  out.nodes[mapKey(id)] = true
+  function walk(near, far) {
+    var next = {}
+    ;(edges || []).forEach(function(edge) {
+      var key = mapKey(edge[near])
+      if (!has(next, key)) next[key] = []
+      next[key].push(edge)
+    })
+    var seen = {}
+    seen[mapKey(id)] = true
+    var queue = [id]
+    while (queue.length > 0) {
+      ;(get(next, mapKey(queue.pop())) || []).forEach(function(edge) {
+        out.edges[mapKey(edge.id)] = true
+        if (has(seen, mapKey(edge[far]))) return
+        seen[mapKey(edge[far])] = true
+        out.nodes[mapKey(edge[far])] = true
+        queue.push(edge[far])
+      })
+    }
+  }
+  walk("to", "from")
+  walk("from", "to")
+  return out
+}
+
+// The same branch as the story view's boxes read it: a box is in it when it
+// holds a story of the branch, and a box edge when an edge of the branch
+// crosses between its two boxes. Same shape as branchOf.
+function groupBranchOf(nodes, edges, groupEdges, branch) {
+  var out = { nodes: {}, edges: {} }
+  var groupOf = {}
+  ;(nodes || []).forEach(function(node) {
+    groupOf[mapKey(node.id)] = node.milestoneId
+    if (has(branch.nodes, mapKey(node.id))) out.nodes[mapKey(node.milestoneId)] = true
+  })
+  var crossed = {}
+  ;(edges || []).forEach(function(edge) {
+    if (!has(branch.edges, mapKey(edge.id))) return
+    crossed[mapKey(get(groupOf, mapKey(edge.from)) + ">" + get(groupOf, mapKey(edge.to)))] = true
+  })
+  ;(groupEdges || []).forEach(function(edge) {
+    if (has(crossed, mapKey(edge.from + ">" + edge.to))) out.edges[mapKey(edge.id)] = true
+  })
+  return out
+}
+
+// Whether a branch holds an id; no branch (null) holds everything. `part` is
+// "nodes" or "edges".
+function inBranch(branch, part, id) {
+  return !branch || has(branch[part], mapKey(id))
+}
+
 // Keyboard selection on the graph: the nearest node whose centre lies in the
 // given direction ("left"|"right"|"up"|"down"), preferring nodes in line with
 // the current one. Nothing selected (or an unknown id) picks the first node.

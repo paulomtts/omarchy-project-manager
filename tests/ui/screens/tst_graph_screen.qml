@@ -1,6 +1,6 @@
 // tests/ui/screens/tst_graph_screen.qml
 // ui/screens/GraphScreen.qml on its own: the model it hands the GraphView, the
-// cursor it marks, the node click that opens a card through the navigator, the
+// cursor it marks, the node click that selects, the eye that opens a card, the
 // centreOn handle Panel drives, and the height it takes from the viewport.
 // REAL core/stores App and REAL ui/Navigator.qml -- no bespoke mocks.
 import QtQuick
@@ -88,11 +88,22 @@ TestCase {
     compare(find(s, "graphNodem1").current, false)
   }
 
-  function test_clicking_a_node_moves_the_cursor_and_opens_that_card() {
+  function test_clicking_a_node_moves_the_cursor_and_focuses_without_opening() {
     var s = make(); if (!s) return
     s.navigator.showSection("graph")
     wait(100)
-    find(s, "graphView").nodeClicked("m2")
+    mouseClick(find(s, "graphNodem2"), 60, 60)
+    compare(s.app.graph.graphCursor, "m2")
+    compare(find(s, "graphView").focusedId, "m2")
+    compare(s.app.nav.viewMode, "graph")
+  }
+
+  function test_the_eye_moves_the_cursor_and_opens_that_card() {
+    var s = make(); if (!s) return
+    s.navigator.showSection("graph")
+    wait(100)
+    var eye = find(find(s, "graphNodem2"), "graphNodeViewButton")
+    mouseClick(eye, eye.width / 2, eye.height / 2)
     compare(s.app.graph.graphCursor, "m2")
     compare(s.app.nav.viewMode, "entry")
     compare(s.app.board.selectedCardId, "m2")
@@ -161,13 +172,13 @@ TestCase {
     compare(find(s, "graphView").groupEdges.length, 0, "the milestone view draws its own edges only")
   }
 
-  function test_clicking_a_story_node_opens_that_story_card() {
+  function test_the_eye_on_a_story_node_opens_that_story_card() {
     var s = make(); if (!s) return
     s.navigator.showSection("graph")
     s.app.board.applyTreeData([card("m1", "First", "todo", [card("s1", "Story one", "todo")])])
     s.app.graph.setGraphView("story")
     wait(100)
-    find(s, "graphView").nodeClicked("s1")
+    find(find(s, "graphNodes1"), "graphNodeView").clicked()
     compare(s.app.graph.graphCursor, "s1")
     compare(s.app.nav.viewMode, "entry")
     compare(s.app.board.selectedCardId, "s1")
