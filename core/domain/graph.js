@@ -639,3 +639,15 @@ function graphMove(nodes, currentId, direction) {
   })
   return best ? best.id : current.id
 }
+
+// Where a selection goes when its node has left the graph: the surviving node
+// nearest to where it was in `before`, or the first one when even that is not
+// known. A selection still in `nodes`, or none at all, is kept as it is.
+function nearestNode(before, nodes, id) {
+  function find(list) { return list.filter(function(n) { return n.id === id })[0] || null }
+  if (id === "" || nodes.length === 0 || find(nodes)) return id
+  var was = find(before)
+  if (!was) return nodes[0].id
+  function distance(n) { return Math.pow(n.x - was.x, 2) + Math.pow(n.y - was.y, 2) }
+  return nodes.reduce(function(best, n) { return distance(n) < distance(best) ? n : best }).id
+}

@@ -20,6 +20,7 @@ Scope {
   property var memories: []
   property bool memoriesLoading: false
   property string memoriesError: ""
+  property bool memoriesLoaded: false   // this project's notes have been listed at least once
   property bool memoriesFound: true
   property string memoryDir: ""
   property string selectedMemory: ""
@@ -77,7 +78,7 @@ Scope {
   // exit is what releases `memoryBusy`.
   function resetMemories() {
     lister.cancel()
-    store.memories = []; store.memoriesError = ""; store.memoriesLoading = false; store.memoriesFound = true
+    store.memories = []; store.memoriesError = ""; store.memoriesLoading = false; store.memoriesLoaded = false; store.memoriesFound = true
     store.memoryDir = ""; typeFilter.clear(); store.selectedMemory = ""; store.memoryText = ""
     store.memoryReadError = ""; store.memoryEditing = false; store.memoryDraft = ""; store.memoryOpError = ""
     store.newMemoryOpen = false; store.newMemoryError = ""; store.memoryDeleteOpen = false; store.memoryDeleteError = ""
@@ -86,7 +87,6 @@ Scope {
 
   function fetchMemories() {
     if (!store.project) return
-    store.memoriesError = ""
     store.memoriesLoading = true
     lister.run([store.project.root_path])
   }
@@ -94,9 +94,13 @@ Scope {
   function applyMemoriesResult(text, exitCode) {
     var result = Memories.parseMemoriesResult(text, exitCode)
     store.memoriesLoading = false
-    store.memories = result.notes
-    store.memoriesFound = result.found
-    if (result.ok) store.memoryDir = result.memoryDir
+    // A failed listing keeps the notes of the last good one under the error.
+    if (result.ok) {
+      store.memories = result.notes
+      store.memoriesFound = result.found
+      store.memoryDir = result.memoryDir
+      store.memoriesLoaded = true
+    }
     store.memoriesError = result.ok ? "" : result.error
     if (store.pendingMemoryOpen !== "") {
       var file = store.pendingMemoryOpen

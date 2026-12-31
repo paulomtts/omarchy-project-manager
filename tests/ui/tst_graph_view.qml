@@ -353,18 +353,23 @@ TestCase {
     assertKept(m)
   }
 
-  function test_until_the_camera_is_moved_the_view_frames_what_it_shows() {
+  function test_an_unmoved_camera_frames_the_first_cards_and_then_stays() {
     var m = createTemporaryObject(viewC, tc)
     m.cameraKey = "/p|milestone"
     m.nodes = nodes
     m.edges = edges
     wait(100)
     var canvas = find(m, "graphCanvas")
-    var before = canvas.panX + "," + canvas.panY + "," + canvas.zoom
+    function pose() { return canvas.panX + "," + canvas.panY + "," + canvas.zoom }
+    var before = pose()
+    verify(before !== "0,0,1", "the first cards are framed")
     m.nodes = [nodes[0]]
     m.edges = []
     wait(150)
-    verify(before !== canvas.panX + "," + canvas.panY + "," + canvas.zoom, "new cards are framed")
+    compare(pose(), before, "a reload with other cards moves nothing")
+    m.width = m.width - 60
+    wait(150)
+    verify(pose() !== before, "a resize frames again")
   }
 
   // ---- The arrangement stays where the user put it.

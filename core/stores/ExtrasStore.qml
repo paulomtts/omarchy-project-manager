@@ -7,7 +7,8 @@ import "../domain/board.js" as Board
 // The read-only extras `unlit export` carries: the issues with their bodies and
 // blocks, every entity's comments, and the ref graph. Fetched with the board
 // (project select, database change, panel opening, Refresh), and a failure --
-// an old unlit without `export`, a crash, garbage -- is simply no extras: the
+// an old unlit without `export`, a crash, garbage -- is simply no new extras,
+// the ones already read stay: the
 // board, its blocker rows and the graph are fed by BoardStore's own
 // `unlit issue list` and must never be affected. The project, the card/issue maps
 // and the navigation values it needs are handed to it by App; it never reaches
@@ -25,6 +26,8 @@ Scope {
   property var commentsByEntity: ({})
   property var refsByEntity: ({})
   property bool extrasLoading: false
+  property bool loaded: false         // this project's export has been read at least once
+  property string exportPrint: ""     // fingerprint of the export on screen; an equal one is not applied again
   property string selectedIssueId: ""
 
   readonly property string issueStatus: issueFilter.active
@@ -88,7 +91,12 @@ Scope {
     if (guard !== extras.currentGuard()) return
     // The whole export is parsed, cards included: an exported issue carries no
     // `blocks` of its own, the relation is read back off the card tree.
+    var print = Qt.md5(String(stdout || ""))
+    if (exitCode === 0 && extras.loaded && print === extras.exportPrint) return
     var parsed = Extras.parseExport(stdout, exitCode)
+    if (!parsed.ok) return
+    extras.loaded = true
+    extras.exportPrint = print
     extras.issues = parsed.issues
     extras.commentsByEntity = parsed.commentsByEntity
     extras.refsByEntity = parsed.refsByEntity
@@ -139,6 +147,8 @@ Scope {
     extras.refsByEntity = ({})
     extras.selectedIssueId = ""
     extras.extrasLoading = false
+    extras.loaded = false
+    extras.exportPrint = ""
     issueFilter.clear()
   }
 
@@ -151,7 +161,7 @@ Scope {
   // exit handling (HelperRunner only ever runs python3 helpers), one per run.
   // The collector only stashes what it read; the exit is what decides, so a
   // perfectly good line from a run that then failed is read with its real exit
-  // code and comes out as no extras -- never as extras with a faked 0.
+  // code and changes nothing -- never as extras with a faked 0.
   Component {
     id: procC
 

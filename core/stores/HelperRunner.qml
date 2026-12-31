@@ -2,7 +2,7 @@ import QtQml
 import Quickshell
 import Quickshell.Io
 
-// One helper script, latest run wins. Each run gets its own Process carrying the
+// One helper script (or one `unlit` command), latest run wins. Each run gets its own Process carrying the
 // sequence number and guard it was launched with, so a late exit from an older
 // run -- or from a run whose guard (e.g. the selected project) has since changed
 // -- can never be mistaken for the current one. Parsing is the caller's job: the
@@ -11,6 +11,8 @@ Scope {
   id: runner
 
   property string script: ""            // absolute path
+  property var program: ["python3", runner.script]   // what is run; the args of run() follow it
+  property string workingDirectory: ""  // "" leaves the process its default
   property bool busy: false
   property string guard: ""             // a result is applied only if this still equals the guard at launch
   property int seq: 0
@@ -24,7 +26,8 @@ Scope {
     seq += 1
     busy = true
     var proc = procC.createObject(runner, { launchSeq: seq, launchGuard: guard })
-    proc.command = ["python3", script].concat(args || [])
+    proc.command = Array.prototype.slice.call(runner.program).concat(args || [])
+    if (runner.workingDirectory !== "") proc.workingDirectory = runner.workingDirectory
     current = proc
     proc.running = true
   }

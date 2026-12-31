@@ -86,7 +86,7 @@ until it is next saved, and existing snapshots and backups are left in their
   arrow keys are unaffected. **Organize** lays each milestone's stories out
   inside its own box and then arranges the boxes by their dependency, so every
   story is back in its box and no two boxes overlap; **Fit** frames the boxes,
-  not just the nodes. An arrangement lasts until the board changes, exactly as a
+  not just the nodes. An arrangement lasts until you press Organize, exactly as a
   dragged node's position does in the Milestone view.
 - **Memories** (Ctrl+3) - the project's Claude Code memory notes, from
   `~/.claude/projects/<slug>/memory/` (the slug is the project path with every
@@ -176,6 +176,14 @@ until it is next saved, and existing snapshots and backups are left in their
   button. While a run is working, its writes may not reach the database file
   until it ends (the database is in WAL mode), so each change to a run also
   re-fetches the board. The watch is debounced, so a burst of writes costs one refetch.
+  A reload never empties the screen: the last good picture stays until the new
+  data is in, then only what changed changes. The selected card or node, the
+  focused branch, pan and zoom, dragged positions, the Milestone or Story view
+  and the scroll position all stay; if the selected node is gone, the nearest one
+  is selected. A reload that fails shows its error above the last good picture.
+  Only a project's first load starts empty. (Nodes you never dragged are placed
+  by the automatic layout, so they can still move when cards or links are added
+  or removed.)
   With the panel closed, changes are not re-fetched; opening the panel reads
   the board again. The exception is a **New milestone** run for the selected
   project, whose board keeps refreshing so the cards it creates are counted.

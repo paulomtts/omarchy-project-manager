@@ -18,6 +18,8 @@ Column {
   property string query: ""
   property int cursorIndex: -1
   property bool loading: false
+  // `notes` come from a listing that worked: an error does not replace them.
+  property bool loaded: false
   property bool found: true
   property string error: ""
   property bool scrollOnCursor: false
@@ -51,6 +53,7 @@ Column {
     loading: view.loading
     loadingText: "Loading memories…"
     error: view.error
+    keepRows: view.loaded
     empty: !view.found || view.notes.length === 0
     filtered: view.found && (view.query !== "" || view.activeType !== "")
     filteredText: view.query !== "" ? "No memories match “" + view.query + "”."

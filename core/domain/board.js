@@ -253,3 +253,12 @@ function parseArchiveResult(stdout, exitCode) {
   if (failures.length === 0) return { ok: false, failures: [], error: r.error }
   return { ok: false, failures: failures, error: "" }
 }
+
+// The `data` list of an `unlit ... ` JSON reply, or null when the text is not
+// such a reply -- no output at all included. A genuinely empty list is [].
+function parseList(text) {
+  var reply = null
+  try { reply = JSON.parse(text) } catch (e) { reply = null }
+  return reply !== null && typeof reply === "object" && reply.ok !== false && Compat.isArray(reply.data)
+    ? reply.data : null
+}

@@ -194,6 +194,7 @@ TestCase {
       { id: "i1", kind: "issue", title: "Broken build", status: "open" },
       { id: "i2", kind: "issue", title: "Old bug", status: "closed" }] })
     s.app.board.issueProc.stdout.streamFinished()
+    s.app.board.issueProc.exited(0)
     wait(100)
     var marker = find(find(s, "graphNodem2"), "graphNodeIssues")
     compare(marker.visible, true)

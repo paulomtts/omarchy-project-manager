@@ -16,6 +16,9 @@ Item {
   id: view
   objectName: "graphView"
 
+  // False until the project's board has been read once: an empty `nodes` then
+  // says nothing yet.
+  property bool loaded: true
   property var nodes: []
   property var edges: []
   // "milestone" or "story": which delegate the nodes take, and whether the
@@ -442,14 +445,22 @@ Item {
       // changed rebuilds its delegates -- which would destroy the very handler
       // driving the gesture. Each box looks its own rect up instead, so the
       // geometry follows without the item ever being replaced.
+      // Keyed by group id for the same reason: a reload hands over a new list,
+      // and a box that is still in it keeps its item.
+      UI.KeyedModel {
+        id: groupKeys
+        keys: (view.groups || []).map(function(group) { return group.id })
+      }
+
       Repeater {
-        model: view.groups
+        model: groupKeys.list
 
         delegate: Rectangle {
           id: box
-          required property var modelData
+          required property string key
 
-          readonly property string boxId: box.modelData ? box.modelData.id : ""
+          readonly property string boxId: box.key
+          readonly property var modelData: (view.groups || []).filter(function(group) { return group.id === box.key })[0] || null
           readonly property var rect: view.boxByKey[Positions.key(box.boxId)]
 
           objectName: "graphGroup" + box.boxId
@@ -602,9 +613,6 @@ Item {
     }
   }
 
-  // Live refreshes replace the model every time the board changes; only a
-  // different set of milestones (or showing the view again) reframes it, so a
-  // pan/zoom survives an unrelated edit.
   // ---- The camera ------------------------------------------------------
   //
   // Where the user left the pan and zoom is theirs: once they have moved the
@@ -612,9 +620,10 @@ Item {
   // reframes it again -- not a reload, not an emptied board, not a resize, not
   // the panel closing and opening. The camera is handed to the owner on every
   // move (`cameraSaved`) and given back through `cameras`, by `cameraKey`, so
-  // it outlives this view. Until the first move there is nothing to keep, so
-  // the view frames itself to what it shows, as it always did. The Fit and
-  // Organize buttons are the user's own moves and do reframe.
+  // it outlives this view. Until the first move the view frames itself: once
+  // when it first has something to show, and again when it is resized. A reload
+  // that brings other cards does not move the picture (`_framedKey`). The Fit
+  // and Organize buttons are the user's own moves and do reframe.
   property var cameras: ({})
   property string cameraKey: ""
   signal cameraSaved(string key, var camera)
@@ -622,6 +631,7 @@ Item {
   property var _saved: ({})
   property bool _applying: false
   property string _restoredKey: ""
+  property string _framedKey: ""   // the graph framed, while on screen, with nodes in it
 
   function _storedCamera() {
     if (view.cameraKey === "") return null
@@ -639,6 +649,7 @@ Item {
     if (camera === null) {
       view._restoredKey = ""
       view.fitAll()
+      view._framedKey = view.visible && view.nodes.length > 0 ? view.cameraKey : ""
     } else if (view._restoredKey !== view.cameraKey) {
       view._restoredKey = view.cameraKey
       canvas.panX = camera.panX
@@ -659,9 +670,12 @@ Item {
   }
 
   readonly property string idKey: nodes.map(function(n) { return n.id }).join("|")
-  onIdKeyChanged: Qt.callLater(view.settle)
+  function settleOnce() {
+    if (view.cameraKey === "" || view._framedKey !== view.cameraKey) view.settle()
+  }
+  onIdKeyChanged: Qt.callLater(view.settleOnce)
   onCameraKeyChanged: { view.clearFocus(); view.loadLayout(); Qt.callLater(view.settle) }
-  onVisibleChanged: if (visible) Qt.callLater(view.settle)
+  onVisibleChanged: if (visible) Qt.callLater(view.settleOnce)
 
   // The vendored controls drive a canvas; here they drive the VIEW where the
   // view knows more than the canvas does -- organizing a story graph is per
@@ -682,7 +696,7 @@ Item {
     variant: "dim"
     theme: view.theme
     anchors.centerIn: parent
-    visible: view.nodes.length === 0
+    visible: view.loaded && view.nodes.length === 0
     text: view.mode === "story" ? "No stories in this project." : "No milestones in this project."
   }
 

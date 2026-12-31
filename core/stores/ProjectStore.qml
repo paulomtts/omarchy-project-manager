@@ -1,6 +1,7 @@
 import QtQml
 import Quickshell
 import Quickshell.Io
+import "../domain/board.js" as Board
 import "../domain/projects.js" as Projects
 
 // The project registry (`unlit projects`), which project is selected, and the
@@ -24,7 +25,7 @@ Scope {
 
   readonly property var filteredProjects: Projects.filterProjects(store.projects, store.dropdownQuery)
 
-  readonly property alias listProc: listProc
+  readonly property var listProc: listRunner.current   // the newest registry read's Process, or null
   readonly property alias stateRunner: stateRunner
   readonly property alias saveStateProc: saveStateProc
   readonly property alias resolveDbPathProc: resolveDbPathProc
@@ -42,8 +43,24 @@ Scope {
 
   function refreshProjects() {
     loadError = ""
-    listProc.running = false
-    listProc.running = true
+    listRunner.run([])
+  }
+
+  // A read that failed keeps the projects, and so the board, on screen.
+  function applyProjectsReply(text, exitCode) {
+    if (exitCode !== 0) {
+      if (store.projects.length === 0)
+        store.loadError = "Could not list unlit projects (is unlit installed and on PATH?)."
+      return
+    }
+    var list = Board.parseList(text)
+    if (list === null) {
+      store.loadError = "Could not parse unlit's project list."
+      return
+    }
+    store.applyProjectsList(list.map(function(p) {
+      return { root_path: p.root_path, name: p.name }
+    }).sort(function(a, b) { return a.name.localeCompare(b.name) }))
   }
 
   // The panel was just opened: refresh the registry and drop any half-finished
@@ -110,30 +127,13 @@ Scope {
   }
 
   // `unlit projects` reads the global registry directly -- no cwd dependency,
-  // unlike `unlit tree`.
-  Process {
-    id: listProc
-    objectName: "listProc"
-    command: ["unlit", "projects"]
-    stdout: StdioCollector {
-      waitForEnd: true
-      onStreamFinished: {
-        try {
-          var parsed = JSON.parse(text || "{}")
-          var list = (parsed.data || []).map(function(p) {
-            return { root_path: p.root_path, name: p.name }
-          }).sort(function(a, b) { return a.name.localeCompare(b.name) })
-          store.applyProjectsList(list)
-        } catch (e) {
-          store.loadError = "Could not parse unlit's project list."
-        }
-      }
-    }
-    stderr: StdioCollector { waitForEnd: true }
-    onExited: function(exitCode) {
-      if (exitCode !== 0 && store.projects.length === 0)
-        store.loadError = "Could not list unlit projects (is unlit installed and on PATH?)."
-    }
+  // unlike `unlit tree`. A read replaced by a newer one is dropped, so a
+  // stopped one never passes for an empty registry.
+  HelperRunner {
+    id: listRunner
+    objectName: "listRunner"
+    program: ["unlit", "projects"]
+    onFinished: function(stdout, exitCode) { store.applyProjectsReply(stdout, exitCode) }
   }
 
   HelperRunner {

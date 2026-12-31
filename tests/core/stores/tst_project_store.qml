@@ -216,6 +216,7 @@ TestCase {
     compare(p.listProc.running, true)
     p.listProc.stdout.text = '{"data": [{"root_path": "/home/u/b", "name": "beta"}, {"root_path": "/home/u/a", "name": "alpha"}]}'
     p.listProc.stdout.streamFinished()
+    p.listProc.exited(0)
     compare(p.projects.length, 2)
     compare(p.projects[0].name, "alpha")
     compare(p.selectedProject.root_path, "/home/u/a")
@@ -228,8 +229,9 @@ TestCase {
     p.refreshProjects()
     p.listProc.stdout.text = "not json"
     p.listProc.stdout.streamFinished()
+    p.listProc.exited(0)
     compare(p.loadError, "Could not parse unlit's project list.")
-    p.loadError = ""
+    p.refreshProjects()
     p.listProc.exited(1)
     compare(p.loadError, "Could not list unlit projects (is unlit installed and on PATH?).")
   }

@@ -66,6 +66,7 @@ Item {
   UI.GraphView {
     id: view
     anchors.fill: parent
+    loaded: graphScreen.app.board.loaded
     nodes: graphScreen.app.graph.currentNodes
     edges: graphScreen.app.graph.currentEdges
     routes: graphScreen.app.graph.currentRoutes

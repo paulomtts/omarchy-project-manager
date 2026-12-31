@@ -531,7 +531,7 @@ TestCase {
   function test_app_refetches_the_board_when_the_store_asks() {
     var app = make(); if (!app) return
     app.projects.chooseProject(pA)
-    var spy = spyOn(app.board, "errored")
+    var spy = spyOn(app.board, "refetched")
     var before = spy.count
     app.milestones.boardRefreshRequested()
     verify(spy.count > before, "App refetches the board")

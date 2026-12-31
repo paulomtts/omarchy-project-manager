@@ -107,6 +107,9 @@ TestCase {
   function test_an_empty_board_says_so_and_a_search_with_no_match_says_so() {
     var s = make(); if (!s) return
     wait(50)
+    verify(texts(s).indexOf("This project's board is empty.") < 0, "not before the board has been read")
+    s.app.board.applyTreeData([])
+    wait(50)
     verify(texts(s).indexOf("This project's board is empty.") >= 0)
     s.app.board.applyTreeData([card("m1", "Milestone one", "todo")])
     wait(50)
