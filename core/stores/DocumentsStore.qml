@@ -19,8 +19,6 @@ Scope {
 
   function fetchDocs() {
     if (!store.project) return
-    store.docs = []
-    store.docsError = ""
     store.docsLoading = true
     lister.run([store.project.root_path])
   }
@@ -28,7 +26,7 @@ Scope {
   function applyDocsResult(text, exitCode) {
     var result = Documents.parseDocsResult(text, exitCode)
     store.docsLoading = false
-    store.docs = result.docs
+    if (result.ok) store.docs = result.docs   // a failed listing keeps the last good one
     store.docsError = result.ok ? "" : result.error
   }
 

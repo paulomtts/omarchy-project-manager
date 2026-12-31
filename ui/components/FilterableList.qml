@@ -17,7 +17,7 @@ Column {
   property Component rowDelegate: null
   // Made once, directly under the chip row and above the status line, when
   // not null; shown while chipsFooterShown is true and the chip row's rule
-  // holds (not loading, no error). Hidden, it takes no height and no gap.
+  // holds (rowsShown). Hidden, it takes no height and no gap.
   property Component chipsFooter: null
   property bool chipsFooterShown: true
 
@@ -29,6 +29,9 @@ Column {
   property bool loading: false
   property string loadingText: ""
   property string error: ""
+  // The rows are the last good ones: an error shows above them, not instead.
+  property bool keepRows: false
+  readonly property bool rowsShown: !list.loading && (list.error === "" || list.keepRows)
   property bool empty: false
   property bool filtered: false
   property string emptyText: ""
@@ -40,7 +43,7 @@ Column {
 
   ChipRow {
     objectName: list.chipsObjectName
-    visible: list.chips.length > 0 && !list.loading && list.error === ""
+    visible: list.chips.length > 0 && list.rowsShown
     width: parent.width
     theme: list.theme
     chipPrefix: list.chipPrefix
@@ -53,7 +56,7 @@ Column {
     objectName: list.chipsObjectName + "Footer"
     width: parent.width
     sourceComponent: list.chipsFooter
-    visible: list.chipsFooter !== null && list.chipsFooterShown && !list.loading && list.error === ""
+    visible: list.chipsFooter !== null && list.chipsFooterShown && list.rowsShown
   }
 
   ListStatus {
@@ -70,7 +73,7 @@ Column {
   }
 
   Repeater {
-    model: list.loading || list.error !== "" ? [] : list.model
+    model: list.rowsShown ? list.model : []
     delegate: list.rowDelegate
   }
 }

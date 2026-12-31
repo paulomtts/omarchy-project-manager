@@ -62,6 +62,9 @@ TestCase {
     compare(proc.running, true)
     app.panelOpen = true
     proc = app.extras.exportProc
+    app.board.treeProc.exited(1)
+    app.board.issueProc.exited(1)
+    proc.exited(1)
     app.board.dbFile.fileChanged()
     // The watch is debounced in BoardStore, so the refetch lands a moment later.
     tryVerify(function() { return app.extras.exportProc !== proc }, 2000,
@@ -142,19 +145,23 @@ TestCase {
     compare(app.projects.loadError, "", "extras never raise a board error")
   }
 
-  function test_an_old_or_broken_brd_leaves_empty_extras_and_no_error() {
+  function test_an_old_or_broken_unlit_keeps_the_extras_and_is_no_error() {
     var app = make(); if (!app) return
     var cases = ['{"ok": false, "error": {"type": "UsageError", "message": "no such command"}}',
                  "Usage: unlit [OPTIONS] COMMAND", "not json", ""]
     for (var i = 0; i < cases.length; i++) {
       app.extras.applyExportResult(exportLine(), 0)
+      var kept = app.extras.issues.length
+      verify(kept > 0)
+      app.extras.fetchExtras()
       finish(app, cases[i], 0)
-      compare(app.extras.issues.length, 0, "case " + i)
+      compare(app.extras.issues.length, kept, "case " + i)
       compare(app.projects.loadError, "", "case " + i)
     }
     app.extras.applyExportResult(exportLine(), 0)
+    app.extras.fetchExtras()
     finish(app, "", 2)
-    compare(app.extras.issues.length, 0)
+    compare(app.extras.issues.length, kept)
     compare(app.extras.extrasLoading, false)
     compare(app.projects.loadError, "")
   }

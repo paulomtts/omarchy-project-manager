@@ -21,6 +21,7 @@ QtObject {
       app.graph.graphCursor = ""
       app.extras.reset()
       app.board.resetArchive()
+      app.board.reset()
       app.board.fetchBoard()
       app.docs.reset()
       app.memories.resetMemories()
@@ -29,8 +30,7 @@ QtObject {
     onCleared: {
       app.nav.viewMode = "board"
       app.board.resetArchive()
-      app.board.applyTreeData([])
-      app.board.applyIssueData([])
+      app.board.reset()
       app.graph.graphCursor = ""
       app.extras.reset()
       app.docs.reset()
@@ -51,6 +51,7 @@ QtObject {
     dbPath: app.projects.watchedDbPath
     panelOpen: app.panelOpen
     jobRunning: app.milestones.jobState === "running" && app.milestones.jobVisible
+    extrasLoading: app.extras.extrasLoading
     viewMode: app.nav.viewMode
     searchQuery: app.nav.searchQuery
     onErrored: function(message) { app.projects.loadError = message }

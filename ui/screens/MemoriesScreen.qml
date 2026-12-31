@@ -23,7 +23,8 @@ Column {
     activeType: memoriesScreen.app.memories.memoryType
     query: memoriesScreen.app.nav.searchQuery
     cursorIndex: memoriesScreen.app.nav.cursorIndex
-    loading: memoriesScreen.app.memories.memoriesLoading
+    loading: memoriesScreen.app.memories.memoriesLoading && !memoriesScreen.app.memories.memoriesLoaded
+    loaded: memoriesScreen.app.memories.memoriesLoaded
     found: memoriesScreen.app.memories.memoriesFound
     error: memoriesScreen.app.memories.memoriesError
     scrollOnCursor: memoriesScreen.app.nav.scrollOnCursor

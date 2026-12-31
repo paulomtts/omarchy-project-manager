@@ -27,7 +27,7 @@ manifest's `barWidget` entry point and `core/stores/RunAlertsService.qml` its
 - `NavigationStore.qml` view mode, section, push/pop return positions, cursor, search, dropdown; `runReturnMode` (`"runs"` | `"entry"`) says where Back from an open run goes.
 - `ProjectStore.qml` registry, selection, remembered project, DB watch path.
 - `ProjectDeleteStore.qml` delete-project confirm/snapshot flow.
-- `BoardStore.qml` cards, index, selection, board order, the issue map (`unlit issue list`; an old unlit without issues is just an empty map); owns the DB `FileView` and the 250ms `watchTimer` that debounces it, so a burst of writes costs one tree+issue+export fetch (`fetchBoard()` itself -- Refresh, a project switch -- stays immediate). A database change is followed only while `panelOpen` (App's `panelOpen`) or `jobRunning` (the selected project's milestone job is running, because `MilestoneStore` counts new cards off the board) holds; otherwise nothing is fetched, and `panelOpen` turning true fetches the board. `noteChange()` is that follow: the database file's change and App's route of `RunStore.runsNudged` both call it.
+- `BoardStore.qml` cards, index, selection, board order, the issue map (`unlit issue list`; an old unlit without issues is just an empty map). A reload never empties what is on screen: each read (`treeRunner`, `issueRunner`) is its own process and only the newest one's reply for the current project counts, a reply that failed only sets the error, and a reply equal to the last one (`treePrint` / `issuePrint`) is not applied again. `reset()` -- another project, or none -- is the one thing that empties it, and `loaded` says whether the project has been read at all; owns the DB `FileView` and the 250ms `watchTimer` that debounces it, so a burst of writes costs one tree+issue+export fetch, and waits for one still on its way instead of stopping it (`fetchBoard()` itself -- Refresh, a project switch -- stays immediate). A database change is followed only while `panelOpen` (App's `panelOpen`) or `jobRunning` (the selected project's milestone job is running, because `MilestoneStore` counts new cards off the board) holds; otherwise nothing is fetched, and `panelOpen` turning true fetches the board. `noteChange()` is that follow: the database file's change and App's route of `RunStore.runsNudged` both call it.
   Also the Archive finished flow: `archiveCandidates` (`Board.archivable`: a
   milestone with at least one descendant, all descendants done/merged/canceled/
   archived, idle at least 2 days; `nowMs` pins the clock in tests),
@@ -52,7 +52,9 @@ manifest's `barWidget` entry point and `core/stores/RunAlertsService.qml` its
   (off by default, set by the toolbar's Show archived chip through
   `setShowArchived`) decides whether both models are built from every card root
   or from `Graph.withoutArchived(cardRoots)`, which drops an archived card with
-  its whole subtree; a selection that disappears moves to the first node. Plus
+  its whole subtree; a selection the user's own switch hides moves to the first
+  node, one whose node a reload took away to the nearest node left
+  (`Graph.nearestNode`). Plus
   the graph cursor and its movement.
 - `DocumentsStore.qml` the project's Markdown documents (`list-docs.py`), which
   the New-milestone dialog offers as specs; `Panel` fetches them each time the
@@ -65,7 +67,8 @@ manifest's `barWidget` entry point and `core/stores/RunAlertsService.qml` its
   count, and the cards an issue blocks, derived from the export's nested card
   tree because an exported issue carries no `blocks` of its own). Fetched with
   the board through `BoardStore.refetched()`, and any failure -- an old unlit
-  without `export`, a crash, garbage -- is simply empty extras, never an error.
+  without `export`, a crash, garbage -- is never an error and keeps what was
+  read before (nothing, the first time).
   It never feeds the board: the blocker rows and the graph keep reading
   `BoardStore.issueMap` (`unlit issue list`).
   Each fetch is its own `Process`, and the one it replaces is destroyed (at once
@@ -123,7 +126,7 @@ dismisses the toasts before it clears the search or closes the panel -- a toast
 is not a modal, so it never blocks the chords or the run keys),
 `theme/Theme.qml` (colours and fonts from the shell).
 
-Not every process goes through `HelperRunner`: `listProc` (`unlit projects`), `treeProc` (`unlit tree`), `issueProc` (`unlit issue list`), `exportProc` (`unlit export`), `saveStateProc`, `resolveDbPathProc` and `deleteProc` stay plain `Process` objects because they run the `unlit` CLI or are fire-and-forget/single-owner with their own exit handling. `HelperRunner.run()` SIGTERMs a previous run of the same helper instead of letting it finish and dropping its reply (reachable for list-docs/list-memories refetches); helpers write atomically, so at worst a stray `docs/.tmp-*` remains.
+`HelperRunner` also runs an `unlit` command when `program` names one: `ProjectStore.listRunner` (`unlit projects`), `BoardStore.treeRunner` (`unlit tree`) and `issueRunner` (`unlit issue list`); `listProc`, `treeProc` and `issueProc` are their newest `Process`. Not every process goes through it: `exportProc` (`unlit export`), `saveStateProc`, `resolveDbPathProc` and `deleteProc` stay plain `Process` objects because they run the `unlit` CLI or are fire-and-forget/single-owner with their own exit handling. `HelperRunner.run()` SIGTERMs a previous run of the same helper instead of letting it finish and dropping its reply (reachable for list-docs/list-memories refetches); helpers write atomically, so at worst a stray `docs/.tmp-*` remains.
 
 ## Shared components (`ui/components`) - reuse before writing a second copy
 
@@ -141,7 +144,7 @@ for a run cancel), `ListRow` (hover / keyboard cursor / reveal; its
 MouseArea so a button there takes its own click -- a click anywhere in that
 strip, a disabled button included, never activates the row -- and with nothing
 in it the row is exactly as tall as before),
-`ListStatus` (loading/error/empty), `FilterableList` (its optional `chipsFooter` is made once under the chip row and above the status line, shown under the chip row's rule while `chipsFooterShown`; hidden, it takes no height and no gap),
+`ListStatus` (loading/error/empty), `FilterableList` (its optional `chipsFooter` is made once under the chip row and above the status line, shown under the chip row's rule while `chipsFooterShown`; hidden, it takes no height and no gap; with `keepRows` an error shows above the rows instead of replacing them), `KeyedModel` (a Repeater model over a list of ids that keeps the item of every id that stays, for lists a reload replaces),
 `TailScroll` (a bounded, self-scrolling list of `model` rows drawn by `rowDelegate`, capped at `maxHeight`: while at its bottom (`following`, read-only) it follows new content; scrolled up it keeps its position and shows **Jump ↓**, which returns it to the bottom (also `jump()`); a wheel at its ends reaches the enclosing Flickable; `listName` / `jumpName` name the inner list and the Jump button; with no rows it is hidden and takes no room), `TextAreaBox`,
 `NewMemoryDialog`, `NewMilestoneDialog` (the from-spec modal),
 `ArchiveFinishedDialog` (the confirm list behind the Board toolbar's
@@ -328,7 +331,9 @@ would load its own type instead of ours.
   same way: `GraphView` hands both to its owner (`cameraSaved`, `layoutSaved`),
   `GraphStore` holds them for the session by `"<project root>|<view>"` (`cameras`,
   `layouts`), and `GraphScreen` gives them back. Until the user first moves a
-  graph's camera the view frames what it shows; after that nothing reframes it
+  graph's camera the view frames itself when it first has nodes to show
+  (`_framedKey`) and when it is resized; a reload never reframes it, and once the
+  user has moved it nothing does
   (**Fit** and **Organize** are the user's own reframings).
 - **Edge lanes.** The vendored layout ranks nodes into columns and its
   `CanvasEdges` draws an edge as one curve from source to target, so an edge

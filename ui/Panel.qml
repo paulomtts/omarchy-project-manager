@@ -211,7 +211,9 @@ Panel {
     Qt.callLater(function() {
       var target = root.revealTarget
       root.revealTarget = null
-      if (!target || !panelFlick) return
+      // The list was replaced in the meantime (navi.keepCursor): that is no
+      // key press, so it scrolls nothing.
+      if (!target || !panelFlick || !appStores.nav.scrollOnCursor) return
       var margin = Style.space(6)
       var point = target.mapToItem(panelFlick.contentItem, 0, 0)
       var top = point.y
@@ -903,7 +905,7 @@ Panel {
         agentChecking: appStores.milestones.agentChecking
         agentReady: appStores.milestones.agentReady
         jobRunning: appStores.milestones.jobState === "running"
-        docsLoading: appStores.docs.docsLoading
+        docsLoading: appStores.docs.docsLoading && appStores.docs.docs.length === 0
         docsError: appStores.docs.docsError
         theme: panelTheme
         onSpecChosen: function(path) { appStores.milestones.selectedSpec = path }

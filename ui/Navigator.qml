@@ -26,6 +26,57 @@ QtObject {
     return []
   }
 
+  // ---- Keeping the cursor on its row. The cursor is an index, and a reload may
+  // put other rows before the one it is on, so the row it was last put on is
+  // remembered too. When the list is replaced under it, the index follows the
+  // row; if the row is gone, the one that took its place has the cursor -- but
+  // not past the end of the Runs list, where a key would act on a run the user
+  // never chose.
+  readonly property var list: navi.app ? navi.currentList() : []
+  readonly property int listCursor: navi.app ? navi.app.nav.cursorIndex : 0
+  readonly property string listMode: navi.app ? navi.app.nav.viewMode : ""
+  property var _onRow: ({ mode: "", key: "" })
+  property string _returnKey: ""   // the row an open card, issue, note or run was opened from
+
+  function rowKey(row) {
+    return row ? String(row.section || "") + "|" + String(row.id || row.file || "") : ""
+  }
+  function indexOfKey(key) {
+    var list = navi.currentList()
+    for (var i = 0; i < list.length; i++) if (navi.rowKey(list[i]) === key) return i
+    return -1
+  }
+  function noteRow() {
+    navi._onRow = { mode: navi.listMode, key: navi.rowKey(navi.currentList()[navi.listCursor]) }
+  }
+  onListCursorChanged: navi.noteRow()
+  onListModeChanged: navi.noteRow()
+  onListChanged: navi.keepCursor()
+
+  function keepCursor() {
+    if (!navi.app || navi.list.length === 0) return
+    var was = navi._onRow
+    if (was.mode !== navi.app.nav.viewMode || was.key === "") { navi.noteRow(); return }
+    // Not a key press: nothing scrolls, and rows sliding under a resting
+    // pointer do not take the cursor (NavigationStore.hoverCursor).
+    navi.app.nav.scrollOnCursor = false
+    navi.app.nav.lastKeyMoveMs = Date.now()
+    var at = navi.indexOfKey(was.key)
+    if (at >= 0) navi.app.nav.cursorIndex = at
+    else if (was.mode !== "runs") navi.app.nav.cursorIndex = Math.min(navi.app.nav.cursorIndex, navi.list.length - 1)
+    navi.noteRow()
+  }
+
+  function pushReturn(scrollY, mode) {
+    navi._returnKey = navi.rowKey(navi.currentList()[navi.app.nav.cursorIndex])
+    navi.app.nav.pushReturn(scrollY, mode)
+  }
+  // The list a detail goes back to may have been reloaded meanwhile.
+  function returnedCursor(index) {
+    var at = navi._returnKey === "" ? -1 : navi.indexOfKey(navi._returnKey)
+    return at >= 0 ? at : index
+  }
+
   function resetSearch() {
     navi.app.nav.resetSearch()
   }
@@ -181,7 +232,7 @@ QtObject {
     // on the detail's link index instead of the row the user left.
     if (from === "issue") navi.app.nav.returnMode = "issues"
     else if (from === "board" || from === "graph")
-      navi.app.nav.pushReturn(navi.flick ? navi.flick.contentY : 0, from)
+      navi.pushReturn(navi.flick ? navi.flick.contentY : 0, from)
     navi.app.nav.viewMode = "entry"
     navi.app.nav.scrollOnCursor = false
     navi.app.nav.cursorIndex = 0
@@ -197,7 +248,7 @@ QtObject {
     if (back.mode === "issues") navi.app.extras.restoreIssuesList()
     navi.app.nav.viewMode = back.mode
     navi.app.nav.scrollOnCursor = false
-    navi.app.nav.cursorIndex = back.cursor
+    navi.app.nav.cursorIndex = navi.returnedCursor(back.cursor)
     Qt.callLater(function() { if (navi.flick) navi.actions.scrollBy(back.scrollY - navi.flick.contentY) })
     navi.actions.focusForView()
   }
@@ -207,7 +258,7 @@ QtObject {
   function openMemory(file) {
     if (!navi.app.memories.openMemory(file)) return
     if (navi.app.nav.viewMode === "memories")
-      navi.app.nav.pushReturn(navi.flick ? navi.flick.contentY : 0)
+      navi.pushReturn(navi.flick ? navi.flick.contentY : 0)
     navi.app.nav.viewMode = "memory"
     navi.app.nav.scrollOnCursor = false
     navi.app.nav.cursorIndex = 0
@@ -220,7 +271,7 @@ QtObject {
     var back = navi.app.nav.popReturn()
     navi.app.nav.viewMode = "memories"
     navi.app.nav.scrollOnCursor = false
-    navi.app.nav.cursorIndex = back.cursor
+    navi.app.nav.cursorIndex = navi.returnedCursor(back.cursor)
     Qt.callLater(function() { if (navi.flick) navi.actions.scrollBy(back.scrollY - navi.flick.contentY) })
     navi.actions.focusForView()
   }
@@ -233,7 +284,7 @@ QtObject {
     // From a card's blocker row the card stays open behind the issue and its
     // return slot must survive, so only the Issues list pushes one.
     navi.app.nav.issueReturnMode = from === "entry" ? "entry" : "issues"
-    if (from !== "entry") navi.app.nav.pushReturn(navi.flick ? navi.flick.contentY : 0)
+    if (from !== "entry") navi.pushReturn(navi.flick ? navi.flick.contentY : 0)
     navi.app.nav.viewMode = "issue"
     navi.app.nav.scrollOnCursor = false
     navi.app.nav.cursorIndex = 0
@@ -279,7 +330,7 @@ QtObject {
     var back = navi.app.nav.popReturn()
     navi.app.nav.viewMode = "issues"
     navi.app.nav.scrollOnCursor = false
-    navi.app.nav.cursorIndex = back.cursor
+    navi.app.nav.cursorIndex = navi.returnedCursor(back.cursor)
     Qt.callLater(function() { if (navi.flick) navi.actions.scrollBy(back.scrollY - navi.flick.contentY) })
     navi.actions.focusForView()
   }
@@ -298,7 +349,7 @@ QtObject {
     var fromCard = from === "entry"
     navi.app.nav.runReturnMode = fromCard ? "entry" : "runs"
     navi.app.runs.selectedRunId = id
-    if (!fromCard) navi.app.nav.pushReturn(navi.flick ? navi.flick.contentY : 0)
+    if (!fromCard) navi.pushReturn(navi.flick ? navi.flick.contentY : 0)
     navi.app.nav.viewMode = "run"
     navi.app.nav.scrollOnCursor = false
     navi.app.nav.cursorIndex = 0
@@ -311,7 +362,7 @@ QtObject {
     var back = navi.app.nav.popReturn()
     navi.app.nav.viewMode = "runs"
     navi.app.nav.scrollOnCursor = false
-    navi.app.nav.cursorIndex = back.cursor
+    navi.app.nav.cursorIndex = navi.returnedCursor(back.cursor)
     Qt.callLater(function() { if (navi.flick) navi.actions.scrollBy(back.scrollY - navi.flick.contentY) })
     navi.actions.focusForView()
   }

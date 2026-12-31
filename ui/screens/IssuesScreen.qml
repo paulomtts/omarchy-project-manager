@@ -37,7 +37,7 @@ Column {
     activeChip: screen.app.extras.issueStatus
     onChipToggled: function(id) { screen.app.extras.toggleIssueStatus(id) }
 
-    loading: screen.app.extras.extrasLoading && screen.app.extras.issues.length === 0
+    loading: screen.app.extras.extrasLoading && !screen.app.extras.loaded
     loadingText: "Loading issues…"
     empty: screen.app.extras.filteredIssues.length === 0
     filtered: screen.app.nav.searchQuery !== "" || screen.app.extras.issueStatus !== ""

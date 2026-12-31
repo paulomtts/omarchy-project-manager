@@ -36,7 +36,7 @@ Column {
   UI.ThemedText {
     variant: "dim"
     theme: screen.theme
-    visible: screen.app.board.cardRoots.length === 0 && screen.app.projects.loadError === ""
+    visible: screen.app.board.loaded && screen.app.board.cardRoots.length === 0 && screen.app.projects.loadError === ""
     width: parent.width
     text: "This project's board is empty."
     wrapMode: Text.WordWrap
@@ -55,30 +55,41 @@ Column {
     model: screen.app.board.statuses
 
     Column {
+      id: section
       required property string modelData
+      readonly property var cards: screen.app.board.boardColumn(section.modelData)
       width: parent.width
       spacing: Style.space(6)
 
       PanelSectionHeader {
-        text: screen.app.board.statusLabel(modelData) + " (" + screen.app.board.boardColumn(modelData).length + ")"
+        text: screen.app.board.statusLabel(modelData) + " (" + section.cards.length + ")"
         foreground: Board.statusColor(modelData, screen.theme.foreground)
         fontFamily: screen.theme.fontFamily
       }
 
+      // Keyed by card id: a reload keeps the item of every card still here.
+      UI.KeyedModel {
+        id: sectionKeys
+        keys: section.cards.map(function(card) { return card.id })
+      }
+
       Repeater {
-        model: screen.app.board.boardColumn(modelData)
+        model: sectionKeys.list
 
         BoardCard {
-          required property var modelData
+          id: entry
+          required property string key
+          // Null only while the card is leaving the board.
+          readonly property var card: screen.app.board.cardMap[entry.key] || null
           width: parent.width
-          cardIndex: screen.app.board.boardIndexOf(modelData.id)
-          title: modelData.title
-          status: modelData.status
-          issueLabel: Board.openIssueLabel(modelData, screen.app.board.issueMap)
-          progress: Board.subtreeCounts(modelData)
-          runState: screen.hidesRunMarks(modelData) ? null : Runs.cardRunState(screen.app.runs.runs, modelData.id)
-          runRollup: screen.hidesRunMarks(modelData) ? null : Runs.rollup(screen.app.runs.runs, { id: modelData.id })
-          onActivated: screen.navigator.openCard(modelData.id)
+          cardIndex: screen.app.board.boardIndexOf(entry.key)
+          title: entry.card ? entry.card.title : ""
+          status: entry.card ? entry.card.status : ""
+          issueLabel: entry.card ? Board.openIssueLabel(entry.card, screen.app.board.issueMap) : ""
+          progress: entry.card ? Board.subtreeCounts(entry.card) : ({ done: 0, total: 0 })
+          runState: screen.hidesRunMarks(entry.card) ? null : Runs.cardRunState(screen.app.runs.runs, entry.key)
+          runRollup: screen.hidesRunMarks(entry.card) ? null : Runs.rollup(screen.app.runs.runs, { id: entry.key })
+          onActivated: screen.navigator.openCard(entry.key)
         }
       }
     }

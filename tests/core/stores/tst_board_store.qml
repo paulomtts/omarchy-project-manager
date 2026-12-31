@@ -64,21 +64,23 @@ TestCase {
     var app = make(); if (!app) return
     app.board.treeProc.stdout.text = '{"data": [{"id": "m1", "title": "M", "status": "todo", "blocked_by": [], "children": []}]}'
     app.board.treeProc.stdout.streamFinished()
+    app.board.treeProc.exited(0)
     compare(app.board.cardRoots.length, 1)
     compare(app.projects.loadError, "")
   }
 
-  function test_an_unreadable_tree_empties_the_board_and_reports_it() {
+  function test_an_unreadable_tree_keeps_the_board_and_reports_it() {
     var app = make(); if (!app) return
     app.board.applyTreeData(roots())
     app.board.treeProc.stdout.text = "not json"
     app.board.treeProc.stdout.streamFinished()
-    compare(app.board.cardRoots.length, 0)
+    app.board.treeProc.exited(0)
+    compare(app.board.cardRoots.length, 3)
     compare(app.projects.loadError, "Could not load the board for this project.")
-    app.board.applyTreeData(roots())
     app.projects.loadError = ""
+    app.board.fetchBoard()
     app.board.treeProc.exited(1)
-    compare(app.board.cardRoots.length, 0)
+    compare(app.board.cardRoots.length, 3)
     compare(app.projects.loadError, "Could not load the board for this project.")
   }
 
@@ -149,9 +151,10 @@ TestCase {
     app.projects.resolveDbPathProc.stdout.streamFinished()
     compare(db.path, "/home/u/a/.brd/unlit.db")
     app.panelOpen = true
-    app.board.treeProc.running = false
+    stopBoard(app)
     db.fileChanged()
-    tryCompare(app.board.treeProc, "running", true)
+    tryCompare(refetchSpy, "count", 1)
+    compare(app.board.treeProc.running, true)
   }
 
   // An unlit write touches the database several times in a row; each touch must
@@ -161,23 +164,38 @@ TestCase {
     var app = make(); if (!app) return
     app.panelOpen = true
     var spy = refetchSpy
-    spy.target = app.board
-    spy.clear()
-    app.board.treeProc.running = false
+    stopBoard(app)
     app.board.dbFile.fileChanged()
     app.board.dbFile.fileChanged()
     app.board.dbFile.fileChanged()
     compare(spy.count, 0, "nothing is fetched while the writes are still arriving")
-    compare(app.board.treeProc.running, false)
     tryCompare(spy, "count", 1)
     compare(app.board.treeProc.running, true)
     wait(400)
     compare(spy.count, 1, "the burst cost exactly one fetch")
   }
 
+  // A change that comes while a read is on its way waits for it instead of
+  // stopping it: under a steady stream of changes nothing new would ever show.
+  function test_a_change_during_a_read_waits_for_it() {
+    var app = make(); if (!app) return
+    app.panelOpen = true
+    var proc = app.board.treeProc
+    refetchSpy.target = app.board
+    refetchSpy.clear()
+    app.board.dbFile.fileChanged()
+    wait(400)
+    compare(refetchSpy.count, 0)
+    verify(app.board.treeProc === proc, "the read goes on")
+    stopBoard(app)
+    tryCompare(refetchSpy, "count", 1, 2000, "and the change is read after it")
+  }
+
+  // Every read on its way ends without having anything to say.
   function stopBoard(app) {
-    app.board.treeProc.running = false
-    app.board.issueProc.running = false
+    app.board.treeProc.exited(1)
+    app.board.issueProc.exited(1)
+    app.extras.exportProc.exited(1)
     refetchSpy.target = app.board
     refetchSpy.clear()
   }
@@ -189,8 +207,8 @@ TestCase {
     compare(app.board.watchTimer.running, false)
     wait(400)
     compare(refetchSpy.count, 0)
-    compare(app.board.treeProc.running, false)
-    compare(app.board.issueProc.running, false)
+    compare(app.board.treeRunner.busy, false)
+    compare(app.board.issueRunner.busy, false)
   }
 
   function test_closing_the_panel_drops_a_change_still_being_debounced() {
@@ -201,7 +219,7 @@ TestCase {
     app.panelOpen = false
     wait(400)
     compare(refetchSpy.count, 0)
-    compare(app.board.treeProc.running, false)
+    compare(app.board.treeRunner.busy, false)
   }
 
   function test_opening_the_panel_fetches_the_board_at_once_and_only_once() {
@@ -308,11 +326,11 @@ TestCase {
     compare(proc.workingDirectory, "/home/u/a")
     compare(proc.running, true)
     app.panelOpen = true
-    proc.running = false
+    stopBoard(app)
     app.board.dbFile.fileChanged()
-    tryCompare(proc, "running", true, 2000, "a database change refetches the issues too")
-    proc.running = false
+    tryCompare(refetchSpy, "count", 1, 2000, "a database change refetches the issues too")
     app.projects.chooseProject(pB)
+    proc = app.board.issueProc
     compare(proc.workingDirectory, "/home/u/b")
     compare(proc.running, true)
   }
@@ -324,6 +342,7 @@ TestCase {
       { id: "i1", kind: "issue", title: "Broken build", body: "", status: "open", blocks: ["t1"] },
       { id: "i2", kind: "issue", title: "Old bug", body: "", status: "closed", blocks: [] }] })
     app.board.issueProc.stdout.streamFinished()
+    app.board.issueProc.exited(0)
     compare(Object.keys(app.board.issueMap).sort().join(","), "i1,i2")
     compare(app.board.issueMap.i1.title, "Broken build")
     var open = app.board.resolvedCard("i1")
@@ -352,19 +371,18 @@ TestCase {
     compare(app.board.linkIndex("blocker", "ghost"), -1)
   }
 
-  function test_an_old_brd_without_issues_leaves_an_empty_map_and_no_error() {
+  function test_an_unreadable_issue_list_keeps_the_map_and_is_no_error() {
     var app = make(); if (!app) return
-    app.board.applyIssueData([{ id: "i1", title: "Stale", status: "open" }])
-    app.board.issueProc.stdout.text = '{"ok": false, "error": {"type": "UsageError", "message": "no such command"}}'
-    app.board.issueProc.stdout.streamFinished()
-    compare(Object.keys(app.board.issueMap).length, 0)
-    app.board.applyIssueData([{ id: "i1", title: "Stale", status: "open" }])
-    app.board.issueProc.stdout.text = "Usage: unlit [OPTIONS] COMMAND"
-    app.board.issueProc.stdout.streamFinished()
-    compare(Object.keys(app.board.issueMap).length, 0)
-    app.board.applyIssueData([{ id: "i1", title: "Stale", status: "open" }])
-    app.board.issueProc.exited(2)
-    compare(Object.keys(app.board.issueMap).length, 0)
+    var answers = [['{"ok": false, "error": {"type": "UsageError", "message": "no such command"}}', 0],
+                   ["Usage: unlit [OPTIONS] COMMAND", 0], ["", 2]]
+    app.board.applyIssueData([{ id: "i1", title: "Kept", status: "open" }])
+    for (var i = 0; i < answers.length; i++) {
+      app.board.fetchBoard()
+      app.board.issueProc.stdout.text = answers[i][0]
+      app.board.issueProc.stdout.streamFinished()
+      app.board.issueProc.exited(answers[i][1])
+      compare(Object.keys(app.board.issueMap).join(), "i1", "answer " + i)
+    }
     compare(app.projects.loadError, "")
   }
 

@@ -38,6 +38,19 @@ QtObject {
 
   property string graphCursor: ""
 
+  // The nodes last shown, and for which view. A reload keeps the selection; if
+  // its node is gone, the nearest one left takes it. A change of view or of
+  // `showArchived` is not a reload and places its own selection (below).
+  property var _shown: ({ view: "", nodes: [] })
+  onCurrentNodesChanged: {
+    var nodes = graphStore.currentNodes
+    if (nodes.length === 0) return
+    var before = graphStore._shown
+    var view = graphStore.graphView + "|" + graphStore.showArchived
+    graphStore._shown = { view: view, nodes: nodes }
+    if (before.view === view) graphStore.graphCursor = Graph.nearestNode(before.nodes, nodes, graphStore.graphCursor)
+  }
+
   // Where the user left each graph's pan and zoom, by "<project root>|<view>".
   // Remembered for the session, so closing and opening the panel, a reload or a
   // project round trip all find the camera where it was left.

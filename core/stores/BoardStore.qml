@@ -19,6 +19,7 @@ Scope {
   property string backendDir: ""      // <plugin>/core/backend/, set by App
   property bool panelOpen: false      // set by App; opening the panel refetches
   property bool jobRunning: false     // set by App: this project's agent job is running
+  property bool extrasLoading: false  // set by App from ExtrasStore.extrasLoading
   // Whether a database change is worth a refetch: somebody is looking, or a
   // job is counting the cards it creates.
   readonly property bool followsDb: board.panelOpen || board.jobRunning
@@ -31,6 +32,13 @@ Scope {
   property var issueMap: ({})  // id -> {id, title, status}, from Board.indexIssues
   readonly property var statuses: ["todo", "in_progress", "done", "merged", "canceled", "archived"]
   property string selectedCardId: ""
+  // This project's board has been read at least once: an empty board is then
+  // really empty, not still on its way.
+  property bool loaded: false
+  // Fingerprints of the replies on screen ("" when there is none): an equal
+  // reply is not applied again, so it redraws nothing.
+  property string treePrint: ""
+  property string issuePrint: ""
 
   // Archive finished: the milestones the rule offers, the confirm dialog and
   // the one helper run behind it. `archiveCandidates` follows the board and is
@@ -42,8 +50,10 @@ Scope {
   readonly property bool archiveBusy: archiveRunner.busy
   readonly property alias archiveRunner: archiveRunner
 
-  readonly property alias treeProc: treeProc
-  readonly property alias issueProc: issueProc
+  readonly property alias treeRunner: treeRunner
+  readonly property alias issueRunner: issueRunner
+  readonly property var treeProc: treeRunner.current     // the newest read's Process, or null
+  readonly property var issueProc: issueRunner.current
   readonly property alias dbFile: dbFile
   readonly property alias watchTimer: watchTimer
 
@@ -56,16 +66,49 @@ Scope {
   // is refetched on the same triggers, without this store reaching for it.
   signal refetched()
 
+  // What is on screen stays there until the reply is in, a standing error
+  // included; a reply that failed changes nothing but the error.
   function fetchBoard() {
     if (!board.project) return
-    board.errored("")
-    treeProc.workingDirectory = board.project.root_path
-    treeProc.running = false
-    treeProc.running = true
-    issueProc.workingDirectory = board.project.root_path
-    issueProc.running = false
-    issueProc.running = true
+    treeRunner.run([])
+    issueRunner.run([])
     board.refetched()
+  }
+
+  // Another project, or none: the one case where the board starts empty.
+  function reset() {
+    treeRunner.cancel()
+    issueRunner.cancel()
+    board.applyTreeData([])
+    board.applyIssueData([])
+    board.loaded = false
+    board.errored("")
+  }
+
+  function applyTreeReply(text, exitCode) {
+    var print = Qt.md5(text)
+    if (exitCode === 0 && board.loaded && print === board.treePrint) {
+      board.errored("")
+      board.refreshArchiveCandidates()   // the rule also reads the clock
+      return
+    }
+    var roots = exitCode === 0 ? Board.parseList(text) : null
+    if (roots === null) {
+      board.errored("Could not load the board for this project.")
+      return
+    }
+    board.errored("")
+    board.applyTreeData(roots)
+    board.treePrint = print
+  }
+
+  function applyIssueReply(text, exitCode) {
+    var print = Qt.md5(text)
+    if (exitCode !== 0 || print === board.issuePrint) return
+    var issues = Board.parseList(text)
+    if (issues === null) return
+    board.applyIssueData(issues)
+    board.issuePrint = print
   }
 
   // Changes made while nothing followed the database were skipped, so the
@@ -82,6 +125,8 @@ Scope {
   }
 
   function applyTreeData(roots) {
+    board.loaded = true
+    board.treePrint = ""
     board.cardRoots = roots
     var indexed = Board.indexTree(roots)
     board.cardMap = indexed.cardMap
@@ -140,6 +185,7 @@ Scope {
   }
 
   function applyIssueData(issues) {
+    board.issuePrint = ""
     board.issueMap = Board.indexIssues(issues)
   }
 
@@ -234,55 +280,36 @@ Scope {
     objectName: "watchTimer"
     interval: 250
     repeat: false
-    onTriggered: if (board.followsDb) board.fetchBoard()
+    // A read still on its way is let finish first: stopping it for every new
+    // change would, under a steady stream of them, never show anything new.
+    onTriggered: {
+      if (!board.followsDb) return
+      if (treeRunner.busy || issueRunner.busy || board.extrasLoading) watchTimer.restart()
+      else board.fetchBoard()
+    }
   }
 
-  Process {
-    id: treeProc
-    objectName: "treeProc"
-    command: ["unlit", "tree"]
-    stdout: StdioCollector {
-      waitForEnd: true
-      onStreamFinished: {
-        try {
-          var parsed = JSON.parse(text || "{}")
-          board.errored("")
-          board.applyTreeData(parsed.data || [])
-        } catch (e) {
-          board.applyTreeData([])
-          board.errored("Could not load the board for this project.")
-        }
-      }
-    }
-    stderr: StdioCollector { waitForEnd: true }
-    onExited: function(exitCode) {
-      if (exitCode !== 0) {
-        board.applyTreeData([])
-        board.errored("Could not load the board for this project.")
-      }
-    }
+  // The two board reads. Each run is its own process and only the newest one's
+  // reply counts (HelperRunner), so a read that was stopped halfway -- which
+  // ends with no output at all -- can never be taken for an empty board, and a
+  // late one never overwrites newer data or another project's board.
+  HelperRunner {
+    id: treeRunner
+    objectName: "treeRunner"
+    program: ["unlit", "tree"]
+    workingDirectory: board.project ? board.project.root_path : ""
+    guard: board.project ? board.project.root_path : ""
+    onFinished: function(stdout, exitCode) { board.applyTreeReply(stdout, exitCode) }
   }
 
   // Issues are extra: an unlit too old to have them (or any other failure) just
-  // means no issues, never a board error.
-  Process {
-    id: issueProc
-    objectName: "issueProc"
-    command: ["unlit", "issue", "list"]
-    stdout: StdioCollector {
-      waitForEnd: true
-      onStreamFinished: {
-        try {
-          var parsed = JSON.parse(text || "{}")
-          board.applyIssueData(parsed.ok === true && Compat.isArray(parsed.data) ? parsed.data : [])
-        } catch (e) {
-          board.applyIssueData([])
-        }
-      }
-    }
-    stderr: StdioCollector { waitForEnd: true }
-    onExited: function(exitCode) {
-      if (exitCode !== 0) board.applyIssueData([])
-    }
+  // means no new issues, never a board error.
+  HelperRunner {
+    id: issueRunner
+    objectName: "issueRunner"
+    program: ["unlit", "issue", "list"]
+    workingDirectory: board.project ? board.project.root_path : ""
+    guard: board.project ? board.project.root_path : ""
+    onFinished: function(stdout, exitCode) { board.applyIssueReply(stdout, exitCode) }
   }
 }
