@@ -119,7 +119,7 @@ Column {
 
   // A chip's wording, also used by the "No <chip> runs." line.
   function chipLabel(id) {
-    return id === "attention" ? "Needs attention" : id === "live" ? "Live" : id === "parked" ? "Parked"
+    return id === "attention" ? "Needs attention" : id === "live" ? "Live" : id === "parked" ? "Paused"
       : id === "finished" ? "Finished" : "All"
   }
 
@@ -128,13 +128,13 @@ Column {
     return list !== null && typeof list === "object" && typeof list.length === "number" ? list.length : 0
   }
 
-  // A group's counts: the non-zero parts of "<n> live", "<n> parked" and
+  // A group's counts: the non-zero parts of "<n> live", "<n> paused" and
   // "<n> needs attention", in that order, joined by " · "; "" when all are zero.
   function countsText(counts) {
     var c = counts !== null && typeof counts === "object" ? counts : {}
     var parts = []
     if (c.live > 0) parts.push(c.live + " live")
-    if (c.parked > 0) parts.push(c.parked + " parked")
+    if (c.parked > 0) parts.push(c.parked + " paused")
     if (c.attention > 0) parts.push(c.attention + " needs attention")
     return parts.join(" · ")
   }
@@ -351,14 +351,14 @@ Column {
 
   // A row's meta: a dead run's stateText with its age; any other run's
   // non-empty parts of done/total (with subtasks), its current phase (else
-  // "parked" for a parked run) and its age, joined by " · ".
+  // "paused" for a parked run) and its age, joined by " · ".
   function metaText(run, nowMs) {
     var state = Runs.runState(run)
     var age = Runs.runAgeText(run, nowMs)
     if (state === "dead") return screen.stateText(state, age)
     var progress = Runs.runProgress(run)
     var phase = Runs.currentPhase(run)
-    if (phase === "" && state === "parked") phase = "parked"
+    if (phase === "" && state === "parked") phase = "paused"
     var parts = []
     if (progress.total > 0) parts.push(progress.done + "/" + progress.total)
     if (phase !== "") parts.push(phase)

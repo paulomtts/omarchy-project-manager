@@ -243,9 +243,12 @@ TestCase {
     compare(gv.runRollups.m1.total, 2)
     compare(gv.runMarks.m3.state, "none", "an untouched node is passed as none")
     compare(gv.runRinged.length, 0, "milestone nodes carry no pips")
-    var badge = find(find(s, "graphNodem1"), "runBadge")
-    verify(badge && badge.visible, "the milestone node draws the badge")
-    compare(badge.text, "⟳ 1")
+    compare(gv.runStates.m1, "running")
+    compare(gv.runStates.m3, "", "no run, no state")
+    compare(gv.runningIds.join(","), "m1")
+    compare(find(find(s, "graphNodem1"), "runRollupState").text, "running")
+    gv.selectRunning()
+    compare(s.app.graph.graphCursor, "m1", "the keyboard goes on from the first")
     compare(gv.runStale, false)
     s.app.runs.stale = true
     compare(gv.runStale, true, "stale reaches the view")
@@ -314,11 +317,33 @@ TestCase {
     compare(gv.runMarks.m3.state, "running", "a live node keeps its mark")
     compare(find(find(s, "graphNodem1"), "runMark").visible, false)
     compare(find(find(s, "graphNodem2"), "runMark").visible, false)
-    compare(find(find(s, "graphNodem3"), "runMark").visible, true)
+    compare(gv.runStates.m1, undefined)
+    compare(gv.runningIds.join(","), "m3")
     s.app.graph.setGraphView("story")
     wait(100)
     compare(gv.runMarks.s1, undefined, "a canceled story")
     compare(gv.runMarks.s2, undefined, "an archived story")
     compare(gv.runMarks.s3.state, "running")
+  }
+
+  // A run paused with t1 at work in s1; s2 still to come, s3 done by hand since.
+  function test_a_paused_run_colours_its_milestone_and_the_story_it_holds() {
+    var s = make(); if (!s) return
+    s.app.runs.snapshotRunner.cancel()
+    s.app.board.applyTreeData([card("m1", "First", "in_progress", [
+      card("s1", "One", "in_progress", [card("t1", "Sub", "in_progress")]), card("s2", "Two", "todo"), card("s3", "Three", "done")])])
+    s.app.runs.runs = [mkRun("run-a1", "stopped", null, "m1",
+      { stories: [{ card_id: "s1", status: "stopped", subtasks: ["t1"] }, { card_id: "s2", status: "pending", subtasks: [] },
+                  { card_id: "s3", status: "stopped", subtasks: [] }],
+        subtasks: [{ card_id: "t1", status: "stopped", phases: [] }] }, [])]
+    s.navigator.showSection("graph")
+    wait(50)
+    var gv = find(s, "graphView")
+    compare(gv.runStates.m1, "paused")
+    compare(gv.runningIds.length, 0)
+    s.app.graph.setGraphView("story")
+    wait(50)
+    compare(gv.runStates.s1 + "|" + gv.runStates.s2 + "|" + gv.runStates.s3, "paused||")
+    compare(gv.runPaused.join(","), "t1")
   }
 }

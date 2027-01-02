@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import qs.Commons
+import qs.Commons as Cm
 import "../../vendor/canvas" as Local
 import "../../vendor/canvas/positions.js" as Positions
 import "../../core/domain/board.js" as Board
@@ -46,6 +47,80 @@ Item {
   property var runRollups: ({})
   property var runRinged: []
   property bool runStale: false
+  // What unlit does with each node now, by card id: Runs.nodeRunState ("running"
+  // | "paused" | "escalated" | "dead"), absent or "" for a node whose own status
+  // is all there is. It is the node's colour; only a node that needs the user
+  // carries a mark as well. runPaused: the subtask pips a paused run holds.
+  property var runStates: ({})
+  property var runPaused: []
+
+  function nodeState(id) { var s = view._ownValue(view.runStates, id); return typeof s === "string" ? s : "" }
+  function nodeTint(entry) {
+    var s = view.nodeState(entry.id)
+    return s === "running" ? view.theme.running : s === "paused" ? view.theme.paused
+      : s === "escalated" || s === "dead" ? view.theme.urgent
+      : Board.statusColor(entry.status, view.theme.dim)
+  }
+  // The mark of a node that needs the user, also while the rest of its run goes on.
+  function alertOf(id) {
+    var s = view.nodeState(id), rollup = view.runRollupOf(id)
+    if (s === "escalated" || s === "dead") return { state: s, dimmed: false }
+    return s === "running" && rollup !== null && rollup.escalated > 0 ? { state: "escalated", dimmed: false } : null
+  }
+  // A finished run that speaks for a card is drawn dim, unless it still says
+  // something about now; old run data is always dim.
+  function rollupStrength(id) {
+    var mark = view.runMarkOf(id)
+    return view.runStale || (view.nodeState(id) === "" && mark !== null && mark.dimmed === true) ? 0.5 : 1
+  }
+
+  // ---- The running nodes ------------------------------------------------------
+  readonly property var runningIds: (view.nodes || []).map(function(n) { return n.id })
+    .filter(function(id) { return view.nodeState(id) === "running" })
+  // The nodes that pulse for a moment after selectRunning; [] otherwise.
+  property var pulsingIds: []
+  signal runningSelected(var ids)
+
+  // Selects every node unlit works on now, brings them into view and lets them
+  // pulse for a moment. The selection stays; with none running nothing changes.
+  function selectRunning() {
+    var ids = view.runningIds
+    if (ids.length === 0) return
+    view.focusedIds = ids
+    view.showNodes(ids)
+    view.pulsingIds = ids
+    pulseEnd.restart()
+    view.runningSelected(ids)
+  }
+
+  // Moves the camera only when one of them is not wholly on screen or the
+  // picture is too small to read, as a whole story graph often is. It zooms in
+  // only for the latter, and to no more than a comfortable size.
+  readonly property real _readableZoom: 0.5
+  function showNodes(ids) {
+    var rect = null, hidden = false
+    Graph.placedNodes(view.nodes, view.livePositions).forEach(function(n) {
+      if (ids.indexOf(n.id) < 0 || !isFinite(n.x) || !isFinite(n.y)) return
+      var x = n.x * canvas.zoom + canvas.panX, y = n.y * canvas.zoom + canvas.panY
+      if (x < 0 || y < 0 || x + n.w * canvas.zoom > canvas.width || y + n.h * canvas.zoom > canvas.height) hidden = true
+      var right = rect === null ? n.x + n.w : Math.max(rect.x + rect.w, n.x + n.w)
+      var bottom = rect === null ? n.y + n.h : Math.max(rect.y + rect.h, n.y + n.h)
+      var left = rect === null ? n.x : Math.min(rect.x, n.x), top = rect === null ? n.y : Math.min(rect.y, n.y)
+      rect = { x: left, y: top, w: right - left, h: bottom - top }
+    })
+    var small = canvas.zoom < view._readableZoom
+    if (rect === null || !(hidden || small)) return
+    var zoom = small ? 1 : canvas.zoom
+    canvas.fitBounds(rect)
+    if (canvas.zoom <= zoom) return
+    canvas.zoom = zoom
+    canvas.panX = canvas.width / 2 - (rect.x + rect.w / 2) * zoom
+    canvas.panY = canvas.height / 2 - (rect.y + rect.h / 2) * zoom
+  }
+
+  Timer { id: pulseEnd; objectName: "graphPulseEnd"; interval: 4800; onTriggered: view.pulsingIds = [] }
+  // Three swings of the panel's one fade; still, for a user who wants no motion.
+  UI.Pulse { id: runningPulse; running: view.visible && view.pulsingIds.length > 0 && Style.reduceMotion !== true }
 
   function _ownValue(map, id) {
     return map !== null && map !== undefined && typeof map === "object" && !Compat.isArray(map)
@@ -69,17 +144,28 @@ Item {
   // everything else. Clicking it again, or the empty canvas, ends it. It is a
   // way of looking, not an arrangement: nothing saves it, and it ends with its
   // node, the view or the project. An ordinary reload keeps it.
-  property string focusedId: ""
+  // The button that selects the running nodes focuses several at once: what is
+  // in any of their branches stays.
+  property var focusedIds: []
+  readonly property string focusedId: view.focusedIds.length === 1 ? view.focusedIds[0] : ""
+  function isFocused(id) { return view.focusedIds.indexOf(id) >= 0 }
   readonly property real fadedStrength: 0.2
-  readonly property var branch: view.focusedId === "" ? null : Graph.branchOf(view.edges, view.focusedId)
+  readonly property var branch: Graph.branchesOf(view.edges, view.focusedIds)
   readonly property var groupBranch: view.branch === null ? null
     : Graph.groupBranchOf(view.nodes, view.edges, view.groupEdges, view.branch)
 
   function clickNode(id) {
-    view.focusedId = view.focusedId === id ? "" : id
+    view.focusedIds = view.focusedId === id ? [] : [id]
+    view.pulsingIds = []
     view.nodeClicked(id)
   }
-  function clearFocus() { view.focusedId = "" }
+  // True when there was a focus to end.
+  function clearFocus() {
+    var had = view.focusedIds.length > 0
+    view.focusedIds = []
+    view.pulsingIds = []
+    return had
+  }
 
   function nodeStrength(id) { return Graph.inBranch(view.branch, "nodes", id) ? 1 : view.fadedStrength }
   function groupStrength(id) { return Graph.inBranch(view.groupBranch, "nodes", id) ? 1 : view.fadedStrength }
@@ -91,7 +177,9 @@ Item {
 
   onModeChanged: view.clearFocus()
   onNodesChanged: {
-    if (!(view.nodes || []).some(function(node) { return node.id === view.focusedId })) view.clearFocus()
+    var left = view.focusedIds.filter(function(id) { return (view.nodes || []).some(function(node) { return node.id === id }) })
+    if (left.length === 0) view.clearFocus()
+    else if (left.length < view.focusedIds.length) view.focusedIds = left
   }
 
   function centerOn(id) { canvas.centerOn(id) }
@@ -691,6 +779,24 @@ Item {
 
   Local.CanvasControls { canvas: controlsTarget; showCulling: false }
 
+  // Lower left, across from the zoom buttons and as tall as they are.
+  UI.ActionButton {
+    objectName: "graphRunningButton"
+    theme: view.theme
+    z: 1
+    anchors.left: parent.left
+    anchors.bottom: parent.bottom
+    anchors.margins: Style.space(8)
+    height: Style.space(32)
+    // Solid: an edge that runs under it must not cut through the words.
+    background: Cm.Color.background
+    visible: view.nodes.length > 0
+    enabled: view.runningIds.length > 0
+    text: enabled ? view.runningIds.length + " running" : "None running"
+    tooltipText: "Select the running nodes (r)"
+    onClicked: view.selectRunning()
+  }
+
   UI.ThemedText {
     objectName: "graphEmpty"
     variant: "dim"
@@ -711,6 +817,22 @@ Item {
     value: strength
   }
 
+  // Around a node that pulses, in the running colour.
+  component RunningGlow: Rectangle {
+    property string nodeId: ""
+    readonly property bool on: nodeId !== "" && view.pulsingIds.indexOf(nodeId) >= 0
+    objectName: "graphGlow"
+    z: -1
+    anchors.fill: parent
+    anchors.margins: -5
+    radius: 13
+    visible: on
+    color: Qt.alpha(view.theme.running, 0.18)
+    border.width: 3
+    border.color: view.theme.running
+    opacity: runningPulse.level
+  }
+
   Component {
     id: milestoneDelegate
 
@@ -719,15 +841,17 @@ Item {
       // The canvas's Loader clears modelData while it tears a node down.
       readonly property var entry: modelData ? modelData : ({ id: "", title: "", status: "", done: 0, total: 0, openIssues: 0 })
       readonly property bool current: entry.id !== "" && view.cursorId === entry.id
-      readonly property color tint: Board.statusColor(entry.status, view.theme.dim)
+      readonly property color tint: view.nodeTint(entry)
+      readonly property bool marked: current || view.isFocused(entry.id)
       objectName: "graphNode" + entry.id
+      RunningGlow { nodeId: node.entry.id }
       BranchFade { delegate: node; strength: view.nodeStrength(node.entry.id) }
       implicitWidth: Graph.GRAPH_NODE_W
       implicitHeight: Graph.GRAPH_NODE_H
       radius: 8
-      color: Qt.alpha(view.theme.foreground, current ? 0.14 : 0.06)
-      border.width: current ? 2 : 1
-      border.color: current ? view.theme.foreground : Qt.alpha(view.theme.foreground, 0.25)
+      color: Qt.alpha(view.theme.foreground, marked ? 0.14 : 0.06)
+      border.width: marked ? 2 : 1
+      border.color: marked ? view.theme.foreground : Qt.alpha(view.theme.foreground, 0.25)
 
       Rectangle {
         width: 5
@@ -780,8 +904,7 @@ Item {
             anchors.right: nodeEye.left
             anchors.rightMargin: 4
             anchors.verticalCenter: parent.verticalCenter
-            runState: view.runMarkOf(node.entry.id)
-            rollup: view.runRollupOf(node.entry.id)
+            runState: view.alertOf(node.entry.id)
             stale: view.runStale
             active: view.visible
           }
@@ -820,7 +943,9 @@ Item {
         UI.RunRollupBar {
           theme: view.theme
           rollup: view.runRollupOf(node.entry.id)
-          opacity: nodeRunMark.dimmed ? 0.5 : 1
+          words: true
+          state: view.nodeState(node.entry.id)
+          opacity: view.rollupStrength(node.entry.id)
         }
       }
     }
@@ -836,15 +961,17 @@ Item {
       readonly property var entry: modelData ? modelData
         : ({ id: "", title: "", status: "", openIssues: 0, pips: [], morePips: 0 })
       readonly property bool current: entry.id !== "" && view.cursorId === entry.id
-      readonly property color tint: Board.statusColor(entry.status, view.theme.dim)
+      readonly property color tint: view.nodeTint(entry)
+      readonly property bool marked: current || view.isFocused(entry.id)
       objectName: "graphNode" + entry.id
+      RunningGlow { nodeId: storyNode.entry.id }
       BranchFade { delegate: storyNode; strength: view.nodeStrength(storyNode.entry.id) }
       implicitWidth: Graph.STORY_NODE_W
       implicitHeight: Graph.STORY_NODE_H
       radius: 8
-      color: Qt.alpha(view.theme.foreground, current ? 0.14 : 0.06)
-      border.width: current ? 2 : 1
-      border.color: current ? view.theme.foreground : Qt.alpha(view.theme.foreground, 0.25)
+      color: Qt.alpha(view.theme.foreground, marked ? 0.14 : 0.06)
+      border.width: marked ? 2 : 1
+      border.color: marked ? view.theme.foreground : Qt.alpha(view.theme.foreground, 0.25)
 
       Rectangle {
         width: 5
@@ -897,8 +1024,7 @@ Item {
             anchors.right: storyEye.left
             anchors.rightMargin: 4
             anchors.verticalCenter: parent.verticalCenter
-            runState: view.runMarkOf(storyNode.entry.id)
-            rollup: view.runRollupOf(storyNode.entry.id)
+            runState: view.alertOf(storyNode.entry.id)
             stale: view.runStale
             active: view.visible
           }
@@ -918,6 +1044,7 @@ Item {
             more: storyNode.entry.morePips || 0
             // The subtasks an unlit run is working on right now.
             ringedIds: view.runRinged
+            pausedIds: view.runPaused
             // The section hides the whole view; a delegate inside the canvas is
             // not always told, so the verdict is handed down explicitly and the
             // pulse never runs for a graph nobody is looking at.
@@ -941,7 +1068,9 @@ Item {
         UI.RunRollupBar {
           theme: view.theme
           rollup: view.runRollupOf(storyNode.entry.id)
-          opacity: storyRunMark.dimmed ? 0.5 : 1
+          words: true
+          state: view.nodeState(storyNode.entry.id)
+          opacity: view.rollupStrength(storyNode.entry.id)
         }
       }
     }

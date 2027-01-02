@@ -43,9 +43,9 @@ QtObject {
   // refuses, so that Escape does nothing at all. The Close dialog closes
   // (closeKeep) right before the cancel confirmation, matching Panel's focus
   // order; the Resume dialog after the cancel confirmation and before the
-  // toasts.
+  // toasts. On the Graph a focus or a selection ends before the panel closes.
   function closeRequested() {
-    keys.app.deleter.deleteTarget ? keys.app.deleter.cancelDelete() : keys.app.board.archiveOpen ? keys.app.board.cancelArchive() : keys.app.memories.memoryDeleteOpen ? keys.app.memories.cancelMemoryDelete() : keys.app.memories.newMemoryOpen ? keys.app.memories.cancelNewMemory() : keys.app.milestones.dialogOpen ? keys.app.milestones.cancelDialog() : (keys.app.runDispatch.dispatchState !== "idle" || keys.app.runDispatch.dispatchStep !== "") ? keys.app.runDispatch.closeDispatch() : keys.app.runControl.closeOpen ? keys.app.runControl.closeKeep() : keys.app.runControl.cancelOpen ? keys.app.runControl.closeCancel() : keys.app.runControl.resumeRunId !== "" ? keys.app.runControl.resumeClose() : keys.app.runAlerts.toasts.length > 0 ? keys.app.runAlerts.dismissAllToasts() : (keys.app.nav.dropdownOpen ? keys.navigator.closeDropdown() : ((keys.app.nav.viewMode === "entry" || keys.app.nav.viewMode === "memory" || keys.app.nav.viewMode === "issue" || keys.app.nav.viewMode === "run") ? keys.navigator.goBack() : keys.actions.close()))
+    keys.app.deleter.deleteTarget ? keys.app.deleter.cancelDelete() : keys.app.board.archiveOpen ? keys.app.board.cancelArchive() : keys.app.memories.memoryDeleteOpen ? keys.app.memories.cancelMemoryDelete() : keys.app.memories.newMemoryOpen ? keys.app.memories.cancelNewMemory() : keys.app.milestones.dialogOpen ? keys.app.milestones.cancelDialog() : (keys.app.runDispatch.dispatchState !== "idle" || keys.app.runDispatch.dispatchStep !== "") ? keys.app.runDispatch.closeDispatch() : keys.app.runControl.closeOpen ? keys.app.runControl.closeKeep() : keys.app.runControl.cancelOpen ? keys.app.runControl.closeCancel() : keys.app.runControl.resumeRunId !== "" ? keys.app.runControl.resumeClose() : keys.app.runAlerts.toasts.length > 0 ? keys.app.runAlerts.dismissAllToasts() : (keys.app.nav.dropdownOpen ? keys.navigator.closeDropdown() : ((keys.app.nav.viewMode === "entry" || keys.app.nav.viewMode === "memory" || keys.app.nav.viewMode === "issue" || keys.app.nav.viewMode === "run") ? keys.navigator.goBack() : (keys.app.nav.viewMode === "graph" && keys.actions.clearGraphFocus && keys.actions.clearGraphFocus()) ? undefined : keys.actions.close()))
   }
 
   // A modal is open: the global shortcuts, the run keys and d do nothing under
@@ -123,6 +123,15 @@ QtObject {
     if (keys.app.nav.viewMode !== "run" || keys.modalOpen() || keys.app.nav.dropdownOpen) return false
     if (event.key === Qt.Key_I) keys.app.runs.toggleDetails()
     else keys.app.runs.toggleDetailTab()
+    return true
+  }
+
+  // r with no modifier at all selects the running nodes on the Graph, as its
+  // button does; with none running it does nothing.
+  function handleGraphKey(event) {
+    if (event.modifiers !== Qt.NoModifier || event.key !== Qt.Key_R) return false
+    if (keys.app.nav.viewMode !== "graph" || keys.modalOpen() || keys.app.nav.dropdownOpen) return false
+    keys.actions.selectRunning()
     return true
   }
 

@@ -1614,7 +1614,7 @@ TestCase {
     compare(H.find(s.screen, "runProgressText").text, "2 of 4 cards done")
     compare(H.find(s.screen, "runClockText").text, "1 h 00 min so far, about 40 min left")
     verify(Qt.colorEqual(H.find(s.screen, "runProgress0").color, s.screen.theme.accent))
-    verify(Qt.colorEqual(H.find(s.screen, "runProgress2").color, s.screen.theme.levelStory))
+    verify(Qt.colorEqual(H.find(s.screen, "runProgress2").color, s.screen.theme.running))
     compare(H.find(s.screen, "runNowTitle0").text, "Now: Shelved")
     compare(H.find(s.screen, "runNowRight0").text, "testing, 5 min")
     compare(H.find(s.screen, "runNowOutput0").text, "12 passed in 3s")

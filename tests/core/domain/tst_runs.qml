@@ -7110,4 +7110,39 @@ TestCase {
     compare(JSON.stringify(Runs.mergedPrefixes(["x"], { m1: "a" })), JSON.stringify({ m1: "a" }), "an array merges from nothing")
     compare(JSON.stringify(Runs.mergedPrefixes(null, { m1: "a" })), JSON.stringify({ m1: "a" }))
   }
+
+  // ---- nodeRunState: what a run does to a card, as a colour
+
+  function nodeRun(status, live, storyStatus, cardStatus) {
+    return { id: "r1", milestone_id: "M", status: status, started_at: "2026-10-08T10:00:00Z", lease: live ? { live: true } : null, rows: [],
+             tree: { stories: [{ card_id: "S", status: storyStatus, subtasks: ["T"] }, { card_id: "S2", status: "pending", subtasks: ["T2"] }],
+                     subtasks: [{ card_id: "T", status: cardStatus, story_id: "S" }, { card_id: "T2", status: "pending", story_id: "S2" }] } }
+  }
+  function test_node_run_state_data() {
+    return [
+      { tag: "running", r: nodeRun("started", true, "started", "started"), want: "running,running,running,," },
+      { tag: "between two cards", r: nodeRun("started", true, "started", "done"), want: "running,running,,," },
+      { tag: "a card needs the user, the run goes on", r: nodeRun("started", true, "escalated", "escalated"), want: "running,escalated,escalated,," },
+      { tag: "paused", r: nodeRun("stopped", false, "stopped", "stopped"), want: "paused,paused,paused,," },
+      { tag: "escalated", r: nodeRun("escalated", false, "escalated", "escalated"), want: "escalated,escalated,escalated,," },
+      { tag: "a lane an escalated run held back is not paused", r: nodeRun("escalated", false, "stopped", "stopped"), want: "escalated,,,," },
+      { tag: "a cancelled run's stopped card is not paused", r: nodeRun("canceled", false, "stopped", "stopped"), want: ",,,," },
+      { tag: "its process died", r: nodeRun("started", false, "started", "started"), want: "dead,dead,dead,," },
+      { tag: "done", r: nodeRun("done", false, "done", "done"), want: ",,,," }]
+  }
+  function test_node_run_state(d) {
+    compare(["M", "S", "T", "S2", "T2"].map(function(id) { return Runs.nodeRunState([d.r], id) }).join(","), d.want)
+    compare(Runs.nodeRunState([d.r], "other"), "")
+  }
+  function test_a_newer_run_ends_an_older_pause() {
+    var old = nodeRun("stopped", false, "stopped", "stopped"), fresh = nodeRun("done", false, "done", "done")
+    fresh.id = "r2"; fresh.started_at = "2026-10-09T10:00:00Z"
+    compare(Runs.nodeRunState([fresh, old], "M"), "")
+    compare(Runs.nodeRunState(null, "M"), "")
+  }
+  function test_a_search_for_paused_finds_parked_runs() {
+    var held = nodeRun("stopped", false, "stopped", "stopped"), live = nodeRun("started", true, "started", "started")
+    compare(Runs.searchRuns([held, live], "paused", {}).length, 1)
+    compare(Runs.searchRuns([held, live], "parked", {}).length, 1)
+  }
 }

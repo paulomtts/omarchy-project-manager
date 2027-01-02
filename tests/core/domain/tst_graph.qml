@@ -646,4 +646,14 @@ TestCase {
     compare(ids(groups.nodes), "m1,m2")
     compare(ids(groups.edges), "m1>m2")
   }
+
+  function test_several_branches_are_one() {
+    var edges = links(["a>b", "a>c", "b>d", "x>y"])
+    var both = Graph.branchesOf(edges, ["b", "y"])
+    compare(ids(both.nodes), "a,b,d,x,y")
+    compare(ids(both.edges), "a>b,b>d,x>y")
+    compare(Graph.branchesOf(edges, []), null, "none selected holds everything")
+    compare(Graph.branchesOf(edges, null), null)
+    compare(ids(Graph.branchesOf(edges, ["b"]).nodes), ids(Graph.branchOf(edges, "b").nodes))
+  }
 }

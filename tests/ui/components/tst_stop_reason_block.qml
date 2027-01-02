@@ -98,12 +98,12 @@ TestCase {
     compare(head.text, RG.glyphOf("parked") + " Paused at a phase boundary")
     verify(Qt.colorEqual(head.color, b.theme.foreground), "parked is not urgent")
     compare(part(b, "stopParked").visible, true)
-    compare(part(b, "stopParked").text, "Parked: #6c1e09aa, #9f02b7d1")
+    compare(part(b, "stopParked").text, "Paused cards: #6c1e09aa, #9f02b7d1")
     compare(part(b, "stopDetail").visible, false)
     var odd = Runs.stopReport(stoppedRun("stopped", []))
     odd.parked = [5, null, "", "abc"]
     b.report = odd
-    compare(part(b, "stopParked").text, "Parked: #abc", "only non-empty string ids are listed")
+    compare(part(b, "stopParked").text, "Paused cards: #abc", "only non-empty string ids are listed")
   }
 
   // 4
@@ -124,7 +124,7 @@ TestCase {
     var b = make({ report: report })
     compare(part(b, "stopHeadline").text, RG.glyphOf("cancelled") + " " + report.headline)
     verify(Qt.colorEqual(part(b, "stopHeadline").color, b.theme.foreground))
-    compare(part(b, "stopParked").text, "Parked: #6c1e09aa")
+    compare(part(b, "stopParked").text, "Paused cards: #6c1e09aa")
     b.report = Runs.stopReport(stoppedRun("canceled", []))
     compare(part(b, "stopHeadline").text, RG.glyphOf("cancelled") + " " + report.headline, "canceled too")
     compare(part(b, "stopParked").visible, false)
