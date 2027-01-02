@@ -753,9 +753,9 @@ TestCase {
   function test_the_finished_rows_sit_under_the_status_chips_and_above_the_list() {
     var s = make([run("run-x-live0001", "started", true, {})]); if (!s) return
     s.runs.toggleRunFilter("finished")
-    wait(20)
-    verify(topOf(s, "runChips") < topOf(s, "runStateChips"), "under the status chips")
-    verify(topOf(s, "runStateChips") < topOf(s, "runAgeChips"), "the state row first")
+    // The rows are laid out a moment later, and later still on a busy machine.
+    tryVerify(function() { return topOf(s, "runChips") < topOf(s, "runStateChips") }, 5000, "under the status chips")
+    tryVerify(function() { return topOf(s, "runStateChips") < topOf(s, "runAgeChips") }, 5000, "the state row first")
     verify(topOf(s, "runAgeChips") < topOf(s, "runsMessage"), "above the status line")
     s.runs.toggleRunFilter("all")
     wait(20)
