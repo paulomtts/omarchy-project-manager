@@ -17,8 +17,8 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import memory_lib as lib  # noqa: E402
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import memory_lib as lib  # noqa: E402
 from common.json_line import emit  # noqa: E402
 from common.safe_paths import inside  # noqa: E402
 
@@ -44,12 +44,7 @@ def main(argv):
         index = lib.index_targets(lib.read_head(index_path, 1024 * 1024))
 
     notes = []
-    for name in sorted(os.listdir(memory_dir)):
-        if not name.endswith(".md") or name == lib.MEMORY_INDEX:
-            continue
-        real = os.path.realpath(os.path.join(memory_dir, name))
-        if not (os.path.isfile(real) and inside(memory_real, real)):
-            continue
+    for name, real in lib.note_paths(memory_dir).items():
         front = lib.frontmatter_of(lib.read_head(real))
         title, hook = index.get(name, ("", ""))
         notes.append({

@@ -74,6 +74,13 @@ manifest's `barWidget` entry point and `core/stores/RunAlertsService.qml` its
   Each fetch is its own `Process`, and the one it replaces is destroyed (at once
   if it has exited, else by its exit handler), so only the newest export is held.
 - `MemoriesStore.qml` listing, type filter, open/edit/create/delete a note.
+- `TidyStore.qml` Tidy up: the start dialog (`info`, from `tidy-run.py --describe`),
+  the one reading (`reader`, a plain `Process` because it reports tokens line by line;
+  it goes on through a project switch and shows only in its own project), and the list
+  with its decisions. The list is a file the helpers keep, so this store only shows it:
+  `operator` runs `tidy-op.py`'s load / write / restore / forget and `saver` its decide,
+  after every decision. `stage` is "" | "list" | "end"; `goOn` goes from the end page
+  back to what is still undecided. App refetches the notes on `notesChanged`.
 - `MilestoneStore.qml` the New-milestone dialog and the one agent job
   (`idle -> running -> done|failed`): two `HelperRunner`s, both
   `run-setup-milestone.py` -- the run itself, and `--describe`, which the
@@ -148,7 +155,7 @@ in it the row is exactly as tall as before),
 `TailScroll` (a bounded, self-scrolling list of `model` rows drawn by `rowDelegate`, capped at `maxHeight`: while at its bottom (`following`, read-only) it follows new content; scrolled up it keeps its position and shows **Jump ↓**, which returns it to the bottom (also `jump()`); a wheel at its ends reaches the enclosing Flickable; `listName` / `jumpName` name the inner list and the Jump button; with no rows it is hidden and takes no room), `TextAreaBox`,
 `NewMemoryDialog`, `NewMilestoneDialog` (the from-spec modal),
 `ArchiveFinishedDialog` (the confirm list behind the Board toolbar's
-**Archive finished (N)** button), `MilestoneJobIndicator` (the toolbar strip while a milestone job runs, and its
+**Archive finished (N)** button), `TidyStartDialog`, `TidyStrip`, `TidyProposal` and `TidyFooter` (Tidy up, with `TidyScreen`) on `SoftBox` (the quiet rounded box), `MilestoneJobIndicator` (the toolbar strip while a milestone job runs, and its
 result), `ViewCardButton` (the eye on a graph node: emits `clicked`, and swallows a drag that starts on it so neither the node nor the canvas moves), `StatusPips` (one status circle per subtask on a story node, the
 overflow as a `+N`; its single pulse animation runs only while the row is
 visible AND holds an in-progress pip, so an idle graph animates nothing; `ringedIds` rings, with the pip's own border, the subtasks an unlit run is working on now -- `GraphScreen` picks each pip whose winning run is running and whose own unlit row is in the running bucket, and `GraphView` hands the list down),
@@ -198,7 +205,21 @@ badges the New-milestone dialog shows, and `stripFrontmatter`).
 
 Python: `core/backend/common`
 (`json_line`, `safe_paths`, `atomic_write`, `frontmatter`, and `am_runs`, the
-unlit calls and snapshot shared by the run helpers).
+unlit calls and snapshot shared by the run helpers, and `agent_process`, the time
+limits and the process-group stop shared by the helpers that run an AI).
+`core/backend/memories/` holds the notes' helpers. Tidy up is five of its files:
+`tidy_agents.py` (the AIs, each a `TidyAdapter`: `name`, `label`, `read_only`, `tools`,
+`available()`, `build_command(prompt, request_dir, schema)`, `read_line(line)`; a new AI
+is one more class in `ADAPTERS`, and one that its command cannot hold to reading is not
+offered), `tidy-run.py` (copies the notes and the board to a private folder, fingerprints
+each note, starts the AI, ends it if it says it was given any other tool, and keeps the
+checked list), `tidy.md` (what the AI is asked), `tidy_lib.py` (pure: which proposals are
+usable, what they do to notes, links and `MEMORY.md`, and the check afterwards) and
+`tidy-op.py` with `tidy_state.py` (decide, write with a backup, put back; the list is
+`${XDG_STATE_HOME:-~/.local/state}/omarchy-project-manager/tidy/<project>.json`, `0600`).
+The AI's output is never logged, for it is the owner's notes.
+`tests/contract/test_tidy_claude.py` starts the real `claude` with the real command
+against a pretend model that asks for every tool that writes.
 `core/backend/milestones/` is the New-milestone backend:
 `setup-milestone.md` (the prompt the agent is given),
 `agents.py` (one adapter per coding agent: the exact argv, whether the run can

@@ -110,6 +110,19 @@ until it is next saved, and existing snapshots and backups are left in their
   note and `MEMORY.md` to `~/.cache/omarchy-project-manager/memory-backups/`, replaces files
   atomically, and keeps the note's `- [Title](file.md) - hook` line in
   `MEMORY.md` in sync (name and description come from the note's frontmatter).
+  **Tidy up** lets an AI read all the notes, the project's files and its board,
+  and propose what to do: **merge** several notes, **correct** or **shorten** one,
+  **remove** one, or answer a question only you can settle. Each proposal shows the
+  text now and after, and the proof. Nothing is written until you accept proposals
+  (one by one, or all; `a` accepts and `s` skips the highlighted one) and press
+  **Write**; a question is never part of "all", and your answer goes into the note
+  with its date. A note that changed since the AI read it is left alone. The old notes
+  are copied to the same backup folder first, `MEMORY.md` and the links between notes
+  are kept right, and **Put the old notes back** undoes it all (refused when one of
+  those notes changed since). The AI cannot write: Claude is started with only its
+  reading tools, in the project and a private copy of the notes. The notes do go to
+  the AI's maker, as in any Claude Code session. What a run costs is shown once there
+  was one: the numbers of your last run, never a guess.
   A project that was renamed since Claude Code stored its memory will show none,
   because Claude Code keys memory by path; nothing is lost on disk.
 - **New milestone** - in the Board list, **＋ New milestone** opens a modal that

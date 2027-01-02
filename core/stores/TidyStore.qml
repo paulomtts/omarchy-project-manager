@@ -1,0 +1,274 @@
+import QtQml
+import Quickshell
+import Quickshell.Io
+import "../domain/tidy.js" as Tidy
+
+// Tidy up: an AI reads the project's memory notes and leaves a list of
+// proposals (tidy-run.py); the owner decides, and only then are notes written
+// (tidy-op.py). The list lives on disk, so closing the panel, or the shell
+// starting again, loses neither it nor what was decided. One reading at a time
+// per shell; it goes on when the user opens another project, and only its own
+// project shows it. Which AI does it is the helpers' business: this store and
+// the screen know it by the name they are told.
+Scope {
+  id: store
+
+  property string backendDir: ""      // <plugin>/core/backend/
+  property var project: null          // set by App from ProjectStore.selectedProject
+  readonly property string root: store.project ? store.project.root_path : ""
+
+  // The start dialog
+  property bool startOpen: false
+  property var info: null             // the last --describe answer
+  readonly property bool checking: describer.busy
+  readonly property string refusal: Tidy.startRefusal(store.info)
+  readonly property bool canStart: store.startOpen && store.info !== null && !store.checking
+    && store.refusal === "" && !store.running
+
+  // The reading
+  property bool running: false
+  property string runRoot: ""
+  property string runLabel: ""
+  property real startedAt: 0          // ms since the epoch
+  property int tokens: 0
+  property var runLast: null          // the numbers of the reading before this one
+  property string runError: ""
+  property var reader: null
+  readonly property bool runVisible: store.running && store.runRoot === store.root
+  readonly property string runErrorHere: store.runRoot === store.root ? store.runError : ""
+
+  // The list
+  property var list: null             // null: this project has none
+  property var decisions: ({})
+  property var opened: ({})           // proposal id -> true while its card is open
+  property var picked: ({})           // question id -> the option being looked at (-1: own words)
+  property var ownWords: ({})         // question id -> what the owner typed
+  property string kind: ""            // the chip; "" for all
+  property string error: ""
+  property bool reallyForget: false   // "Throw the list away" was pressed once
+  property string op: ""
+  readonly property bool busy: operator.busy && store.op !== "load"
+  readonly property var all: store.list ? store.list.proposals : []
+  readonly property var proposals: Tidy.ofKind(store.all, store.kind)
+  readonly property var tally: Tidy.tally(store.all, store.decisions)
+  readonly property string stage: !store.list ? "" : store.list.stage === "end" && !store.goOn ? "end" : "list"
+  property bool goOn: false           // from the end page back to what is still open
+
+  readonly property alias describer: describer
+  readonly property alias operator: operator
+  readonly property alias saver: saver
+
+  // Notes were written or put back: the listing is another one now.
+  signal notesChanged()
+  // The list is gone: the page has nothing to show.
+  signal closed()
+  signal focusRequested()
+
+  onRootChanged: store.reset()
+
+  function reset() {
+    describer.cancel()
+    operator.cancel()
+    store.startOpen = false
+    store.info = null
+    store.show(null)
+    store.error = ""
+  }
+
+  // ---- start and stop
+
+  function openStart() {
+    if (store.root === "" || store.running || store.startOpen) return
+    store.startOpen = true
+    store.info = null
+    describer.run(["--describe", store.root])
+    store.focusRequested()
+  }
+  function cancelStart() {
+    store.startOpen = false
+    store.focusRequested()
+  }
+  function start() {
+    if (!store.canStart) return
+    store.startOpen = false
+    store.running = true
+    store.runRoot = store.root
+    store.runLabel = store.info.label
+    store.runLast = store.info.last
+    store.startedAt = Date.now()
+    store.tokens = 0
+    store.runError = ""
+    var p = readerC.createObject(store, {})
+    p.command = ["python3", store.backendDir + "memories/tidy-run.py", store.root]
+    store.reader = p
+    p.running = true
+    store.focusRequested()
+  }
+  // Ends the reading here and now; its helper ends the AI and all it started.
+  function stop() {
+    if (!store.running) return
+    var p = store.reader
+    store.reader = null
+    store.running = false
+    store.runError = "Stopped. Nothing was changed."
+    p.running = false
+  }
+  function readLine(p, line) {
+    if (p !== store.reader) return
+    var said = Tidy.parseRunLine(line)
+    if (said === null) return
+    if (said.ended) p.last = said
+    else store.tokens = said.tokens
+  }
+  function readerExited(p) {
+    if (p !== store.reader) return
+    store.reader = null
+    store.running = false
+    store.runError = p.last === null ? "The reading ended without an answer." : p.last.error
+    // Also after a failure: the panel of another monitor may have left a list.
+    if (store.runRoot === store.root) store.fetch()
+  }
+
+  // ---- the list
+
+  function run(op, args) {
+    store.op = op
+    store.error = ""
+    operator.run([op, store.root].concat(args || []))
+  }
+  function fetch() {
+    if (store.root !== "" && !store.busy) store.run("load")
+  }
+  function show(list) {
+    var same = store.list !== null && list !== null && store.list.stage === list.stage
+    store.list = list
+    store.decisions = list !== null ? list.decisions || {} : {}
+    store.reallyForget = false
+    if (same) return
+    // A new list opens its questions: nothing else can answer them.
+    var open = {}
+    if (list !== null) list.proposals.forEach(function(p) { if (p.kind === "ask") open[p.id] = true })
+    store.opened = open
+    store.picked = {}
+    store.ownWords = {}
+    store.kind = ""
+    store.goOn = false
+  }
+  function applyOp(text, exitCode) {
+    var result = Tidy.parseList(text, exitCode)
+    if (!result.ok) { store.error = result.error; return }
+    if (store.op !== "load") store.goOn = false
+    // A decision made while this was on its way is newer than what it read.
+    else if (saver.busy && result.list !== null) result.list.decisions = store.decisions
+    store.show(result.list)
+    if (store.op === "write" || store.op === "restore") store.notesChanged()
+    if (result.list === null && store.op !== "load") store.closed()
+  }
+
+  function byId(id) {
+    for (var i = 0; i < store.all.length; i++) if (store.all[i].id === id) return store.all[i]
+    return null
+  }
+  function stateOf(p) { return Tidy.stateOf(p, store.decisions) }
+  function toggle(id) {
+    var next = Object.assign({}, store.opened)
+    next[id] = !next[id]
+    store.opened = next
+  }
+  function toggleKind(id) { store.kind = store.kind === id ? "" : id }
+
+  function decide(next) {
+    if (store.busy) return
+    store.decisions = next
+    store.reallyForget = false
+    saver.run(["decide", store.root, JSON.stringify(next)])
+  }
+  function decideOne(id, decision) {
+    var p = store.byId(id)
+    if (p === null || p.outOfDate) return
+    var next = Object.assign({}, store.decisions)
+    if (decision === null) delete next[id]
+    else next[id] = decision
+    store.decide(next)
+  }
+  function accept(id) {
+    var p = store.byId(id)
+    if (p !== null && p.kind !== "ask") store.decideOne(id, { "do": "accept" })
+  }
+  function skip(id) { store.decideOne(id, { "do": "skip" }) }
+  function undecide(id) { store.decideOne(id, null) }
+  function acceptAll() { store.decide(Tidy.acceptAll(store.all, store.decisions)) }
+
+  function pickedOf(p) { return store.picked[p.id] !== undefined ? store.picked[p.id] : p.suggested >= 0 ? p.suggested : -2 }
+  function pick(id, at) {
+    var next = Object.assign({}, store.picked)
+    next[id] = at
+    store.picked = next
+  }
+  function setOwnWords(id, text) {
+    var next = Object.assign({}, store.ownWords)
+    next[id] = text
+    store.ownWords = next
+  }
+  // The sentence this answer puts into the note; "" while there is no answer.
+  function answerLine(p) {
+    var at = store.pickedOf(p)
+    var words = at >= 0 && p.options[at] ? p.options[at].label : at === -1 ? String(store.ownWords[p.id] || "").trim() : ""
+    return words === "" ? "" : Tidy.decisionLine(p.title, words, new Date())
+  }
+  function answer(id) {
+    var p = store.byId(id)
+    if (p === null || p.kind !== "ask") return
+    var line = store.answerLine(p)
+    if (line !== "") store.decideOne(id, { "do": "answer", "option": store.pickedOf(p), "line": line })
+  }
+
+  function write() {
+    if (store.busy || store.tally.yes === 0) return
+    saver.cancel()   // the decisions go along; an older save must not come after
+    store.run("write", [JSON.stringify(store.decisions)])
+  }
+  function restore() { if (!store.busy) store.run("restore") }
+  function done() { if (!store.busy) store.run("forget") }
+  // The reading cost time and tokens, so throwing its list away takes two presses.
+  function forget() {
+    if (!store.reallyForget) { store.reallyForget = true; return }
+    store.done()
+  }
+
+  HelperRunner {
+    id: describer
+    script: store.backendDir + "memories/tidy-run.py"
+    guard: store.root
+    onFinished: function(stdout, exitCode, launchedGuard) { store.info = Tidy.parseDescribe(stdout, exitCode) }
+  }
+  HelperRunner {
+    id: operator
+    script: store.backendDir + "memories/tidy-op.py"
+    guard: store.root
+    onFinished: function(stdout, exitCode, launchedGuard) { store.applyOp(stdout, exitCode) }
+  }
+  // Keeps each decision as it is made. Its answer changes nothing on the screen.
+  HelperRunner {
+    id: saver
+    script: store.backendDir + "memories/tidy-op.py"
+    guard: store.root
+    onFinished: function(stdout, exitCode, launchedGuard) {
+      if (exitCode !== 0) store.error = Tidy.parseList(stdout, exitCode).error
+    }
+  }
+  Component {
+    id: readerC
+    Process {
+      id: rp
+      objectName: "tidyReader"
+      property var last: null
+      stdout: SplitParser { onRead: function(data) { store.readLine(rp, data) } }
+      stderr: StdioCollector { waitForEnd: true }
+      onExited: function(exitCode) {
+        store.readerExited(rp)
+        rp.destroy()
+      }
+    }
+  }
+}

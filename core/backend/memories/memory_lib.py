@@ -1,13 +1,21 @@
 """Shared rules for Claude Code's on-disk memory layout, used by
-list-memories.py and memory-op.py.
+list-memories.py, memory-op.py and the tidy-up helpers.
 
 A project's memory lives at ~/.claude/projects/<slug>/memory/: a MEMORY.md
 index plus one Markdown note per memory. Nothing here prints; the scripts own
 all I/O reporting.
 """
+import contextlib
+import fcntl
 import json
 import os
 import re
+import shutil
+import sys
+from datetime import datetime, timezone
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from common.safe_paths import inside  # noqa: E402
 
 MEMORY_INDEX = "MEMORY.md"
 MAX_NOTE_BYTES = 65536
@@ -259,3 +267,63 @@ def check_content(content):
     if len(data) > MAX_NOTE_BYTES:
         raise Refused("The note is too large (over 64 KB).")
     return data
+
+
+# --- the notes on disk --------------------------------------------------
+
+def note_paths(memory_dir):
+    """{file name: real path} of the notes directly in `memory_dir`, by name.
+    MEMORY.md, and a link that leads out of the directory, are not notes."""
+    memory_real = os.path.realpath(memory_dir)
+    found = {}
+    for name in sorted(os.listdir(memory_dir)):
+        if not name.endswith(".md") or name == MEMORY_INDEX:
+            continue
+        real = os.path.realpath(os.path.join(memory_dir, name))
+        if os.path.isfile(real) and inside(memory_real, real):
+            found[name] = real
+    return found
+
+
+# --- changing them safely ------------------------------------------------
+
+def make_backup(memory_dir, files):
+    """Copy `files` (names inside memory_dir that exist) into a fresh backup
+    directory and return its path; "" when there is nothing to copy."""
+    if not files:
+        return ""
+    project = os.path.basename(os.path.dirname(os.path.abspath(memory_dir))) or "unknown"
+    base = os.path.join(cache_root(), "omarchy-project-manager", "memory-backups", project)
+    try:
+        os.makedirs(base, exist_ok=True)
+        for _ in range(5):
+            stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+            dest = os.path.join(base, stamp)
+            try:
+                os.mkdir(dest)
+                break
+            except FileExistsError:
+                continue
+        else:
+            raise OSError("no free backup directory")
+        for name, real in files:
+            shutil.copy2(real, os.path.join(dest, name))
+    except OSError:
+        raise Refused("Could not write a backup, so nothing was changed.")
+    return dest
+
+
+@contextlib.contextmanager
+def project_lock(memory_dir):
+    project = os.path.basename(os.path.dirname(os.path.abspath(memory_dir))) or "unknown"
+    base = os.path.join(cache_root(), "omarchy-project-manager", "memory-backups")
+    try:
+        os.makedirs(base, exist_ok=True)
+        handle = open(os.path.join(base, project + ".lock"), "w")
+        fcntl.flock(handle, fcntl.LOCK_EX)
+    except OSError:
+        raise Refused("Could not lock the memory directory, so nothing was changed.")
+    try:
+        yield
+    finally:
+        handle.close()

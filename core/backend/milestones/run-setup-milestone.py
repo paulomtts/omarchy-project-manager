@@ -28,7 +28,6 @@ Prints exactly one JSON line on stdout on EVERY path, including an unexpected fa
 2 usage error. `--describe` prints {"agent", "supported", "restricted", "note",
 "installed"} and exits 0; there `installed` means only "the binary is on PATH".
 """
-import math
 import os
 import re
 import shutil
@@ -39,6 +38,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
+from common.agent_process import env_seconds, state_home, stop_group  # noqa: E402
 from common.json_line import emit  # noqa: E402
 from common.safe_paths import inside  # noqa: E402
 from milestones import agents  # noqa: E402
@@ -104,16 +104,6 @@ def build_prompt(skill_text, rel_spec):
 
 # --- log --------------------------------------------------------------------
 
-def state_home():
-    """XDG_STATE_HOME, but only when it is absolute — the spec says a relative value
-    must be ignored (otherwise the log tree would land under whatever the runner's
-    working directory happens to be)."""
-    state = os.environ.get("XDG_STATE_HOME") or ""
-    if not os.path.isabs(state):
-        return os.path.join(os.path.expanduser("~"), ".local", "state")
-    return state
-
-
 def log_path(root_real):
     directory = os.path.join(state_home(), "omarchy-project-manager", "agent-logs")
     os.makedirs(directory, mode=0o700, exist_ok=True)
@@ -126,38 +116,8 @@ def log_path(root_real):
 # --- process group ----------------------------------------------------------
 
 def kill_group(proc):
-    """TERM the agent's whole process group, then KILL it after the grace period.
-
-    The KILL always goes to the group, so an agent that ignores SIGTERM and anything
-    it started die too (unless they left the group themselves; see the module docstring).
-    """
-    grace = kill_grace_seconds()
-    try:
-        pgid = os.getpgid(proc.pid)
-    except OSError:
-        return
-    for sig in (signal.SIGTERM, signal.SIGKILL):
-        try:
-            os.killpg(pgid, sig)
-        except Exception:  # noqa: BLE001 - a failed signal must not skip the next one
-            pass
-        try:
-            proc.wait(timeout=grace)
-        except Exception:  # noqa: BLE001 - nor may a failed wait
-            pass
-
-
-def env_seconds(name, default, cap):
-    """A sane, positive, finite number of seconds from the environment, else the
-    default. Junk, inf/nan and absurd values (over `cap`) all fall back, so a bad
-    setting can never make the runner wait forever on a live agent."""
-    try:
-        value = float(os.environ.get(name, ""))
-    except ValueError:
-        return default
-    if not math.isfinite(value) or value <= 0 or value > cap:
-        return default
-    return value
+    """End the agent and everything it started (see the module docstring)."""
+    stop_group(proc, kill_grace_seconds())
 
 
 def timeout_seconds():
