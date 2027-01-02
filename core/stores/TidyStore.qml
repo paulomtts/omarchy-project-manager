@@ -46,6 +46,7 @@ Scope {
   property var ownWords: ({})         // question id -> what the owner typed
   property string kind: ""            // the chip; "" for all
   property string error: ""
+  property bool loadFailed: false     // `error` is of a load: the next good one ends it
   property bool reallyForget: false   // "Throw the list away" was pressed once
   property string op: ""
   readonly property bool busy: operator.busy && store.op !== "load"
@@ -54,7 +55,9 @@ Scope {
   readonly property var tally: Tidy.tally(store.all, store.decisions)
   readonly property string stage: !store.list ? "" : store.list.stage === "end" && !store.goOn ? "end" : "list"
   property bool goOn: false           // from the end page back to what is still open
-  property var unsaved: []            // decisions on their way to disk: [{ root, id, patch }]
+  property var unsaved: []            // decisions that wait to be saved: [{ root, id, patch }]
+  property var saving: null           // the one on its way
+  property var withWrite: []          // those a writing took along; back if it is refused
 
   readonly property alias describer: describer
   readonly property alias operator: operator
@@ -166,13 +169,20 @@ Scope {
     var result = Tidy.parseList(text, exitCode)
     if (!result.ok) {
       store.error = result.error
+      store.loadFailed = store.op === "load"
+      if (store.op === "write") {
+        store.unsaved = store.withWrite.concat(store.unsaved)
+        store.withWrite = []
+        store.save()
+      }
       // Refused perhaps because this screen was old: show what is there now.
       if (store.op !== "load") store.fetch()
       return
     }
+    if (store.loadFailed) { store.error = ""; store.loadFailed = false }
     if (store.op !== "load") store.goOn = false
     // A decision made while this was on its way is newer than what it read.
-    else if (store.unsaved.length > 0 && result.list !== null && store.list !== null && result.list.id === store.list.id) result.list.decisions = store.decisions
+    else if ((store.unsaved.length > 0 || store.saving !== null) && result.list !== null && store.list !== null && result.list.id === store.list.id) result.list.decisions = store.decisions
     store.show(result.list)
     if (store.op === "write" || store.op === "restore") store.notesChanged()
     if (result.list === null && store.op !== "load") store.closed()
@@ -197,14 +207,17 @@ Scope {
     var next = Object.assign({}, store.decisions)
     Object.keys(patch).forEach(function(id) { if (patch[id] === null) delete next[id]; else next[id] = patch[id] })
     store.decisions = next
+    store.error = ""
     store.reallyForget = false
     store.unsaved = store.unsaved.concat([{ root: store.root, id: store.list.id, patch: patch }])
     store.save()
   }
   // One after the other: a helper that is replaced would take its decision along.
   function save() {
-    if (saver.busy || store.unsaved.length === 0) return
+    if (store.saving !== null || store.unsaved.length === 0) return
     var one = store.unsaved[0]
+    store.unsaved = store.unsaved.slice(1)
+    store.saving = one
     saver.run(["decide", one.root, one.id, JSON.stringify(one.patch)])
   }
   function decideOne(id, decision) {
@@ -255,6 +268,7 @@ Scope {
   function write() {
     if (store.busy || store.tally.yes === 0) return
     // All decisions go along. One still on its way then names a list that is no more.
+    store.withWrite = store.unsaved.filter(function(one) { return one.id === store.list.id })
     store.unsaved = store.unsaved.filter(function(one) { return one.id !== store.list.id })
     store.run("write", [JSON.stringify(store.decisions)])
   }
@@ -284,9 +298,9 @@ Scope {
     id: saver
     script: store.backendDir + "memories/tidy-op.py"
     onFinished: function(stdout, exitCode, launchedGuard) {
-      var one = store.unsaved[0]
-      store.unsaved = store.unsaved.slice(1)
-      if (exitCode !== 0 && one && one.root === store.root && !store.busy) {
+      var one = store.saving
+      store.saving = null
+      if (exitCode !== 0 && one !== null && one.root === store.root && !store.busy) {
         store.error = Tidy.parseList(stdout, exitCode).error
         store.fetch()
       }

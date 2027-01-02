@@ -162,6 +162,29 @@ TestCase {
     compare(t.decisions.p1, undefined, "another list has its own decisions")
   }
 
+  function test_a_refused_writing_gives_back_what_was_not_saved_yet() {
+    var t = listed().tidy
+    t.accept("p1"); t.skip("p2")
+    t.write()
+    reply(t.saver, F.answer(F.list()))
+    compare(t.saving, null, "what goes along with the writing is not saved apart")
+    reply(t.operator, '{"ok": false, "error": "No."}', 1)
+    compare(t.saver.current.command[5], '{"p2":{"do":"skip"}}')
+    reply(t.operator, F.answer(F.list({ decisions: { p1: { "do": "accept" } } })))
+    compare(t.decisions.p2["do"], "skip")
+    compare(t.error, "No.")
+    t.accept("p3")
+    compare(t.error, "", "going on ends the message")
+  }
+
+  function test_a_failed_load_is_forgotten_by_the_next_good_one() {
+    var t = listed().tidy
+    t.fetch(); reply(t.operator, "", 1)
+    verify(t.error !== "")
+    t.fetch(); reply(t.operator, F.answer(F.list()))
+    compare(t.error, "")
+  }
+
   function test_what_is_typed_stays_through_a_writing() {
     var t = listed().tidy
     t.pick("p5", -1); t.setOwnWords("p5", "Monday")

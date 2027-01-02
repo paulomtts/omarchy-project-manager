@@ -243,29 +243,19 @@ def index_without_note(text, filename):
     return None if len(kept) == len(pieces) else "\n".join(kept)
 
 
-def index_line(text, filename):
-    """This note's own line in an index, as it stands there, or None."""
-    for piece in text.split("\n"):
-        link = parse_link(piece)
-        if link and normalize_href(link[1]) == filename:
-            return piece.rstrip("\r")
-    return None
-
-
 def index_with_line(text, filename, line):
-    """`text` with exactly `line` for this note, where its line was or at the end;
-    with none for None."""
+    """`text` with exactly `line` for this note, where its line was or at the end."""
     newline, out, placed = _newline_of(text), [], False
     for piece in text.split("\n"):
         link = parse_link(piece)
         if link and normalize_href(link[1]) == filename:
-            if line is not None and not placed:
+            if not placed:
                 out.append(line + ("\r" if piece.endswith("\r") else ""))
                 placed = True
             continue
         out.append(piece)
     text = "\n".join(out)
-    if line is None or placed:
+    if placed:
         return text
     return text + (newline if text and not text.endswith("\n") else "") + line + newline
 

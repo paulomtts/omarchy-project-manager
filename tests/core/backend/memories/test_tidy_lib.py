@@ -82,6 +82,31 @@ def test_a_corrected_fact_is_corrected_in_its_index_line_too():
     assert "- [order-form](order-form.md) — In shop/form.html\n" in now
 
 
+@pytest.mark.parametrize("old, new, hook", [
+    ("5", "6", "after 15 orders"), ("v2", "v3", "twice v2 and v2"), ("order-form", "x", "the long words")])
+def test_a_correction_never_damages_an_index_line(old, new, hook):
+    notes = {"v2.md": note("api", "d", "It is %s." % old)}
+    index = "- [v2](v2.md) — %s\n" % hook
+    _, now = tidy.apply(notes, index, [(["v2.md"], {"edits": [{"file": "v2.md", "old": old, "new": new}]}, "")])
+    assert now == index
+
+
+def test_the_owners_own_words_in_the_index_stay():
+    index = "Ideas: [[future-note]] and [[summer-menu]].\n" + INDEX.replace("hook of delivery", "see [menu](summer.md)")
+    usable, _ = read(REMOVE)
+    new, now = tidy.apply(NOTES, index, [(["summer.md"], usable[0]["change"], "")])
+    assert now.startswith("Ideas: [[future-note]] and summer-menu.\n")
+    assert "- [delivery](delivery.md) — see menu\n" in now
+    assert tidy.check(new, now) == {"missing": [], "stray": [], "dead": []}
+
+
+def test_merge_index():
+    merge = lambda now, there=("a.md", "b.md", "c.md"): tidy.merge_index("T\n- [a](a.md) — A\n- [b](b.md) — B\n", "T\n- [a](a.md) — AB\n", now, there)
+    assert merge("T\n- [a](a.md) — AB\n") == merge(None) == "T\n- [a](a.md) — A\n- [b](b.md) — B\n"
+    assert merge("- [a](a.md) — AB\n- [c](c.md)\nX\n") == "- [a](a.md) — A\n- [b](b.md) — B\n- [c](c.md)\nX\n"
+    assert merge("T\n- [a](a.md) — theirs\n- [z](z.md)\n") == "T\n- [a](a.md) — theirs\n- [b](b.md) — B\n"
+
+
 def test_a_note_is_in_one_proposal_only():
     usable, unusable = read(MERGE, changed(REMOVE, files=["release-day.md"]))
     assert len(usable) == 1 and unusable == 1

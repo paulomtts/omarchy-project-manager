@@ -172,13 +172,13 @@ import importlib.util, json, os, signal, sys
 sys.path.insert(0, %r)
 spec = importlib.util.spec_from_file_location("op", os.path.join(sys.path[0], "tidy-op.py"))
 op = importlib.util.module_from_spec(spec); spec.loader.exec_module(op)
-real, left = op.put, [%d]
+real, left = op.Folder.put, [%d]
 def put(*a):
     if left[0] == 0:
         os.kill(os.getpid(), signal.SIGKILL)
     left[0] -= 1
     real(*a)
-op.put = put
+op.Folder.put = put
 %s
 sys.exit(op.main(sys.argv[1:]))
 """
@@ -288,6 +288,54 @@ def test_an_index_line_added_between_two_writings_stays(shop):
     assert "- [New](new.md) — fresh\n" in now
     for line in INDEX.splitlines():
         assert line in now.splitlines(), "every old line is back, word for word"
+
+
+def test_three_writings_and_two_strangers_in_the_index(shop):
+    add = lambda n: open(shop.memory / "MEMORY.md", "a").write("- [%s](%s.md) — theirs\n" % (n, n))
+    for name, yes in (("one", "p1"), ("two", "p2"), (None, "p3")):
+        shop.op("write", {yes: YES})
+        if name:
+            (shop.memory / (name + ".md")).write_text("x")
+            add(name)
+    shop.op("restore")
+    assert shop.notes()["MEMORY.md"] == INDEX + "- [one](one.md) — theirs\n- [two](two.md) — theirs\n"
+
+
+@pytest.mark.parametrize("after", range(1, 6))
+def test_a_stranger_in_the_index_after_a_cut(shop, after):
+    yes = {"p1": YES, "p2": YES, "p3": YES, "p4": YES}
+    cut(shop, "write", after, yes)
+    (shop.memory / "new.md").write_text("x")
+    with open(shop.memory / "MEMORY.md", "a") as f:
+        f.write("- [New](new.md) — theirs\n")
+    shop.op("load")
+    assert shop.notes() == dict(NOTES, **{"new.md": "x", "MEMORY.md": INDEX + "- [New](new.md) — theirs\n"})
+
+
+def test_putting_back_works_without_an_index(shop):
+    shop.op("write", {"p1": YES})
+    (shop.memory / "MEMORY.md").unlink()
+    assert shop.op("restore")["ok"] is True
+    assert shop.notes() == dict(NOTES, **{"MEMORY.md": INDEX})
+
+
+def test_a_cut_whose_backup_is_gone_does_not_lock_the_project(shop):
+    import shutil
+    cut(shop, "write", 3, {"p1": YES, "p3": YES})
+    shutil.rmtree(shop.tmp / "cache")
+    assert shop.op("load")["ok"] is True
+    assert shop.op("forget")["ok"] is True
+    assert shop.run()[-1]["ok"] is True
+
+
+def test_two_lines_for_one_note_come_back(shop):
+    twice = INDEX + "- [Cakes](summer.md) — again\n"
+    (shop.memory / "MEMORY.md").write_text(twice)
+    shop.op("write", {"p3": YES})
+    with open(shop.memory / "MEMORY.md", "a") as f:
+        f.write("A word of mine.\n")
+    shop.op("restore")
+    assert shop.notes()["MEMORY.md"] == twice + "A word of mine.\n"
 
 
 def test_a_line_changes_only_with_what_it_says(shop):

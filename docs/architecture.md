@@ -78,8 +78,8 @@ manifest's `barWidget` entry point and `core/stores/RunAlertsService.qml` its
   the one reading (`reader`, a plain `Process` because it reports tokens line by line;
   it goes on through a project switch and shows only in its own project), and the list
   with its decisions. The list is a file the helpers keep, so this store only shows it:
-  `operator` runs `tidy-op.py`'s load / write / restore / forget and `saver` its decide,
-  after every decision. `stage` is "" | "list" | "end"; `goOn` goes from the end page
+  `operator` runs `tidy-op.py`'s load / write / restore / drop / forget and `saver` its
+  decide, one decision after the other (`unsaved`, `saving`). `stage` is "" | "list" | "end"; `goOn` goes from the end page
   back to what is still undecided. App refetches the notes on `notesChanged`.
 - `MilestoneStore.qml` the New-milestone dialog and the one agent job
   (`idle -> running -> done|failed`): two `HelperRunner`s, both
@@ -215,7 +215,10 @@ offered), `tidy-run.py` (copies the notes and the board to a private folder, fin
 each note, starts the AI, ends it if it says it was given any other tool, and keeps the
 checked list), `tidy.md` (what the AI is asked), `tidy_lib.py` (pure: which proposals are
 usable, what they do to notes, links and `MEMORY.md`, and the check afterwards) and
-`tidy-op.py` with `tidy_state.py` (decide, write with a backup, put back; the list is
+`tidy-op.py` with `tidy_state.py` (decide, write with a backup, put back; what is about to
+change is noted in the list first, so a writing that is cut off is taken back by the next
+command, and `merge_index` keeps what somebody else wrote in `MEMORY.md` meanwhile; every
+command names the list it is for, since the panel lives once per monitor; the list is
 `${XDG_STATE_HOME:-~/.local/state}/omarchy-project-manager/tidy/<project>.json`, `0600`).
 The AI's output is never logged, for it is the owner's notes.
 `tests/contract/test_tidy_claude.py` starts the real `claude` with the real command

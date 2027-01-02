@@ -357,13 +357,20 @@ def apply(notes, index, changes, gone=None, names=()):
     lines = []
     for piece in index.split("\n"):
         entry = lib.index_link(piece)
-        if entry is None:
-            piece = follow(piece)
+        # Of a note's own line only the words after the link are anybody's to change.
+        at = piece.rfind(entry[2]) if entry else 0
+        words = piece[at:] if at or not entry else ""
+        # Here a link is touched only when its note went in this tidy-up.
+        words = _outside_code(words, lambda p: FILE_LINK_RE.sub(
+            file_link, LINK_RE.sub(lambda m: link(m) if m.group(1) in moved else m.group(0), p)))
         for e in edits:
-            # The line may repeat the very words that were corrected.
-            if entry and entry[1] == e["file"] and e["old"] in entry[2] and "\n" not in e["new"]:
-                piece = piece.replace(e["old"], e["new"])
-        lines.append(piece)
+            if entry and entry[1] == e["file"] and "\n" not in e["new"]:
+                # The line may repeat the very words that were corrected; whole words,
+                # once, or it is something else that looks like them.
+                found = list(re.finditer(r"(?<!\w)" + re.escape(e["old"]) + r"(?!\w)", words))
+                if len(found) == 1:
+                    words = words[:found[0].start()] + e["new"] + words[found[0].end():]
+        lines.append(piece[:len(piece) - len(piece[at:])] + words if words or not entry else piece)
     return new, _index_of(notes, new, "\n".join(lines), set(names) - set(notes))
 
 
@@ -381,6 +388,26 @@ def _index_of(old, new, index, others):
         if name not in listed or (name in old and _says(new[name]) != _says(old[name])):
             index = lib.index_with_note(index, name, new[name])
     return index
+
+
+def merge_index(old, written, now, there):
+    """MEMORY.md as it was (`old`), when it was `written` by a tidy-up and is `now`
+    something else: the old lines, with what somebody else added, changed or took out
+    since. `there` is every file name that will be there; None is a missing index."""
+    if now is None or now == written or old is None and not now:
+        return old
+    was, wrote, have = (old or "").split("\n"), set((written or "").split("\n")), now.split("\n")
+    merged = "\n".join(l for l in was if not l.strip() or l not in wrote or l in have)
+    for line in have:
+        if not line.strip() or line in wrote or line in was:
+            continue
+        entry = lib.index_link(line)
+        if entry and "/" not in entry[1] and entry[1].endswith(".md"):
+            if entry[1] in there:
+                merged = lib.index_with_line(merged, entry[1], line.rstrip("\r"))
+        else:
+            merged += ("" if not merged or merged.endswith("\n") else "\n") + line + "\n"
+    return merged
 
 
 def check(notes, index, names=()):
