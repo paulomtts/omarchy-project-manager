@@ -388,7 +388,7 @@ TestCase {
     compare(stop(s).visible, true)
     compare(part(s, "stopDetail").visible, false, "the full text waits under Details")
     s.runs.detailsShown = true
-    compare(part(s, "stopHeadline").text, RG.glyphOf("escalated") + " Escalated at review · #t1")
+    compare(part(s, "stopHeadline").text, RG.glyphOf("escalated") + " Needs you at review · #t1")
     var reason = part(s, "stopDetail")
     compare(reason.visible, true)
     compare(reason.text, "tests red after 3 attempts")
@@ -437,7 +437,7 @@ TestCase {
     // Review Focus 2: a synthetic escalation opens the milestone card of its run-end note.
     s.runs.runs = [run("run-x-escl0002", "escalated", null,
                        { rows: [{ card_id: "integrate", phase: "integrate", status: "failed" }] })]
-    compare(part(s, "stopHeadline").text, RG.glyphOf("escalated") + " Escalated at Integrate")
+    compare(part(s, "stopHeadline").text, RG.glyphOf("escalated") + " Needs you at Integrate")
     compare(H.find(s.screen, "runDetailStop").openCardId, "M3")
     tap(part(s, "stopOpenCard"))
     compare(s.navi.opened.join(","), "M3")
@@ -1633,9 +1633,9 @@ TestCase {
     r.tree.stories.push({ card_id: "integrate", status: "done", tip_branch: "m3-integrate", subtasks: [], steps: [] })
     var s = make([r]); if (!s) return
     s.runs.runEndedAt = at(15)
-    compare(H.find(s.screen, "runDetailState").text, "✓ finished")
+    compare(H.find(s.screen, "runDetailState").text, "✓ done")
     compare(H.find(s.screen, "runClockText").text, "45 min in all")
-    compare(H.find(s.screen, "runNowTitle0").text, "Finished")
+    compare(H.find(s.screen, "runNowTitle0").text, "Done")
     compare(H.find(s.screen, "runSummary0").text, "More than one try: Old work (plan, 2 tries)")
     compare(H.find(s.screen, "runSummary1").text, "Branch to merge: m3-integrate")
     compare(H.find(s.screen, "runSubtaskLabelIntegrate").text, "Join all cards into one branch")

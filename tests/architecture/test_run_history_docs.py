@@ -90,7 +90,7 @@ def sentences(text):
 
 def test_readme_runs_bullet_names_the_finished_chip_and_rows():
     line = runs_bullet()
-    missing = [token for token in ["**Finished**", "All finished", "Done", "Escalated", "Cancelled",
+    missing = [token for token in ["**Finished**", "All finished", "Done", "Needs you", "Cancelled",
                                    "Today", "7 days", "All time"] if token not in line]
     assert missing == []
 

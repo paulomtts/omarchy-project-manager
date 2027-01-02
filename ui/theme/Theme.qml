@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Commons
 import qs.Commons as Cm
+import "../../core/domain/states.js" as States
 
 // The colours and font sizes every view and component draws with. Not a
 // singleton: Panel.qml creates one bound to the bar's palette and passes it
@@ -30,10 +31,10 @@ QtObject {
   property color warn: theme.dark ? "#f2b84b" : "#a86b00"
   property color accent: theme.dark ? "#7fb069" : "#2f7d32"
   // What a run does to its cards, wherever that is said in colour: the Graph's
-  // nodes, the Runs list and the run page. Measured apart from every card status
-  // (Board.statusColor) and from `urgent`, which is a run that needs the user.
-  property color running: theme.dark ? "#00e5ff" : "#007f99"
-  property color paused: theme.dark ? "#ffe14d" : "#927c00"
+  // nodes, the Board, the Runs list, the run page and the counters. The values
+  // are states.js's, which every reader asks (States.color).
+  property color running: States.runColor("running", theme.dark)
+  property color paused: States.runColor("paused", theme.dark)
 
   // The four parts of a card's time on Run detail. Chosen to stay apart for
   // colour-blind readers in this order; the bars keep a gap and a key as well.

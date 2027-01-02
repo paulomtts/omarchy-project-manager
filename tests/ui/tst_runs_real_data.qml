@@ -215,7 +215,6 @@ TestCase {
     compare(H.find(bar, "runRollupState").text, "running")
     compare(H.find(bar, "runRollupDone").text, "1 done")
     compare(H.find(bar, "runRollupPending").text, "1 pending")
-    compare(H.find(bar, "runRollupParked").visible, false)
     compare(H.find(bar, "runRollupEscalated").visible, false)
     compare(H.find(node, "statusPip" + subRunning).ringed, true)
     compare(H.find(node, "statusPip" + subDone).ringed, false)

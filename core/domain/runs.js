@@ -1,6 +1,7 @@
 .pragma library
 .import "board.js" as Board
 .import "compat.js" as Compat
+.import "states.js" as States
 
 // Run domain model: one `unlit` orchestrator run, normalised from the CLI's
 // output.
@@ -310,6 +311,17 @@ function nodeRunState(runs, cardId) {
   return some("running") ? named : ""
 }
 
+// What a card shows beside its title, given its nodeRunState `state`, its
+// cardRunState `mark` and its rollup: a mark {state, phase, dimmed} only for what
+// needs the user, also while the rest of its run goes on -- everything else is
+// the card's colour and a word. A card unlit runs by itself (`alone`) keeps its
+// sign with the phase it is in. null for no mark.
+function cardMark(state, mark, rollup, alone) {
+  if (alone === true && _isObject(mark)) return { state: mark.state, phase: mark.phase, dimmed: state === "" && mark.dimmed === true }
+  if (state === "escalated" || state === "dead") return { state: state, phase: "", dimmed: false }
+  return state === "running" && _isObject(rollup) && rollup.escalated > 0 ? { state: "escalated", phase: "", dimmed: false } : null
+}
+
 // Every run that touches a card (through its milestone, a story or a subtask --
 // never through rows alone), as the same objects in input order: unlit's order,
 // newest first. [] for anything that is not a real card id, or for garbage runs.
@@ -589,9 +601,9 @@ function _textOf(v) {
 var _FAILURE_STATUSES = ["failed", "escalated", "gate_failed", "schema_invalid", "harness_error"]
 
 // Why a run escalated: the first failed phase's detail (or its last attempt's detail),
-// else "escalated at <that phase>". With no failed phase, "escalated at <phase>" of the
+// else "failed at <that phase>". With no failed phase, "failed at <phase>" of the
 // last row whose status is failed, escalated, gate_failed, schema_invalid or
-// harness_error and whose phase is not empty; else "escalated".
+// harness_error and whose phase is not empty; else "needs you".
 function escalationReason(run) {
   var subtasks = _arrayOr(_treeOf(run).subtasks)
   for (var i = 0; i < subtasks.length; i++) {
@@ -606,7 +618,7 @@ function escalationReason(run) {
       }
       if (detail !== "") return detail
       var name = _textOf(phase.name)
-      return name !== "" ? "escalated at " + name : "escalated"
+      return name !== "" ? "failed at " + name : States.word("escalated")
     }
   }
   var rows = _isObject(run) ? _arrayOr(run.rows) : []
@@ -614,9 +626,9 @@ function escalationReason(run) {
     var row = rows[r]
     if (!_isObject(row) || _FAILURE_STATUSES.indexOf(row.status) < 0) continue
     var at = _textOf(row.phase)
-    if (at !== "") return "escalated at " + at
+    if (at !== "") return "failed at " + at
   }
-  return "escalated"
+  return States.word("escalated")
 }
 
 // Display text for an unlit error: the {ok:false, error:{type, message}} envelope or the bare
@@ -909,8 +921,8 @@ function titlesOfRun(run, titlesByRoot) {
 }
 
 // Case-insensitive substring match on the id, title (runTitle with the run's
-// map in titlesByRoot, see titlesOfRun), current phase and state name (a parked
-// run answers to "paused", the word the screens show, too). An empty
+// map in titlesByRoot, see titlesOfRun), current phase and state name (unlit's
+// own and the word the screens show: "escalated" and "needs you" both match). An empty
 // (or all-space) query returns the input itself.
 function searchRuns(runs, q, titlesByRoot) {
   var list = _arrayOr(runs)
@@ -921,7 +933,7 @@ function searchRuns(runs, q, titlesByRoot) {
     var run = list[i]
     if (!_isObject(run)) continue
     var hay = [_stringOr(run.id), runTitle(run, titlesOfRun(run, titlesByRoot)), currentPhase(run), runState(run),
-               runState(run) === "parked" ? "paused" : ""].join("\n").toLowerCase()
+               States.word(runState(run))].join("\n").toLowerCase()
     if (hay.indexOf(needle) >= 0) out.push(run)
   }
   return out
@@ -1212,7 +1224,7 @@ var _REASON_UNKNOWN = "The run's state is unknown"
 var _REASON_PAUSE_NOT_RUNNING = "Only a running run can be paused"
 var _REASON_RESUME_RUNNING = "The run is still running"
 var _REASON_RESUME_CANCELLED = "A cancelled run cannot be resumed"
-var _REASON_RESUME_ESCALATED_CARD = "An escalated card run cannot be resumed; relaunch it"
+var _REASON_RESUME_ESCALATED_CARD = "A card run that needs you cannot be resumed; relaunch it"
 var _REASON_CANCEL_CANCELLED = "The run is already cancelled"
 var _REASON_CLOSE_RUNNING = "A running run is cancelled, not closed"
 
@@ -1323,7 +1335,7 @@ var _CONTROL_ERRORS = [
   ["DeadRunError", "The run's process has died, so nobody can act on this request. Resume picks the run up."],
   ["NotAcceptingError", _REASON_INTEGRATE],
   ["RunIsLiveError", "Another unlit process is still driving this run. Wait for it to stop, or pause it; resume only takes over a run whose process died."],
-  ["NotResumableError", "unlit cannot resume this run (cancelled, finished, or an escalated card run). Relaunch starts a new run of the same work."],
+  ["NotResumableError", "unlit cannot resume this run (cancelled, finished, or a card run that needs you). Relaunch starts a new run of the same work."],
   ["CheckpointMismatchError", "The workflow changed since this run saved its progress, so it cannot be resumed. Relaunch starts those cards again from their first phase."],
   ["ClaimedError", "Another run has already claimed this work"],
   ["LockTimeoutError", "unlit is busy; try again in a moment"],
@@ -1373,7 +1385,7 @@ function offersRelaunch(error) {
 // and the relaunch target. Reads only the normalised run, never unlit status.
 // Pure and never throwing, like the rest of this file.
 
-var _HEADLINE_ESCALATED = "Escalated"
+var _HEADLINE_ESCALATED = "Needs you"
 var _HEADLINE_DEAD = "The run's process died"
 var _HEADLINE_PARKED = "Paused at a phase boundary"
 var _HEADLINE_CANCELLED = "Cancelled. A cancelled run cannot be resumed, only relaunched; cards keep their status"
@@ -1725,15 +1737,16 @@ function newAlerts(prevRuns, nextRuns, titlesByRoot) {
 
 // {title, body} of the desktop notification for one alert. run is usable when it is an
 // object with a non-empty string id; then the title is runTitle(run), else the short id of
-// runId. state "dead": "✖ <title> died", body "process died"; any other state:
-// "‼ <title> escalated", body escalationReason(run) for a usable run, else "escalated". A
+// runId. state "dead": "✕ <title> stopped", body "process died"; any other state:
+// "‼ <title> needs you", body escalationReason(run) for a usable run, else "needs you". A
 // non-empty string project appends " · <project>" to the title. Fresh object; never throws.
 function alertNotification(run, state, project, runId) {
   var usable = _isObject(run) && _isRunId(run.id)
   var title = usable ? runTitle(run) : shortId({ id: runId })
   var suffix = _stringOr(project) !== "" ? " · " + project : ""
-  if (state === "dead") return { title: "✖ " + title + " died" + suffix, body: _REASON_DEAD }
-  return { title: "‼ " + title + " escalated" + suffix, body: usable ? escalationReason(run) : "escalated" }
+  if (state === "dead") return { title: States.sign("dead") + " " + title + " " + States.word("dead") + suffix, body: _REASON_DEAD }
+  return { title: States.sign("escalated") + " " + title + " " + States.word("escalated") + suffix,
+           body: usable ? escalationReason(run) : States.word("escalated") }
 }
 
 

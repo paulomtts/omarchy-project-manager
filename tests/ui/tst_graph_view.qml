@@ -609,7 +609,6 @@ TestCase {
     var bar = find(first, "runRollupBar")
     compare(bar.visible, true)
     compare(find(bar, "runRollupState").text, "running")
-    compare(find(bar, "runRollupRunning").visible, false)
     compare(find(bar, "runRollupDone").text, "1 done")
     compare(find(bar, "runRollupPending").text, "2 pending")
     compare(find(first, "graphNodeTitle").text, "First", "the title stays")
@@ -1011,7 +1010,6 @@ TestCase {
     compare(find(find(v, "graphNodeb"), "runMark").visible, false, "paused is no icon")
     var bar = find(find(v, "graphNodeb"), "runRollupBar")
     compare(find(bar, "runRollupState").text, "paused")
-    compare(find(bar, "runRollupRunning").visible, false, "a paused run's card is not running")
     compare(find(find(v, "graphNodec"), "runMark").visible, true, "what needs the user keeps its mark")
     compare(find(find(find(v, "graphNodea"), "runRollupBar"), "runRollupState").visible, true, "also without counts")
   }

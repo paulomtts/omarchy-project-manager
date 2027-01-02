@@ -1,6 +1,7 @@
 .pragma library
 .import "runs.js" as Runs
 .import "compat.js" as Compat
+.import "states.js" as States
 
 // What Run detail says about one normalized run: how far it is, what happens
 // now and what needs the user. Every number comes from `unlit status` (the
@@ -233,9 +234,7 @@ function clockText(run, m, nowMs, endedAt) {
   return spent + " so far" + (left !== "" ? ", about " + left + " left" : "")
 }
 
-var _STATE_WORDS = { running: "running", parked: "paused", escalated: "needs you", dead: "stopped",
-                     cancelled: "cancelled", done: "finished" }
-function stateWord(state) { return _own(_STATE_WORDS, state) || "state unknown" }
+function stateWord(state) { return States.word(state) || "state unknown" }
 
 // The reason a step failed, as one short sentence. unlit wraps it in the
 // phase's and the check's names and, for the tests, in the whole command; the
@@ -291,7 +290,7 @@ function now(run, m, titleOf) {
     rows.forEach(function(c) {
       if (c.state !== "escalated") return
       var f = _failureOf(run, c)
-      add(c.id, titleOf(c.id), f.phase !== "" ? "stopped while " + _DOING[partOf(f.phase)] : "needs you", f.reason, true)
+      add(c.id, titleOf(c.id), f.phase !== "" ? "stopped while " + _DOING[partOf(f.phase)] : States.word("escalated"), f.reason, true)
     })
   }
   if (m.state === "running") {
@@ -320,7 +319,7 @@ function now(run, m, titleOf) {
   } else if (m.state === "cancelled") {
     add("", "Cancelled", "", "It cannot be resumed, only started again. The cards keep their status.")
   } else if (m.state === "done") {
-    add("", "Finished", "", "")
+    add("", "Done", "", "")
   } else add("", "The run's state is unknown", "", "")
   return out
 }

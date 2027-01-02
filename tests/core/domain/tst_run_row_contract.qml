@@ -152,7 +152,7 @@ TestCase {
       ["DeadRunError", "The run's process has died, so nobody can act on this request. Resume picks the run up."],
       ["NotAcceptingError", reasonIntegrate],
       ["RunIsLiveError", "Another unlit process is still driving this run. Wait for it to stop, or pause it; resume only takes over a run whose process died."],
-      ["NotResumableError", "unlit cannot resume this run (cancelled, finished, or an escalated card run). Relaunch starts a new run of the same work."],
+      ["NotResumableError", "unlit cannot resume this run (cancelled, finished, or a card run that needs you). Relaunch starts a new run of the same work."],
       ["CheckpointMismatchError", "The workflow changed since this run saved its progress, so it cannot be resumed. Relaunch starts those cards again from their first phase."],
       ["ClaimedError", "Another run has already claimed this work"],
       ["LockTimeoutError", "unlit is busy; try again in a moment"]

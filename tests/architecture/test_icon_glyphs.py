@@ -48,7 +48,7 @@ def glyphs_of(text):
 
 
 def qml_sources():
-    return sorted(p for top in SOURCE_DIRS for p in (ROOT / top).rglob("*.qml"))
+    return sorted([*(p for top in SOURCE_DIRS for p in (ROOT / top).rglob("*.qml")), ROOT / "core/domain/states.js"])
 
 
 def nerd_font_families(charset):

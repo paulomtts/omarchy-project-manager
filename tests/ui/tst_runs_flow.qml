@@ -708,7 +708,7 @@ TestCase {
     feedTwo(p, aEntries, [snapEntryB("run-0000000000f6", "escalated", null, "zeta")])
     compare(p.app.runAlerts.toasts.length, 2)
     wait(50)
-    compare(H.find(p, "runToastLine1").text, "milestone …zeta escalated")
+    compare(H.find(p, "runToastLine1").text, "milestone …zeta needs you")
     compare(H.find(p, "runToastProject1").text, "beta")
     compare(H.find(p, "runToastProject0").text, "alpha", "the older toast keeps its project")
   }
@@ -760,7 +760,7 @@ TestCase {
     var toast = H.find(p, "runToast0")
     verify(toast, "the toast card")
     compare(toast.visible, true)
-    compare(H.find(p, "runToastLine0").text, "milestone …beta escalated")
+    compare(H.find(p, "runToastLine0").text, "milestone …beta needs you")
     var kc = H.find(p, "keyCatcher")
     var pt = toast.mapToItem(kc, 0, 0)
     verify(pt.x + toast.width <= kc.width && pt.x + toast.width >= kc.width - 40, "against the right edge")
@@ -796,7 +796,7 @@ TestCase {
     compare(p.app.runAlerts.toasts.length, 1)
     compare(p.app.runAlerts.toasts[0].id, "run-0000000000a1")
     wait(50)
-    compare(H.find(p, "runToastLine0").text, "milestone …alpha died")
+    compare(H.find(p, "runToastLine0").text, "milestone …alpha stopped")
   }
 
   // 29

@@ -634,7 +634,7 @@ TestCase {
     compare(t.title, "milestone …m-b")
     compare(t.state, "escalated")
     compare(t.reason, Runs.escalationReason(store.runById("b")))
-    compare(t.reason, "escalated")
+    compare(t.reason, "needs you")
     compare(typeof t.key, "number")
     verify(t.expiresMs >= before + 8000 && t.expiresMs <= Date.now() + 8000, "it expires 8 s from now")
   }

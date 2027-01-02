@@ -3,6 +3,7 @@ import qs.Commons
 import "../../core/domain/board.js" as Board
 import "../../core/domain/runs.js" as Runs
 import "../../core/domain/runPage.js" as RunPage
+import "../../core/domain/states.js" as States
 import "../components/runGlyphs.js" as RunGlyphs
 import "../components/runControlFacts.js" as ControlFacts
 import "../components" as UI
@@ -151,24 +152,16 @@ Column {
     return id === RunPage.INTEGRATE ? RunPage.INTEGRATE_TITLE : RunPage.plainTitle(screen.nameOf(id))
   }
 
-  function colorOf(state) {
-    return state === "escalated" || state === "dead" ? screen.theme.urgent
-      : state === "done" ? screen.theme.accent
-      : state === "running" ? screen.theme.running
-      : state === "parked" ? screen.theme.paused : screen.theme.dim
-  }
+  function colorOf(state) { return States.color(state, screen.theme) }
 
   function isUrgent(status) {
     var s = Runs.glyphStateOf(status)
     return s === "escalated" || s === "dead"
   }
 
-  // A card's mark: a full circle at work, an empty one still to come. Done and
-  // paused have marks of their own here: the shared glyphs for them come from a
-  // colour font, which would not take the theme's colours.
+  // A card's mark: its state's sign, an empty circle for one still to come.
   function markOf(state) {
-    return state === "running" ? "●" : state === "waiting" ? "○" : state === "done" ? "✓"
-      : state === "parked" ? "\uF04C" : RunGlyphs.glyphOf(state)
+    return state === "waiting" ? "○" : RunGlyphs.glyphOf(state)
   }
 
   // What stands at the right end of a card's row.
@@ -969,7 +962,7 @@ Column {
           anchors.leftMargin: Style.space(8)
           anchors.verticalCenter: cardTitle.verticalCenter
           visible: text !== ""
-          text: block.card.state === "escalated" ? "needs you" : block.card.tries > 1 ? block.card.tries + " tries" : ""
+          text: block.card.state === "escalated" ? States.word("escalated") : block.card.tries > 1 ? block.card.tries + " tries" : ""
           color: block.card.state === "escalated" ? screen.theme.urgent : screen.theme.warn
         }
 

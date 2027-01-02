@@ -96,7 +96,14 @@ TestCase {
         subtasks: [{ card_id: "t1", status: "started", phases: [{ name: "implement", status: "started" }] }] },
       [{ card_id: "t1", status: "running" }])]
     wait(50)
-    compare(shownBadges(p).join(","), "⟳ 1", "the milestone the run heads carries its counts, and nothing else does")
+    compare(shownBadges(p).join(","), "", "nothing needs the user, so no card carries a sign")
+    var said = []
+    function walk(item) {
+      if (item.objectName === "runRollupState" && item.visible) said.push(item.text)
+      for (var i = 0; i < (item.children || []).length; i++) walk(item.children[i])
+    }
+    walk(p)
+    compare(said.join(","), "running", "the milestone the run heads says so, and no other card does")
 
     p.navigator.openCard("m1")
     wait(50)

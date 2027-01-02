@@ -38,12 +38,12 @@ TestCase {
 
   // Pinned literal reports: the fields the block reads, every one given.
   function escalatedReport() {
-    return { state: "escalated", headline: "Escalated at verify", cardId: tc.card, storyId: "s1",
+    return { state: "escalated", headline: "Needs you at verify", cardId: tc.card, storyId: "s1",
              storyTitle: "Dry run of a board", phase: "verify", detail: "VerifyError: could not run none",
              heartbeatAt: "", attempt: { card_id: tc.card, phase: "verify", attempt: 0 }, parked: [], relaunch: null }
   }
   function syntheticReport() {
-    return { state: "escalated", headline: "Escalated at Integrate", cardId: "", storyId: "integrate",
+    return { state: "escalated", headline: "Needs you at Integrate", cardId: "", storyId: "integrate",
              storyTitle: "Integrate", phase: "integrate", detail: "", heartbeatAt: "", attempt: null, parked: [],
              relaunch: null }
   }
@@ -69,7 +69,7 @@ TestCase {
     compare(part(b, "stopTitle").text, "Why it stopped")
     compare(part(b, "stopTitle").font.bold, true)
     var head = part(b, "stopHeadline")
-    compare(head.text, "‼ Escalated at verify · #5bfe746d · story \"Dry run of a board\"")
+    compare(head.text, "‼ Needs you at verify · #5bfe746d · story \"Dry run of a board\"")
     compare(head.wrapMode, Text.WordWrap)
     verify(Qt.colorEqual(head.color, b.theme.urgent), "escalated is urgent")
     var detail = part(b, "stopDetail")
@@ -84,7 +84,7 @@ TestCase {
   // 2
   function test_a_synthetic_escalation_is_its_headline_alone() {
     var b = make({ report: syntheticReport() })
-    compare(part(b, "stopHeadline").text, "‼ Escalated at Integrate")
+    compare(part(b, "stopHeadline").text, "‼ Needs you at Integrate")
     compare(part(b, "stopHeadline").text.indexOf("#"), -1)
     compare(part(b, "stopDetail").visible, false, "no detail")
   }
@@ -110,7 +110,7 @@ TestCase {
   function test_a_dead_run_names_its_phase_and_last_heartbeat() {
     var b = make({ report: deadReport(), heartbeatAge: "5m" })
     var head = part(b, "stopHeadline")
-    compare(head.text, "✖ The run's process died · #7d2c0e11 · story \"Runs screens\" · at implement")
+    compare(head.text, "✕ The run's process died · #7d2c0e11 · story \"Runs screens\" · at implement")
     verify(Qt.colorEqual(head.color, b.theme.urgent), "dead is urgent")
     compare(part(b, "stopHeartbeat").visible, true)
     compare(part(b, "stopHeartbeat").text, "Last heartbeat 5m ago")

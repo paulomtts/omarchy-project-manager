@@ -135,7 +135,7 @@ TestCase {
     var cards = [card("a", "started", [agent("implement", "started", 0, null, [{ n: 1, status: "started" }])])]
     compare(entry(run("stopped", cards))[0].title, "Paused")
     compare(entry(run("canceled", cards))[0].title, "Cancelled")
-    compare(entry(run("done", cards))[0].title, "Finished")
+    compare(entry(run("done", cards))[0].title, "Done")
     var dead = run("started", cards); dead.lease = null
     compare(entry(dead)[0].title + "|" + entry(dead)[0].right + "|" + entry(dead)[0].urgent, "T a|stopped while building|true")
     compare(entry(run("escalated", [card("a", "done")]))[0].urgent, true, "a stop that names no card still asks for the user")

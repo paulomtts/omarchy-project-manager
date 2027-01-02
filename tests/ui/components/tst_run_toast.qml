@@ -64,14 +64,14 @@ TestCase {
     compare(part(c, "runToastHeading", 0).text, "‼ Run needs you")
     compare(part(c, "runToastHeading", 0).text, RG.glyphOf("escalated") + " Run needs you")
     compare(String(part(c, "runToastHeading", 0).color), String(tcTheme.urgent))
-    compare(part(c, "runToastLine", 0).text, "M3 escalated")
+    compare(part(c, "runToastLine", 0).text, "M3 needs you")
     compare(part(c, "runToastReason", 0).text, "tests red after 3 attempts")
     compare(part(c, "runToastReason", 0).visible, true)
     compare(String(part(c, "runToast", 0).border.color), String(tcTheme.urgent))
     compare(part(c, "runToastOpen", 0).text, "Open")
     compare(part(c, "runToastDismiss", 0).text, "Dismiss")
-    compare(part(c, "runToastHeading", 1).text, "✖ Run needs you")
-    compare(part(c, "runToastLine", 1).text, "M4 died")
+    compare(part(c, "runToastHeading", 1).text, "✕ Run needs you")
+    compare(part(c, "runToastLine", 1).text, "M4 stopped")
     compare(part(c, "runToastReason", 1).text, "process died")
     compare(part(c, "runToastReason", 2).visible, false, "an empty reason hides its line")
   }
@@ -80,15 +80,15 @@ TestCase {
   function test_three_toasts_stack_oldest_at_the_top() {
     var c = make([toast(1, "run-a", "A", "escalated", "r"), toast(2, "run-b", "B", "escalated", "r"),
                   toast(3, "run-c", "C", "dead", "process died")])
-    compare(part(c, "runToastLine", 0).text, "A escalated")
-    compare(part(c, "runToastLine", 1).text, "B escalated")
-    compare(part(c, "runToastLine", 2).text, "C died")
+    compare(part(c, "runToastLine", 0).text, "A needs you")
+    compare(part(c, "runToastLine", 1).text, "B needs you")
+    compare(part(c, "runToastLine", 2).text, "C stopped")
     compare(part(c, "runToast", 3), null)
     verify(part(c, "runToast", 0).y < part(c, "runToast", 1).y, "oldest at the top")
     verify(part(c, "runToast", 1).y < part(c, "runToast", 2).y, "newest at the bottom")
     c.toasts = [toast(3, "run-c", "C", "dead", "process died")]
     wait(20)
-    compare(part(c, "runToastLine", 0).text, "C died", "a new array re-renders")
+    compare(part(c, "runToastLine", 0).text, "C stopped", "a new array re-renders")
     compare(part(c, "runToast", 1), null)
   }
 
@@ -110,14 +110,14 @@ TestCase {
   function test_bad_entries_render_without_throwing_and_keep_dismiss() {
     var c = make(["oops", toast(4, "run-x", "X", "bogus", "")])
     compare(part(c, "runToastHeading", 0).text, " Run needs you", "no glyph for a non-object")
-    compare(part(c, "runToastLine", 0).text, " escalated")
+    compare(part(c, "runToastLine", 0).text, " needs you")
     compare(part(c, "runToastReason", 0).visible, false)
     verify(part(c, "runToastProject", 0), "a non-object entry still has its project line")
     compare(part(c, "runToastProject", 0).visible, false)
     compare(part(c, "runToastProject", 1).visible, false, "an entry with no project")
     compare(part(c, "runToastDismiss", 0).visible, true)
     compare(part(c, "runToastHeading", 1).text, " Run needs you", "a state with no glyph")
-    compare(part(c, "runToastLine", 1).text, "X escalated")
+    compare(part(c, "runToastLine", 1).text, "X needs you")
     tap(part(c, "runToastDismiss", 0))
     compare(dismissSpy.count, 1)
     compare(dismissSpy.signalArguments[0][0], -1, "an entry with no key dismisses key -1")
@@ -138,8 +138,8 @@ TestCase {
       verify(project.y > part(c, "runToastHeading", i).y, "under the heading")
       verify(project.y < part(c, "runToastLine", i).y, "above the title line")
     }
-    compare(part(c, "runToastLine", 0).text, "M3 escalated")
-    compare(part(c, "runToastLine", 1).text, "M4 died")
+    compare(part(c, "runToastLine", 0).text, "M3 needs you")
+    compare(part(c, "runToastLine", 1).text, "M4 stopped")
   }
 
   function test_a_toast_without_a_project_hides_the_project_line() {
@@ -149,8 +149,8 @@ TestCase {
     compare(part(c, "runToastProject", 0).text, "")
     compare(part(c, "runToastProject", 1).visible, false, "a project that is not a string")
     compare(part(c, "runToastProject", 1).text, "")
-    compare(part(c, "runToastLine", 0).text, "A escalated")
-    compare(part(c, "runToastLine", 1).text, "B escalated")
+    compare(part(c, "runToastLine", 0).text, "A needs you")
+    compare(part(c, "runToastLine", 1).text, "B needs you")
   }
 
   // Review Focus 4

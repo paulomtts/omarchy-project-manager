@@ -168,11 +168,11 @@ TestCase {
   }
 
   // The roots and the runs that touch them:
-  //   m1 milestone of a live run with one running subtask row -> counts + bar
+  //   m1 milestone of a live run with one running subtask row -> running, in words
   //   m2 a root unlit runs as a subtask, phase `review`          -> glyph + phase
   //   m3 touched by nothing                                    -> nothing
   //   m4 merged, yet the milestone of a live run               -> nothing (unlit-status gate)
-  //   m5 milestone of a parked run                             -> dimmed counts
+  //   m5 milestone of a parked run                             -> paused
   function withRuns() {
     var s = make(); if (!s) return null
     s.app.runs.snapshotRunner.cancel()
@@ -206,21 +206,32 @@ TestCase {
     var mark = H.find(c, "runMark")
     verify(mark, "the card carries a run mark")
     compare(mark.visible, true)
-    compare(badgeText(c), "⟳ review")
+    compare(badgeText(c), "● review")
     compare(H.find(c, "runBadge").pulsing, true, "a live running subtask pulses")
     compare(H.find(c, "runRollupBar").visible, false, "a subtask has no rollup bar")
   }
 
-  function test_a_milestone_card_shows_counts_and_a_rollup_bar() {
+  function barOf(c) { return H.find(c, "boardCardBar") }
+
+  function test_a_milestone_card_has_its_runs_colour_and_says_it_in_words() {
     var s = withRuns(); if (!s) return
     var c = cardTitled(s, "Milestone one")
-    compare(H.find(c, "runMark").visible, true)
-    compare(badgeText(c), "⟳ 1")
-    compare(H.find(c, "runBadge").pulsing, false, "the counts form never pulses")
-    compare(H.find(c, "runMark").opacity, 1)
-    var bar = H.find(c, "runRollupBar")
-    compare(bar.visible, true)
-    compare(H.find(bar, "runRollupRunning").text, "⟳ 1")
+    verify(Qt.colorEqual(barOf(c).color, s.theme.running))
+    compare(H.find(c, "runMark").visible, false, "no sign says it again")
+    compare(H.find(c, "runRollupState").text, "running")
+    verify(Qt.colorEqual(barOf(cardTitled(s, "Untouched")).color, s.theme.dim), "no run: its own status")
+  }
+
+  function test_a_card_that_needs_the_user_is_urgent_and_keeps_its_sign() {
+    var s = withRuns(); if (!s) return
+    s.app.runs.runs = [mkRun("run-a1", "escalated", null, "m1",
+      { stories: [{ card_id: "s1", status: "escalated", subtasks: ["t1"] }], subtasks: [{ card_id: "t1", status: "escalated", phases: [] }] }, [])]
+    wait(50)
+    var c = cardTitled(s, "Milestone one")
+    verify(Qt.colorEqual(barOf(c).color, s.theme.urgent))
+    compare(badgeText(c), "‼")
+    compare(H.find(c, "runMark").opacity, 1, "it needs the user now")
+    compare(H.find(c, "runRollupState").text, "needs you")
   }
 
   function test_an_untouched_card_shows_no_run_mark() {
@@ -241,20 +252,17 @@ TestCase {
     compare(H.find(cardTitled(s, "Merged one"), "runMark").visible, false, "canceled too")
     s.app.board.applyTreeData([card("m4", "Merged one", "in_progress")])
     wait(50)
-    compare(H.find(cardTitled(s, "Merged one"), "runMark").visible, true,
+    compare(H.find(cardTitled(s, "Merged one"), "runRollupBar").visible, true,
             "the gate is visibility only: the same run shows once the card is live again")
   }
 
-  function test_a_dimmed_winner_is_drawn_dimmed_and_does_not_pulse() {
+  function test_a_paused_milestone_is_yellow_at_full_strength() {
     var s = withRuns(); if (!s) return
     var c = cardTitled(s, "Parked one")
-    var mark = H.find(c, "runMark")
-    compare(mark.visible, true)
-    compare(badgeText(c), "⏸ 1")
-    verify(mark.opacity < 1, "a finished run speaking for the card is dimmed")
-    compare(H.find(c, "runBadge").active, false)
-    compare(H.find(c, "runBadge").pulsing, false)
-    verify(H.find(c, "runRollupBar").opacity < 1, "its rollup bar is dimmed with it")
+    verify(Qt.colorEqual(barOf(c).color, s.theme.paused))
+    compare(H.find(c, "runMark").visible, false)
+    compare(H.find(c, "runRollupState").text, "paused")
+    compare(H.find(c, "runRollupBar").opacity, 1)
   }
 
   function test_unlit_missing_hides_every_run_mark() {
@@ -277,7 +285,7 @@ TestCase {
     var solo = cardTitled(s, "Solo task")
     verify(H.find(solo, "runMark").opacity < 1)
     compare(H.find(solo, "runBadge").pulsing, false, "stale data does not pulse")
-    verify(H.find(cardTitled(s, "Milestone one"), "runMark").opacity < 1)
+    verify(H.find(cardTitled(s, "Milestone one"), "runRollupBar").opacity < 1)
     s.app.runs.stale = false
     wait(50)
     compare(H.find(solo, "runMark").opacity, 1)
