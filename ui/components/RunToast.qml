@@ -2,15 +2,16 @@ import QtQuick
 import qs.Commons
 import qs.Commons as Cm
 import "runGlyphs.js" as RunGlyphs
+import "../../core/domain/states.js" as States
 import "../components" as UI
 import "../theme" as T
 import "../../core/domain/compat.js" as Compat
 
 // The run toasts: one card per run that newly needs a human, oldest at the
 // top and newest at the bottom, closest to the corner the owner puts it in.
-// Each card reads `‼ Run needs you` (or `✖` for a dead run, from runGlyphs.js)
+// Each card reads `‼ Run needs you` (or `✕` for a dead run, from runGlyphs.js)
 // in `urgent`, the run's project name (hidden when `project` is empty or not a
-// string), `<title> escalated` or `<title> died`, the reason, and Open /
+// string), `<title> needs you` or `<title> stopped`, the reason, and Open /
 // Dismiss.
 //
 // Presentation only, like RunControls: it imports no store. The owner passes
@@ -45,7 +46,7 @@ Column {
   function keyOf(entry) { return typeof entry.key === "number" ? entry.key : -1 }
 
   function lineOf(entry) {
-    return stack.textOf(entry.title) + (entry.state === "dead" ? " died" : " escalated")
+    return stack.textOf(entry.title) + " " + States.word(entry.state === "dead" ? "dead" : "escalated")
   }
 
   width: Style.space(320)

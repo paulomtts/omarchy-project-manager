@@ -4,6 +4,7 @@ import qs.Commons
 import qs.Ui
 import "../../core/domain/board.js" as Board
 import "../../core/domain/runs.js" as Runs
+import "../../core/domain/states.js" as States
 import "../components" as UI
 import "../theme" as T
 
@@ -88,6 +89,7 @@ Column {
           issueLabel: entry.card ? Board.openIssueLabel(entry.card, screen.app.board.issueMap) : ""
           progress: entry.card ? Board.subtreeCounts(entry.card) : ({ done: 0, total: 0 })
           runState: screen.hidesRunMarks(entry.card) ? null : Runs.cardRunState(screen.app.runs.runs, entry.key)
+          nodeState: screen.hidesRunMarks(entry.card) ? "" : Runs.nodeRunState(screen.app.runs.runs, entry.key)
           runRollup: screen.hidesRunMarks(entry.card) ? null : Runs.rollup(screen.app.runs.runs, { id: entry.key })
           onActivated: screen.navigator.openCard(entry.key)
         }
@@ -105,6 +107,8 @@ Column {
     // Runs.cardRunState / Runs.rollup for this card, or null for no mark.
     property var runState: null
     property var runRollup: null
+    // Runs.nodeRunState: the card's colour, as on the Graph; "" for its own status.
+    property string nodeState: ""
     // Glyph + phase rather than counts: a card its winning run lists as a
     // subtask. The Board shows roots only (depth 0), so depth never decides it.
     readonly property bool subtaskRun: !!boardCard.runState
@@ -124,7 +128,8 @@ Column {
       anchors.margins: Style.space(4)
       width: Style.space(3)
       radius: width / 2
-      color: Board.statusColor(boardCard.status, screen.theme.dim)
+      objectName: "boardCardBar"
+      color: boardCard.nodeState !== "" ? States.color(boardCard.nodeState, screen.theme) : Board.statusColor(boardCard.status, screen.theme.dim)
     }
 
     ColumnLayout {
@@ -149,9 +154,7 @@ Column {
           id: boardRunMark
           Layout.alignment: Qt.AlignTop | Qt.AlignRight
           theme: screen.theme
-          runState: boardCard.runState
-          rollup: boardCard.runRollup
-          subtask: boardCard.subtaskRun
+          runState: Runs.cardMark(boardCard.nodeState, boardCard.runState, boardCard.runRollup, boardCard.subtaskRun)
           stale: screen.app.runs.stale
         }
       }
@@ -162,7 +165,8 @@ Column {
         Layout.fillWidth: true
         theme: screen.theme
         rollup: boardCard.subtaskRun ? null : boardCard.runRollup
-        opacity: boardRunMark.dimmed ? 0.5 : 1
+        state: boardCard.subtaskRun ? "" : boardCard.nodeState
+        opacity: screen.app.runs.stale || (boardCard.nodeState === "" && !!boardCard.runState && boardCard.runState.dimmed === true) ? 0.5 : 1
       }
 
       Row {

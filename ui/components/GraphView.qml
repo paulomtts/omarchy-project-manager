@@ -6,6 +6,8 @@ import "../../vendor/canvas" as Local
 import "../../vendor/canvas/positions.js" as Positions
 import "../../core/domain/board.js" as Board
 import "../../core/domain/graph.js" as Graph
+import "../../core/domain/runs.js" as Runs
+import "../../core/domain/states.js" as States
 import "../components" as UI
 import "../theme" as T
 import "../../core/domain/compat.js" as Compat
@@ -57,16 +59,10 @@ Item {
   function nodeState(id) { var s = view._ownValue(view.runStates, id); return typeof s === "string" ? s : "" }
   function nodeTint(entry) {
     var s = view.nodeState(entry.id)
-    return s === "running" ? view.theme.running : s === "paused" ? view.theme.paused
-      : s === "escalated" || s === "dead" ? view.theme.urgent
-      : Board.statusColor(entry.status, view.theme.dim)
+    return s !== "" ? States.color(s, view.theme) : Board.statusColor(entry.status, view.theme.dim)
   }
-  // The mark of a node that needs the user, also while the rest of its run goes on.
-  function alertOf(id) {
-    var s = view.nodeState(id), rollup = view.runRollupOf(id)
-    if (s === "escalated" || s === "dead") return { state: s, dimmed: false }
-    return s === "running" && rollup !== null && rollup.escalated > 0 ? { state: "escalated", dimmed: false } : null
-  }
+  // The mark of a node that needs the user.
+  function alertOf(id) { return Runs.cardMark(view.nodeState(id), view.runMarkOf(id), view.runRollupOf(id), false) }
   // A finished run that speaks for a card is drawn dim, unless it still says
   // something about now; old run data is always dim.
   function rollupStrength(id) {
@@ -943,7 +939,6 @@ Item {
         UI.RunRollupBar {
           theme: view.theme
           rollup: view.runRollupOf(node.entry.id)
-          words: true
           state: view.nodeState(node.entry.id)
           opacity: view.rollupStrength(node.entry.id)
         }
@@ -1068,7 +1063,6 @@ Item {
         UI.RunRollupBar {
           theme: view.theme
           rollup: view.runRollupOf(storyNode.entry.id)
-          words: true
           state: view.nodeState(storyNode.entry.id)
           opacity: view.rollupStrength(storyNode.entry.id)
         }

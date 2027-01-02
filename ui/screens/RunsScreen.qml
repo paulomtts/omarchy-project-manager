@@ -2,6 +2,7 @@ import QtQuick
 import qs.Commons
 import qs.Ui
 import "../../core/domain/runs.js" as Runs
+import "../../core/domain/states.js" as States
 import "../components/runControlFacts.js" as ControlFacts
 import "../components" as UI
 import "../theme" as T
@@ -82,7 +83,7 @@ Column {
   readonly property var finishedStateChips: [
     { id: "all", label: "All finished", tint: screen.theme.dim },
     { id: "done", label: "Done", tint: screen.theme.dim },
-    { id: "escalated", label: "Escalated", tint: screen.theme.dim },
+    { id: "escalated", label: "Needs you", tint: screen.theme.dim },
     { id: "cancelled", label: "Cancelled", tint: screen.theme.dim }
   ]
   readonly property var finishedAgeChips: [
@@ -336,7 +337,7 @@ Column {
   // once; "" for every other state.
   function stateText(state, age) {
     if (state === "dead")
-      return age === "" ? "dead - lease lost" : age === "just now" ? "dead - lease lost just now" : "dead - lease lost " + age + " ago"
+      return States.word(state) + " - lease lost" + (age === "" ? "" : age === "just now" ? " just now" : " " + age + " ago")
     return ""
   }
 
@@ -358,7 +359,7 @@ Column {
     if (state === "dead") return screen.stateText(state, age)
     var progress = Runs.runProgress(run)
     var phase = Runs.currentPhase(run)
-    if (phase === "" && state === "parked") phase = "paused"
+    if (phase === "" && state === "parked") phase = States.word(state)
     var parts = []
     if (progress.total > 0) parts.push(progress.done + "/" + progress.total)
     if (phase !== "") parts.push(phase)
@@ -827,7 +828,7 @@ Column {
       width: parent.width
       visible: row.runState === "escalated"
       text: Runs.escalationReason(row.run)
-      color: screen.theme.warn
+      color: States.color("escalated", screen.theme)
       wrapMode: Text.WordWrap
     }
 

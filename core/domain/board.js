@@ -1,4 +1,5 @@
 .pragma library
+.import "states.js" as States
 .import "text.js" as Text
 .import "results.js" as Results
 .import "compat.js" as Compat
@@ -58,15 +59,7 @@ function subtreeMatches(card, query) {
 // The shell theme has no green/orange/purple/red tokens, so these hues are fixed; todo
 // (and anything unrecognised) takes the caller's neutral colour so it still
 // follows the theme.
-function statusColor(status, fallback) {
-  if (status === "done") return "#7fb069"
-  if (status === "blocked") return "#e8954a"
-  if (status === "in_progress") return "#5fa8d3"
-  if (status === "merged") return "#9b72cf"
-  if (status === "canceled") return "#d9534f"
-  if (status === "archived") return "#3fb59a"
-  return fallback
-}
+function statusColor(status, fallback) { return States.cardColor(status, fallback) }
 
 // unlit has closed this card's work: merged or canceled (or archived, should unlit
 // ever report it). The one list the screens gate unlit run marks on (a visibility

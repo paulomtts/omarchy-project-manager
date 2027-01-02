@@ -1522,7 +1522,7 @@ TestCase {
                                                                   attempts: [{}, { detail: "" }] }] }] },
       rows: [{ card_id: "t1", phase: "other" }]
     })
-    compare(Runs.escalationReason(noDetail), "escalated at review")
+    compare(Runs.escalationReason(noDetail), "failed at review")
 
     // synthetic: a tree with no phase whose status is exactly "failed", fresh per call
     function noFailedTree() {
@@ -1538,7 +1538,7 @@ TestCase {
         { card_id: "t2", phase: "implement", status: failures[f] },
         { card_id: "t3", phase: "verify", status: "done" },
         { card_id: "t4", phase: "mark_done", status: "ok" }] })
-      compare(Runs.escalationReason(oneFailure), "escalated at implement",
+      compare(Runs.escalationReason(oneFailure), "failed at implement",
               failures[f] + ": the failure row, not a later finished row")
     }
 
@@ -1546,12 +1546,12 @@ TestCase {
     var twoFailures = mkRun("r", "escalated", null, { tree: noFailedTree(), rows: [
       { phase: "spec", status: "failed" }, { phase: "review", status: "harness_error" },
       { phase: "mark_done", status: "done" }] })
-    compare(Runs.escalationReason(twoFailures), "escalated at review", "the last failure row")
+    compare(Runs.escalationReason(twoFailures), "failed at review", "the last failure row")
 
     // synthetic: the later failure rows have no usable phase
     var noPhase = mkRun("r", "escalated", null, { tree: noFailedTree(), rows: [
       { phase: "spec", status: "gate_failed" }, { phase: "  ", status: "failed" }, { status: "escalated" }, null, 5] })
-    compare(Runs.escalationReason(noPhase), "escalated at spec", "a failure row without a phase is passed over")
+    compare(Runs.escalationReason(noPhase), "failed at spec", "a failure row without a phase is passed over")
 
     // synthetic: statuses that are not failures, every row with a phase
     var others = ["done", "ok", "started", "pending", "stopped", "cancelled", "FAILED", " failed", "dead",
@@ -1560,41 +1560,41 @@ TestCase {
     for (var o = 0; o < others.length; o++) otherRows.push({ card_id: "t" + o, phase: "p" + o, status: others[o] })
     otherRows.push({ card_id: "tx", phase: "px" })
     compare(Runs.escalationReason(mkRun("r", "escalated", null, { tree: noFailedTree(), rows: otherRows })),
-            "escalated", "no failure status; status match is exact")
+            "needs you", "no failure status; status match is exact")
 
     // synthetic: rows that are not an array
     var notArrays = ["x", {}]
     for (var n = 0; n < notArrays.length; n++)
       compare(Runs.escalationReason(mkRun("r", "escalated", null, { tree: noFailedTree(), rows: notArrays[n] })),
-              "escalated", "rows not an array " + n)
+              "needs you", "rows not an array " + n)
 
     // synthetic: a failed tree phase and a failure row in another phase
     var both = mkRun("r", "escalated", null, {
       tree: { stories: [], subtasks: [{ card_id: "t1", phases: [{ name: "review", status: "failed" }] }] },
       rows: [{ card_id: "t1", phase: "implement", status: "gate_failed" }]
     })
-    compare(Runs.escalationReason(both), "escalated at review", "the failed tree phase wins over rows")
+    compare(Runs.escalationReason(both), "failed at review", "the failed tree phase wins over rows")
 
     var nameless = mkRun("r", "escalated", null, {
       tree: { stories: [], subtasks: [{ card_id: "t1", phases: [{ status: "failed" }] }] },
       rows: [{ card_id: "t1", phase: "spec", status: "failed" }]
     })
-    compare(Runs.escalationReason(nameless), "escalated", "nameless failed phase")
+    compare(Runs.escalationReason(nameless), "needs you", "nameless failed phase")
 
-    compare(Runs.escalationReason(mkRun("r", "escalated", null)), "escalated", "nothing at all")
+    compare(Runs.escalationReason(mkRun("r", "escalated", null)), "needs you", "nothing at all")
 
     var bad = [undefined, null, "x", 5, [], {}, { tree: "x", rows: "y" },
                { tree: { subtasks: [null, { phases: "x" }, { phases: [null, 5] }] }, rows: [null] }]
-    for (var i = 0; i < bad.length; i++) compare(Runs.escalationReason(bad[i]), "escalated", "garbage " + i)
+    for (var i = 0; i < bad.length; i++) compare(Runs.escalationReason(bad[i]), "needs you", "garbage " + i)
   }
 
   // The two escalated captures and the reason each escalated with: status-escalated.json's
-  // failed review phase's detail, and plain "escalated" for the Integrate escalation, whose
+  // failed review phase's detail, and plain "needs you" for the Integrate escalation, whose
   // tree has no failed phase and whose rows have no failure status.
   function escalatedFixtures() {
     return [
       ["status-escalated.json", "phase 'review' gate 'review_blockers_gate' failed: blocked=review, detail=review left 1 unresolved blocker(s): the review-fail marker names m3/task-b1-only-subtask-of-10e26d57"],
-      ["status-escalated-integrate.json", "escalated"]
+      ["status-escalated-integrate.json", "needs you"]
     ]
   }
 
@@ -2766,7 +2766,7 @@ TestCase {
   readonly property string ctlResumeRunning: "The run is still running"
   readonly property string ctlResumeCancelled: "A cancelled run cannot be resumed"
   readonly property string ctlCancelCancelled: "The run is already cancelled"
-  readonly property string ctlResumeEscalatedCard: "An escalated card run cannot be resumed; relaunch it"
+  readonly property string ctlResumeEscalatedCard: "A card run that needs you cannot be resumed; relaunch it"
   readonly property string ctlCloseRunning: "A running run is cancelled, not closed"
   readonly property string ctlLiveReset: "Another unlit process is still driving this run. Pause it first."
 
@@ -3102,7 +3102,7 @@ TestCase {
       ["DeadRunError", "The run's process has died, so nobody can act on this request. Resume picks the run up."],
       ["NotAcceptingError", ctlIntegrate],
       ["RunIsLiveError", "Another unlit process is still driving this run. Wait for it to stop, or pause it; resume only takes over a run whose process died."],
-      ["NotResumableError", "unlit cannot resume this run (cancelled, finished, or an escalated card run). Relaunch starts a new run of the same work."],
+      ["NotResumableError", "unlit cannot resume this run (cancelled, finished, or a card run that needs you). Relaunch starts a new run of the same work."],
       ["CheckpointMismatchError", "The workflow changed since this run saved its progress, so it cannot be resumed. Relaunch starts those cards again from their first phase."],
       ["ClaimedError", "Another run has already claimed this work"],
       ["LockTimeoutError", "unlit is busy; try again in a moment"],
@@ -3297,7 +3297,7 @@ TestCase {
 
   // ---- S2 1.2: run alerts ------------------------------------------------------------------
 
-  // A tree whose subtask t1 failed review: escalationReason gives "escalated at review".
+  // A tree whose subtask t1 failed review: escalationReason gives "failed at review".
   function alTree() {
     return { stories: [], subtasks: [{ card_id: "t1", phases: [{ name: "review", status: "failed" }] }] }
   }
@@ -3340,11 +3340,11 @@ TestCase {
     var id = "run-20261004-0123456789abcdef"
     var a = Runs.newAlerts([alRunning(id)], [mkRun(id, "escalated", null, { tree: alTree() })])
     compare(a.length, 1, "one alert")
-    checkAlert(a[0], id, "milestone …m1", "escalated", "escalated at review", "with milestone")
+    checkAlert(a[0], id, "milestone …m1", "escalated", "failed at review", "with milestone")
 
     var b = Runs.newAlerts([alRunning(id)], [mkRun(id, "escalated", null, { milestone_id: "", tree: alTree() })])
     compare(b.length, 1, "one alert without a milestone")
-    checkAlert(b[0], id, "…89abcdef", "escalated", "escalated at review", "short id title")
+    checkAlert(b[0], id, "…89abcdef", "escalated", "failed at review", "short id title")
 
     var detailTree = { stories: [], subtasks: [{ card_id: "t1",
                        phases: [{ name: "review", status: "failed", detail: "3 tests failed" }] }] }
@@ -3354,7 +3354,7 @@ TestCase {
 
     var d = Runs.newAlerts([alRunning(id)], [mkRun(id, "escalated", null)])
     compare(d.length, 1, "one alert with no tree")
-    compare(d[0].reason, "escalated", "bare escalated reason")
+    compare(d[0].reason, "needs you", "bare escalated reason")
   }
 
   function test_new_alerts_entering_dead() {
@@ -3410,7 +3410,7 @@ TestCase {
 
     var b = Runs.newAlerts([alDead("r")], [alEscalated("r")])
     compare(b.length, 1, "dead -> escalated")
-    checkAlert(b[0], "r", "milestone …m1", "escalated", "escalated at review", "dead -> escalated")
+    checkAlert(b[0], "r", "milestone …m1", "escalated", "failed at review", "dead -> escalated")
   }
 
   function test_new_alerts_one_per_transition() {
@@ -3496,7 +3496,7 @@ TestCase {
     np.status = "escalated"
     var fromBare = Runs.newAlerts([bare], [np])
     compare(fromBare.length, 1, "a prototype-less run with an id alerts")
-    checkAlert(fromBare[0], "np", "…np", "escalated", "escalated", "prototype-less run")
+    checkAlert(fromBare[0], "np", "…np", "escalated", "needs you", "prototype-less run")
 
     // synthetic: garbage, and a bare unlit runs row with an escalated unlit status run
     compare(Runs.newAlerts([], [Runs.normalizeRun(undefined)]).length, 0, "normalised garbage")
@@ -3504,7 +3504,7 @@ TestCase {
                                          status: { run: { milestone_id: "m9", status: "escalated" } } })
     var fromNormalised = Runs.newAlerts([], [normalised])
     compare(fromNormalised.length, 1, "a normalised escalated run")
-    checkAlert(fromNormalised[0], "rz", "milestone …m9", "escalated", "escalated", "normalised run")
+    checkAlert(fromNormalised[0], "rz", "milestone …m9", "escalated", "needs you", "normalised run")
   }
 
   function test_new_alerts_fresh_and_pure() {
@@ -3525,7 +3525,7 @@ TestCase {
     x.push({ id: "junk" })
     var z = Runs.newAlerts(prev, next)
     compare(alIds(z), "a,c", "mutating a result does not change the next one")
-    checkAlert(z[0], "a", "milestone …m1", "escalated", "escalated at review", "after mutation")
+    checkAlert(z[0], "a", "milestone …m1", "escalated", "failed at review", "after mutation")
 
     compare(JSON.stringify(prev), prevJson, "prevRuns unchanged")
     compare(JSON.stringify(next), nextJson, "nextRuns unchanged")
@@ -3549,7 +3549,7 @@ TestCase {
   function test_alertNotification_escalated_fixture() {
     var run = Runs.normalizeRun(amRun("status-escalated.json"))
     var n = Runs.alertNotification(run, "escalated", "omarchy-project-manager", run.id)
-    checkNotification(n, "‼ milestone …55237c2c escalated · omarchy-project-manager",
+    checkNotification(n, "‼ milestone …55237c2c needs you · omarchy-project-manager",
                       anFixtureReason(), "fixture")
     compare(n.body, Runs.escalationReason(run), "body is the run's escalation reason")
   }
@@ -3557,11 +3557,11 @@ TestCase {
   function test_alertNotification_dead() {
     var run = mkRun("20261008T000000Z-deadbeef", "started", false)
     var n = Runs.alertNotification(run, "dead", "alpha", run.id)
-    checkNotification(n, "✖ milestone …m1 died · alpha", "process died", "dead")
+    checkNotification(n, "✕ milestone …m1 stopped · alpha", "process died", "dead")
 
     // exact code points: glyph + space, then space, U+00B7, space before the project
     var t = n.title
-    compare(t.charCodeAt(0), 0x2716, "heavy multiplication x")
+    compare(t.charCodeAt(0), 0x2715, "multiplication x")
     compare(t.charCodeAt(1), 0x20, "space after the glyph")
     compare(t.charCodeAt(t.length - 8), 0x20, "space before the dot")
     compare(t.charCodeAt(t.length - 7), 0xB7, "middle dot")
@@ -3572,15 +3572,15 @@ TestCase {
 
     // runId is not compared with run.id: a usable run titles from itself
     checkNotification(Runs.alertNotification(run, "dead", "alpha", "20261008T143755Z-f18d342f"),
-                      "✖ milestone …m1 died · alpha", "process died", "runId differs from run.id")
+                      "✕ milestone …m1 stopped · alpha", "process died", "runId differs from run.id")
   }
 
   function test_alertNotification_title_without_milestone() {
     var run = mkRun("20261008T000000Z-deadbeef", "escalated", null, { milestone_id: "" })
     checkNotification(Runs.alertNotification(run, "escalated", "alpha", run.id),
-                      "‼ …deadbeef escalated · alpha", "escalated", "escalated, no milestone")
+                      "‼ …deadbeef needs you · alpha", "needs you", "escalated, no milestone")
     checkNotification(Runs.alertNotification(run, "dead", "alpha", run.id),
-                      "✖ …deadbeef died · alpha", "process died", "dead, no milestone")
+                      "✕ …deadbeef stopped · alpha", "process died", "dead, no milestone")
   }
 
   function test_alertNotification_fallback_without_run() {
@@ -3596,23 +3596,23 @@ TestCase {
     for (var i = 0; i < unusable.length; i++) {
       var label = unusable[i][0]
       checkNotification(Runs.alertNotification(unusable[i][1], "escalated", "alpha", runId),
-                        "‼ …f18d342f escalated · alpha", "escalated", label + ", escalated")
+                        "‼ …f18d342f needs you · alpha", "needs you", label + ", escalated")
       checkNotification(Runs.alertNotification(unusable[i][1], "dead", "alpha", runId),
-                        "✖ …f18d342f died · alpha", "process died", label + ", dead")
+                        "✕ …f18d342f stopped · alpha", "process died", label + ", dead")
     }
   }
 
   function test_alertNotification_short_runId_and_garbage_runId() {
     checkNotification(Runs.alertNotification(null, "escalated", "alpha", "abc"),
-                      "‼ …abc escalated · alpha", "escalated", "short runId")
+                      "‼ …abc needs you · alpha", "needs you", "short runId")
     checkNotification(Runs.alertNotification(null, "dead", "alpha", "abc"),
-                      "✖ …abc died · alpha", "process died", "short runId, dead")
+                      "✕ …abc stopped · alpha", "process died", "short runId, dead")
     var garbage = [["null", null], ["number", 7], ["undefined", undefined]]
     for (var i = 0; i < garbage.length; i++) {
       checkNotification(Runs.alertNotification(null, "escalated", "alpha", garbage[i][1]),
-                        "‼ … escalated · alpha", "escalated", garbage[i][0] + " runId")
+                        "‼ … needs you · alpha", "needs you", garbage[i][0] + " runId")
       checkNotification(Runs.alertNotification(null, "dead", "alpha", garbage[i][1]),
-                        "✖ … died · alpha", "process died", garbage[i][0] + " runId, dead")
+                        "✕ … stopped · alpha", "process died", garbage[i][0] + " runId, dead")
     }
   }
 
@@ -3624,18 +3624,18 @@ TestCase {
       var p = projects[i][1]
       var label = projects[i][0] + " project"
       checkNotification(Runs.alertNotification(run, "escalated", p, runId),
-                        "‼ milestone …55237c2c escalated", anFixtureReason(), label + ", fixture")
+                        "‼ milestone …55237c2c needs you", anFixtureReason(), label + ", fixture")
       checkNotification(Runs.alertNotification(run, "dead", p, runId),
-                        "✖ milestone …55237c2c died", "process died", label + ", fixture, dead")
+                        "✕ milestone …55237c2c stopped", "process died", label + ", fixture, dead")
       checkNotification(Runs.alertNotification(null, "escalated", p, runId),
-                        "‼ …f18d342f escalated", "escalated", label + ", no run")
+                        "‼ …f18d342f needs you", "needs you", label + ", no run")
       checkNotification(Runs.alertNotification(null, "dead", p, runId),
-                        "✖ …f18d342f died", "process died", label + ", no run, dead")
+                        "✕ …f18d342f stopped", "process died", label + ", no run, dead")
     }
 
     // whitespace is a non-empty string: shown verbatim, not trimmed
     checkNotification(Runs.alertNotification(null, "dead", "  ", runId),
-                      "✖ …f18d342f died ·   ", "process died", "whitespace project")
+                      "✕ …f18d342f stopped ·   ", "process died", "whitespace project")
   }
 
   function test_alertNotification_other_state_is_escalated() {
@@ -3644,10 +3644,10 @@ TestCase {
                   ["undefined", undefined], ["number", 5]]
     for (var i = 0; i < states.length; i++) {
       checkNotification(Runs.alertNotification(run, states[i][1], "alpha", run.id),
-                        "‼ milestone …55237c2c escalated · alpha", Runs.escalationReason(run),
+                        "‼ milestone …55237c2c needs you · alpha", Runs.escalationReason(run),
                         states[i][0] + " state, fixture")
       checkNotification(Runs.alertNotification(null, states[i][1], "alpha", "20261008T143755Z-f18d342f"),
-                        "‼ …f18d342f escalated · alpha", "escalated", states[i][0] + " state, no run")
+                        "‼ …f18d342f needs you · alpha", "needs you", states[i][0] + " state, no run")
     }
   }
 
@@ -3662,12 +3662,12 @@ TestCase {
     verify(a !== b, "distinct result objects")
     a.title = "changed"
     a.body = "changed"
-    compare(b.title, "‼ milestone …55237c2c escalated · alpha", "mutating one result leaves the other")
+    compare(b.title, "‼ milestone …55237c2c needs you · alpha", "mutating one result leaves the other")
     compare(Runs.alertNotification(run, "escalated", "alpha", run.id).body, anFixtureReason(),
             "mutating a result does not change the next one")
     compare(JSON.stringify(run), before, "run unchanged")
 
-    checkNotification(Runs.alertNotification(), "‼ … escalated", "escalated", "no arguments")
+    checkNotification(Runs.alertNotification(), "‼ … needs you", "needs you", "no arguments")
 
     // every argument combination: two strings, never a throw
     var bare = Object.create(null)
@@ -5916,12 +5916,12 @@ TestCase {
 
     var a = Runs.newAlerts(prev, next, byRoot)
     compare(alIds(a), "r1,r2,r3")
-    checkAlert(a[0], "r1", "Alpha milestone", "escalated", "escalated at review", "mapped title")
+    checkAlert(a[0], "r1", "Alpha milestone", "escalated", "failed at review", "mapped title")
     checkAlert(a[1], "r2", "milestone …m1", "dead", "process died", "its root's map lacks the id")
     checkAlert(a[2], "r3", "…r3", "dead", "process died", "no ids keep the short-id title")
 
     var b = Runs.newAlerts(prev, next)
-    checkAlert(b[0], "r1", "milestone …m1", "escalated", "escalated at review", "titlesByRoot omitted")
+    checkAlert(b[0], "r1", "milestone …m1", "escalated", "failed at review", "titlesByRoot omitted")
     checkAlert(b[2], "r3", "…r3", "dead", "process died", "titlesByRoot omitted, no ids")
 
     var garbage = [null, "x", 5, [], { "/p/a": [] }, { "/p/a": "Alpha" }, { "/p/a": null }]
@@ -6494,7 +6494,7 @@ TestCase {
 
   // The report on the recorded escalated run, with `over`'s keys replacing it.
   function stopEscWant(over) {
-    var want = stopWant({ state: "escalated", headline: "Escalated at review", cardId: stopEscCard, storyId: stopEscStory,
+    var want = stopWant({ state: "escalated", headline: "Needs you at review", cardId: stopEscCard, storyId: stopEscStory,
                           storyTitle: stopEscStoryTitle, phase: "review", detail: stopReviewDetail,
                           attempt: { card_id: stopEscCard, phase: "review", attempt: 1 }, relaunch: stopEscRelaunch() })
     var keys = Object.keys(over)
@@ -6579,7 +6579,7 @@ TestCase {
     subtask.phases.push({ name: "verify", kind: "deterministic", status: "failed",
                           detail: "VerifyError: 2 tests failed", attempts: [] })
     checkReport(Runs.stopReport(Runs.normalizeRun(raw)),
-                stopEscWant({ headline: "Escalated at verify", phase: "verify", detail: "VerifyError: 2 tests failed",
+                stopEscWant({ headline: "Needs you at verify", phase: "verify", detail: "VerifyError: 2 tests failed",
                               attempt: { card_id: stopEscCard, phase: "verify", attempt: 0 } }), "failed step, attempt 0")
   }
 
@@ -6596,7 +6596,7 @@ TestCase {
     raw.status.run.status = "escalated"
     raw.status.stories[2].status = "escalated"
     checkReport(Runs.stopReport(Runs.normalizeRun(raw)),
-                stopWant({ state: "escalated", headline: "Escalated at Integrate", storyId: "integrate", storyTitle: "Integrate",
+                stopWant({ state: "escalated", headline: "Needs you at Integrate", storyId: "integrate", storyTitle: "Integrate",
                            relaunch: { level: "milestone", cardId: "f7f73454-b9c5-464a-b8d4-659dd5b353af", prefix: "m3", base: "main" } }),
                 "integrate story")
   }
@@ -6606,7 +6606,7 @@ TestCase {
     var raw = amRun("status-escalated-integrate.json")
     raw.status.rows.push({ story: "bases", subtask: "base-s1", phase: "merge", attempt: null, state: "failed" })
     checkReport(Runs.stopReport(Runs.normalizeRun(raw)),
-                stopWant({ state: "escalated", headline: "Escalated at Base s1", storyId: "base-s1", storyTitle: "Base s1",
+                stopWant({ state: "escalated", headline: "Needs you at Base s1", storyId: "base-s1", storyTitle: "Base s1",
                            phase: "merge",
                            relaunch: { level: "milestone", cardId: "76043cd6-2077-47d4-afbb-c0ab60e62416", prefix: "m4", base: "main" } }),
                 "base row")
@@ -6614,7 +6614,7 @@ TestCase {
 
   function test_stopReport_escalated_nothing_named() {
     checkReport(Runs.stopReport(Runs.normalizeRun(amRun("status-escalated-integrate.json"))),
-                stopWant({ state: "escalated", headline: "Escalated",
+                stopWant({ state: "escalated", headline: "Needs you",
                            relaunch: { level: "milestone", cardId: "76043cd6-2077-47d4-afbb-c0ab60e62416", prefix: "m4", base: "main" } }),
                 "recorded escalated integrate")
   }
@@ -6742,13 +6742,13 @@ TestCase {
     for (var i = 0; i < notRuns.length; i++) compare(Runs.stopReport(notRuns[i]), null, "not a run " + i)
 
     // synthetic: stopped runs with nothing readable
-    checkReport(Runs.stopReport({ status: "escalated" }), stopWant({ state: "escalated", headline: "Escalated" }), "bare escalated")
+    checkReport(Runs.stopReport({ status: "escalated" }), stopWant({ state: "escalated", headline: "Needs you" }), "bare escalated")
     checkReport(Runs.stopReport({ status: "stopped", tree: "x" }), stopWant({ state: "parked", headline: stopHeadlineParked }), "tree not an object")
     checkReport(Runs.stopReport({ status: "escalated",
                                   tree: { subtasks: [null, { phases: "x" }, { card_id: 5 }], stories: [null] }, rows: [null, 3] }),
-                stopWant({ state: "escalated", headline: "Escalated" }), "broken tree and rows")
+                stopWant({ state: "escalated", headline: "Needs you" }), "broken tree and rows")
     checkReport(Runs.stopReport({ status: "started", lease: "x" }), stopWant({ state: "dead", headline: stopHeadlineDead }), "lease not an object")
-    checkReport(Runs.stopReport({ status: "escalated", tree: { subtasks: "x" } }), stopWant({ state: "escalated", headline: "Escalated" }), "subtasks not an array")
+    checkReport(Runs.stopReport({ status: "escalated", tree: { subtasks: "x" } }), stopWant({ state: "escalated", headline: "Needs you" }), "subtasks not an array")
 
     // synthetic: a real escalated subtask with broken phases, attempts, rows, title and ids
     var broken = { status: "escalated", workflow: 5, milestone_id: 7,
@@ -6757,7 +6757,7 @@ TestCase {
                                         phases: [null, 3, { name: "review", status: "failed", attempts: "x" }] }] },
                    rows: [null, 3, { card_id: "t1", phase: "review", attempt: "x", status: "failed" }] }
     checkReport(Runs.stopReport(broken),
-                stopWant({ state: "escalated", headline: "Escalated at review", cardId: "t1", storyId: "s1", phase: "review",
+                stopWant({ state: "escalated", headline: "Needs you at review", cardId: "t1", storyId: "s1", phase: "review",
                            attempt: { card_id: "t1", phase: "review", attempt: 0 } }), "broken escalated subtask")
 
     // synthetic: a dead run with a numeric heartbeat and odd attempts
@@ -6794,7 +6794,7 @@ TestCase {
     raw.status.stories[1].subtasks[0].phases[11].status = "done"
     raw.status.rows[raw.status.rows.length - 1].subtask = stopEscPending
     checkReport(Runs.stopReport(Runs.normalizeRun(raw)),
-                stopEscWant({ headline: "Escalated", phase: "", detail: "", attempt: null }), "another card's failed row")
+                stopEscWant({ headline: "Needs you", phase: "", detail: "", attempt: null }), "another card's failed row")
   }
 
   function test_stopReport_last_failed_row_wins() {
@@ -6827,7 +6827,7 @@ TestCase {
     raw.status.stories[1].subtasks[0].status = "started"
     var cardA = "f6ac3b15-77df-4921-a9c0-0b442db53bb5"
     checkReport(Runs.stopReport(Runs.normalizeRun(raw)),
-                stopEscWant({ headline: "Escalated at explore", cardId: cardA, storyId: "c16cfbe3-ca4f-4f27-8bdb-f595620296c6",
+                stopEscWant({ headline: "Needs you at explore", cardId: cardA, storyId: "c16cfbe3-ca4f-4f27-8bdb-f595620296c6",
                               storyTitle: "Story A: the first level", phase: "explore", detail: "",
                               attempt: { card_id: cardA, phase: "explore", attempt: 1 } }), "first failed phase in tree order")
   }
@@ -6839,13 +6839,13 @@ TestCase {
     raw.status.run.status = "escalated"
     raw.status.rows.push({ story: "bases", subtask: "base-s1", phase: "merge", attempt: null, state: "ok" })
     checkReport(Runs.stopReport(Runs.normalizeRun(raw)),
-                stopWant({ state: "escalated", headline: "Escalated", relaunch: relaunch }), "done story and ok row are not named")
+                stopWant({ state: "escalated", headline: "Needs you", relaunch: relaunch }), "done story and ok row are not named")
 
     // synthetic: a failed synthetic row wins over an escalated synthetic story
     raw.status.stories[2].status = "escalated"
     raw.status.rows.push({ story: "bases", subtask: "base-s1", phase: "merge", attempt: null, state: "failed" })
     checkReport(Runs.stopReport(Runs.normalizeRun(raw)),
-                stopWant({ state: "escalated", headline: "Escalated at Base s1", storyId: "base-s1", storyTitle: "Base s1",
+                stopWant({ state: "escalated", headline: "Needs you at Base s1", storyId: "base-s1", storyTitle: "Base s1",
                            phase: "merge", relaunch: relaunch }), "row wins over story")
   }
 

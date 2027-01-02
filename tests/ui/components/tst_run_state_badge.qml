@@ -29,6 +29,8 @@ TestCase {
     property real headingSize: 19
     property color accent: "#11aa22"
     property color warn: "#cc8800"
+    property color running: "#00ccdd"
+    property color paused: "#dddd00"
   }
 
   // The same theme without the tokens, built here so the fallback case holds
@@ -61,21 +63,21 @@ TestCase {
     var badge = make({ theme: tokenTheme, state: "running" })
     compare(badge.visible, true)
     compare(textOf(badge), "RUNNING")
-    verify(Qt.colorEqual(badge.tint, "#11aa22"), "the accent token")
+    verify(Qt.colorEqual(badge.tint, "#00ccdd"), "the running token")
     compare(badge.radius, badge.height / 2, "the Badge pill")
     compare(badge.opacity, 1)
     wait(120)
     compare(badge.opacity, 1, "it never fades")
-    verify(Qt.colorEqual(make({ theme: plainTheme, state: "running" }).tint, "#7ed491"), "the fallback green")
+    verify(Qt.colorEqual(make({ theme: plainTheme, state: "running" }).tint, "#00e5ff"), "the fallback cyan")
   }
 
   // 2
   function test_escalated() {
     var badge = make({ theme: tokenTheme, state: "escalated" })
     compare(badge.visible, true)
-    compare(textOf(badge), "ESCALATED")
-    verify(Qt.colorEqual(badge.tint, "#cc8800"), "the warn token")
-    verify(Qt.colorEqual(make({ theme: plainTheme, state: "escalated" }).tint, "#f0b54a"), "the fallback amber")
+    compare(textOf(badge), "NEEDS YOU")
+    verify(Qt.colorEqual(badge.tint, "#ff3300"), "the urgent token")
+    verify(Qt.colorEqual(make({ theme: plainTheme, state: "escalated" }).tint, "#ff3300"), "every theme has it")
   }
 
   function test_paused() {
@@ -107,7 +109,7 @@ TestCase {
   // 4
   function test_no_glyphs() {
     var states = ["running", "parked", "escalated"]
-    var glyphs = ["⟳", "⚠", "⏸"]
+    var glyphs = ["●", "⚠", "\uF04C"]
     for (var i = 0; i < states.length; i++) {
       var text = textOf(make({ theme: tokenTheme, state: states[i] }))
       for (var j = 0; j < glyphs.length; j++)
@@ -127,8 +129,8 @@ TestCase {
     compare(textOf(badge), "")
     badge.state = "escalated"
     compare(badge.visible, true)
-    compare(textOf(badge), "ESCALATED")
-    verify(Qt.colorEqual(badge.tint, "#cc8800"))
+    compare(textOf(badge), "NEEDS YOU")
+    verify(Qt.colorEqual(badge.tint, "#ff3300"))
   }
 
   // 6
@@ -141,7 +143,7 @@ TestCase {
   // Review Focus: a null theme falls back to the badge's own Theme, quietly.
   function test_null_theme_uses_its_own_theme() {
     var own = createTemporaryObject(themeC, tc)
-    var expected = own.accent === undefined ? "#7ed491" : own.accent
+    var expected = own.running
     var badge = make({ theme: tokenTheme, state: "running" })
     badge.theme = null
     wait(0)

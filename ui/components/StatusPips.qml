@@ -3,7 +3,7 @@ import qs.Commons
 import qs.Commons as Cm
 import "../../core/domain/board.js" as Board
 import "../theme" as T
-import "themeToken.js" as Tokens
+import "../../core/domain/states.js" as States
 import "../../core/domain/compat.js" as Compat
 
 // One small circle per subtask, in the board's own status colours, with
@@ -75,8 +75,8 @@ Row {
       border.color: pips.palette ? pips.palette.foreground : Cm.Color.foreground
       anchors.verticalCenter: parent ? parent.verticalCenter : undefined
       readonly property bool paused: !!pip.modelData && pips.pausedList.indexOf(pip.modelData.id) >= 0
-      color: pip.ringed ? Tokens.token(pips.palette, "running", "#00e5ff")
-        : pip.paused ? Tokens.token(pips.palette, "paused", "#ffe14d")
+      color: pip.ringed ? States.color("running", pips.palette)
+        : pip.paused ? States.color("paused", pips.palette)
         : Board.statusColor(pip.modelData ? pip.modelData.status : "",
                                pips.palette ? pips.palette.dim : Cm.Color.foreground)
       opacity: (pip.modelData && pip.modelData.status === "in_progress") ? pips.pulseOpacity : 1

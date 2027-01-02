@@ -6,8 +6,8 @@ import "../theme" as T
 
 // The toolbar's unlit run strip, beside MilestoneJobIndicator: one segment per
 // non-zero count, each the shared run glyph immediately followed by the count
-// (`⟳2 ⏸1 ‼1`), in the order running, parked, attention. Attention reads in
-// `urgent`; every state keeps its glyph, so colour is never the only signal.
+// (`●2 ‼1`), in the order running, parked, attention, each in its state's colour
+// (states.js); every state keeps its glyph, so colour is never the only signal.
 // Static: no animation.
 //
 // Presentation only: the owner computes the three counts (attention is
@@ -50,6 +50,7 @@ Item {
       visible: indicator.runningCount > 0
       theme: indicator.theme
       text: RunGlyphs.glyphOf("running") + indicator.runningCount
+      tone: "running"
       onClicked: indicator.filterRequested("live")
     }
 
@@ -58,6 +59,7 @@ Item {
       visible: indicator.parkedCount > 0
       theme: indicator.theme
       text: RunGlyphs.glyphOf("parked") + indicator.parkedCount
+      tone: "paused"
       onClicked: indicator.filterRequested("parked")
     }
 

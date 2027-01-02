@@ -157,12 +157,12 @@ TestCase {
     rows.push(eventRow(9, { level: "story", status: "done", glyph: "done", detail: "fine" }))
     var pane = make({ rows: rows })
     for (var j = 0; j < failures.length; j++) {
-      compare(part(pane, j + 1, "eventsRowGlyph").text, RG.GLYPHS.escalated, failures[j] + " at level " + levels[j] + " shows ‼")
+      compare(part(pane, j + 1, "eventsRowGlyph").text, RG.glyphOf("escalated"), failures[j] + " at level " + levels[j] + " shows ‼")
       var parts = ["eventsRowGlyph", "eventsRowLabel", "eventsRowStatus"]
       for (var k = 0; k < parts.length; k++)
         verify(Qt.colorEqual(part(pane, j + 1, parts[k]).color, testTheme.urgent), failures[j] + " " + parts[k])
     }
-    compare(part(pane, 9, "eventsRowGlyph").text, RG.GLYPHS.done)
+    compare(part(pane, 9, "eventsRowGlyph").text, RG.glyphOf("done"))
     var all = ["eventsRowTime", "eventsRowGlyph", "eventsRowLabel", "eventsRowStatus",
                "eventsRowDuration", "eventsRowDetail"]
     for (var m = 0; m < all.length; m++)

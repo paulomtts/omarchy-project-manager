@@ -1,7 +1,7 @@
 // tests/ui/components/tst_run_rollup_bar.qml
-// ui/components/RunRollupBar.qml: a milestone/story's run rollup under its
-// title, one caption segment per non-zero count (the RunBadge glyphs, then
-// "N pending"), escalated in `urgent`, and nothing at all for an empty rollup.
+// ui/components/RunRollupBar.qml: what a run does with a milestone or a story, in
+// words: its state first, in that state's colour, then the cards that need the
+// user, the done and the pending ones; nothing at all for neither.
 import QtQuick
 import QtTest
 import "../../helpers/find.js" as H
@@ -16,99 +16,54 @@ TestCase {
   width: 400; height: 200
 
   T.Theme { id: testTheme; foreground: "#eeeeee"; dim: "#777777"; urgent: "#ff3300" }
-
   Component { id: barC; UI.RunRollupBar {} }
 
-  function make(rollup, theme) {
-    var bar = createTemporaryObject(barC, tc, { theme: theme || null, rollup: rollup })
+  function make(rollup, state) {
+    var bar = createTemporaryObject(barC, tc, { theme: testTheme, rollup: rollup, state: state || "" })
     wait(30)
     return bar
   }
+  // The words shown, in the order they are drawn.
+  function words(bar) {
+    return ["runRollupState", "runRollupEscalated", "runRollupDone", "runRollupPending"].map(function(n) { return H.find(bar, n) })
+      .filter(function(t) { return t.visible }).sort(function(a, b) { return a.x - b.x }).map(function(t) { return t.text }).join("|")
+  }
 
-  function seg(bar, name) { return H.find(bar, name) }
-
-  function test_segments() {
-    var bar = make({ running: 2, parked: 1, escalated: 0, done: 3, pending: 0, total: 6 }, testTheme)
-    compare(bar.objectName, "runRollupBar")
+  function test_words_data() {
+    return [
+      { tag: "running", r: { running: 1, done: 3, pending: 2, total: 6 }, s: "running", want: "running|3 done|2 pending" },
+      { tag: "several running", r: { running: 2, total: 2 }, s: "running", want: "2 running" },
+      { tag: "running with one in trouble", r: { running: 1, escalated: 1, total: 2 }, s: "running", want: "running|1 needs you" },
+      { tag: "paused, though a card row still reads started", r: { running: 1, pending: 2, total: 3 }, s: "paused", want: "paused|2 pending" },
+      { tag: "needs you", r: { escalated: 1, done: 1, total: 2 }, s: "escalated", want: "needs you|1 done" },
+      { tag: "several need you", r: { escalated: 2, total: 2 }, s: "escalated", want: "2 need you" },
+      { tag: "its process is gone", r: { running: 1, total: 1 }, s: "dead", want: "stopped" },
+      { tag: "a finished run", r: { done: 4, total: 4 }, s: "", want: "4 done" },
+      { tag: "a state without counts", r: null, s: "running", want: "running" },
+      { tag: "garbage counts", r: { running: "2", done: Infinity, pending: 1, total: 4 }, s: "", want: "1 pending" }]
+  }
+  function test_words(d) {
+    var bar = make(d.r, d.s)
     compare(bar.visible, true)
-    var running = seg(bar, "runRollupRunning")
-    var parked = seg(bar, "runRollupParked")
-    var done = seg(bar, "runRollupDone")
-    verify(running && parked && done)
-    compare(running.visible, true)
-    compare(running.text, "⟳ 2")
-    compare(parked.visible, true)
-    compare(parked.text, "⏸ 1")
-    compare(done.visible, true)
-    compare(done.text, "✔ 3")
-    compare(seg(bar, "runRollupEscalated").visible, false, "a zero count is not shown")
-    compare(seg(bar, "runRollupPending").visible, false)
-    verify(running.x < parked.x && parked.x < done.x, "running, parked, ..., done in that order")
+    compare(words(bar), d.want)
   }
 
-  function test_pending_segment() {
-    var bar = make({ running: 1, pending: 4, total: 5 }, testTheme)
-    var pending = seg(bar, "runRollupPending")
-    compare(pending.visible, true)
-    compare(pending.text, "4 pending")
-    verify(seg(bar, "runRollupRunning").x < pending.x, "pending comes last")
+  function test_nothing_to_say_hides_the_bar_data() {
+    return [{ tag: "null", r: null }, { tag: "zero", r: { done: 0, total: 0 } }, { tag: "empty", r: {} },
+            { tag: "a string", r: "garbage" }, { tag: "a numeric string total", r: { done: 1, total: "4" } }]
   }
+  function test_nothing_to_say_hides_the_bar(d) { compare(make(d.r).visible, false) }
 
-  function test_escalated_urgent() {
-    var bar = make({ escalated: 2, total: 2 }, testTheme)
-    var escalated = seg(bar, "runRollupEscalated")
-    compare(escalated.visible, true)
-    compare(escalated.text, "‼ 2")
-    verify(Qt.colorEqual(escalated.color, testTheme.urgent))
-
-    // No theme handed down: the bar's own fallback Theme, still urgent.
-    var own = make({ escalated: 1, total: 1 })
-    verify(own.palette, "falls back to its own Theme")
-    var e = seg(own, "runRollupEscalated")
-    verify(Qt.colorEqual(e.color, own.palette.urgent))
-    var names = ["runRollupRunning", "runRollupParked", "runRollupEscalated", "runRollupDone", "runRollupPending"]
-    for (var i = 0; i < names.length; i++) {
-      var c = seg(own, names[i]).color
-      verify(!Qt.colorEqual(c, "#9b72cf") && !Qt.colorEqual(c, "#d9534f"), names[i])
-    }
-  }
-
-  function test_empty_hidden() {
-    compare(make(null).visible, false, "no rollup, no bar")
-    compare(make({ running: 0, parked: 0, escalated: 0, done: 0, pending: 0, total: 0 }).visible, false)
-    var bar = make({ running: 1, total: 1 })
-    compare(bar.visible, true)
-    bar.rollup = null
-    wait(30)
-    compare(bar.visible, false, "clearing the rollup hides it")
-  }
-
-  function test_partial_rollup() {
-    var bar = make({ running: 1, total: 1 }, testTheme)
-    compare(bar.visible, true)
-    compare(seg(bar, "runRollupRunning").text, "⟳ 1")
-    compare(seg(bar, "runRollupParked").visible, false, "a missing field is 0")
-    compare(seg(bar, "runRollupEscalated").visible, false)
-    compare(seg(bar, "runRollupDone").visible, false)
-    compare(seg(bar, "runRollupPending").visible, false)
-    compare(make({}).visible, false, "no total: nothing to show")
-    compare(make("garbage").visible, false, "a non-object is empty")
-    compare(make({ running: -2, parked: "x", total: 3 }, testTheme).visible, true)
-    var loose = make({ running: "2", parked: true, done: Infinity, pending: 1, total: "4" }, testTheme)
-    compare(loose.visible, false, "a numeric-string total is garbage, so nothing to show")
-    var strict = make({ running: "2", parked: true, done: Infinity, pending: 1, total: 4 }, testTheme)
-    compare(seg(strict, "runRollupRunning").visible, false, "a numeric string is not a count")
-    compare(seg(strict, "runRollupParked").visible, false, "a boolean is not a count")
-    compare(seg(strict, "runRollupDone").visible, false, "Infinity is not a count")
-    compare(seg(strict, "runRollupPending").text, "1 pending")
-  }
-
-  function test_segment_tints() {
-    var bar = make({ running: 1, parked: 1, escalated: 1, done: 1, pending: 1, total: 5 }, testTheme)
-    verify(Qt.colorEqual(seg(bar, "runRollupRunning").color, testTheme.foreground), "running reads in foreground")
-    verify(Qt.colorEqual(seg(bar, "runRollupParked").color, testTheme.foreground), "parked reads in foreground")
-    verify(Qt.colorEqual(seg(bar, "runRollupEscalated").color, testTheme.urgent), "escalated reads in urgent")
-    verify(Qt.colorEqual(seg(bar, "runRollupDone").color, testTheme.dim), "done recedes to dim")
-    verify(Qt.colorEqual(seg(bar, "runRollupPending").color, testTheme.dim), "pending recedes to dim")
+  function test_each_word_has_its_states_colour() {
+    var all = { running: 1, escalated: 1, done: 1, pending: 1, total: 4 }
+    var bar = make(all, "running")
+    verify(Qt.colorEqual(H.find(bar, "runRollupState").color, testTheme.running))
+    verify(Qt.colorEqual(H.find(bar, "runRollupEscalated").color, testTheme.urgent))
+    verify(Qt.colorEqual(H.find(bar, "runRollupDone").color, testTheme.dim), "what is done recedes")
+    verify(Qt.colorEqual(H.find(bar, "runRollupPending").color, testTheme.dim))
+    verify(Qt.colorEqual(H.find(make(all, "paused"), "runRollupState").color, testTheme.paused))
+    verify(Qt.colorEqual(H.find(make(all, "escalated"), "runRollupState").color, testTheme.urgent))
+    var own = createTemporaryObject(barC, tc, { rollup: all, state: "escalated" })
+    verify(Qt.colorEqual(H.find(own, "runRollupState").color, own.palette.urgent), "no theme handed down: its own")
   }
 }

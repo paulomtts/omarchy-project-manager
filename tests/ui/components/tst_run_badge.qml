@@ -1,7 +1,6 @@
 // tests/ui/components/tst_run_badge.qml
 // ui/components/RunBadge.qml: an unlit run's state as a glyph inside a Badge ring
-// (never colour alone), with a subtask's phase beside it or a parent's
-// non-zero counts instead of it. Escalated reads in `urgent`; only a visible,
+// (never colour alone), with a subtask's phase beside it, in the state's colour; only a visible,
 // active running badge pulses, through the shared Pulse.
 import QtQuick
 import QtTest
@@ -33,11 +32,11 @@ TestCase {
   function test_running() {
     var badge = make({ theme: testTheme, state: "running" })
     compare(badge.objectName, "runBadge")
-    compare(badge.glyph, "⟳")
-    compare(textOf(badge), "⟳")
+    compare(badge.glyph, "●")
+    compare(textOf(badge), "●")
     compare(badge.visible, true)
     verify(badge.radius > 0, "the glyph sits in the Badge ring")
-    verify(Qt.colorEqual(badge.tint, testTheme.foreground))
+    verify(Qt.colorEqual(badge.tint, testTheme.running))
     compare(badge.pulsing, true, "a visible running badge pulses")
     wait(120)
     verify(badge.opacity < 1, "the ring fades")
@@ -75,11 +74,11 @@ TestCase {
 
   function test_parked() {
     var badge = make({ theme: testTheme, state: "parked" })
-    compare(badge.glyph, "⏸")
-    compare(textOf(badge), "⏸")
+    compare(badge.glyph, "\uF04C")
+    compare(textOf(badge), "\uF04C")
     compare(badge.pulsing, false)
     compare(badge.opacity, 1)
-    verify(Qt.colorEqual(badge.tint, testTheme.foreground))
+    verify(Qt.colorEqual(badge.tint, testTheme.paused))
   }
 
   function test_escalated() {
@@ -98,10 +97,10 @@ TestCase {
 
   function test_dead() {
     var badge = make({ theme: testTheme, state: "dead" })
-    compare(badge.glyph, "✖")
-    compare(textOf(badge), "✖")
+    compare(badge.glyph, "✕")
+    compare(textOf(badge), "✕")
     compare(badge.pulsing, false)
-    verify(Qt.colorEqual(badge.tint, testTheme.foreground))
+    verify(Qt.colorEqual(badge.tint, testTheme.urgent))
   }
 
   function test_cancelled() {
@@ -113,9 +112,9 @@ TestCase {
 
   function test_done() {
     var badge = make({ theme: testTheme, state: "done" })
-    compare(badge.glyph, "✔")
-    compare(textOf(badge), "✔")
-    verify(Qt.colorEqual(badge.tint, testTheme.dim))
+    compare(badge.glyph, "✓")
+    compare(textOf(badge), "✓")
+    verify(Qt.colorEqual(badge.tint, "#7fb069"), "a done card's colour")
   }
 
   function test_unknown_state_hidden() {
@@ -130,40 +129,12 @@ TestCase {
 
   function test_phase_text() {
     var badge = make({ theme: testTheme, state: "running", phase: "implement" })
-    compare(textOf(badge), "⟳ implement")
+    compare(textOf(badge), "● implement")
     badge.phase = ""
     wait(30)
-    compare(textOf(badge), "⟳", "no phase, just the glyph")
+    compare(textOf(badge), "●", "no phase, just the glyph")
     var parked = make({ theme: testTheme, state: "parked", phase: "plan" })
-    compare(textOf(parked), "⏸ plan")
-  }
-
-  function test_parent_counts() {
-    var badge = make({ theme: testTheme, counts: { running: 2, parked: 1, escalated: 0, done: 0 } })
-    compare(textOf(badge), "⟳ 2 ⏸ 1")
-    compare(badge.visible, true)
-    verify(Qt.colorEqual(badge.tint, testTheme.foreground), "the counts form is neutral")
-
-    badge.counts = { running: 0, parked: 0, escalated: 3, done: 4 }
-    wait(30)
-    compare(textOf(badge), "‼ 3 ✔ 4")
-
-    // Counts win over the single state: no phase, and no single running ring to pulse.
-    var both = make({ theme: testTheme, state: "running", phase: "plan", counts: { running: 1 } })
-    compare(textOf(both), "⟳ 1")
-    compare(both.pulsing, false)
-
-    // Missing and garbage entries count as 0.
-    var odd = make({ theme: testTheme, counts: { running: -1, parked: "x", done: 2 } })
-    compare(textOf(odd), "✔ 2")
-    // A count must be a finite number: a numeric string, a boolean or Infinity is garbage too.
-    var loose = make({ theme: testTheme, counts: { running: "2", parked: true, escalated: Infinity, done: 1 } })
-    compare(textOf(loose), "✔ 1")
-
-    var zero = make({ theme: testTheme, counts: { running: 0, parked: 0, escalated: 0, done: 0 } })
-    compare(zero.visible, false, "all-zero counts show nothing")
-    var empty = make({ theme: testTheme, counts: {} })
-    compare(empty.visible, false)
+    compare(textOf(parked), "\uF04C plan")
   }
 
   function test_no_forbidden_colours() {

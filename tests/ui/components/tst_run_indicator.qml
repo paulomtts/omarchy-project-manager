@@ -63,7 +63,7 @@ TestCase {
     compare(String(running.text), RG.glyphOf("running") + "2")
     compare(String(parked.text), RG.glyphOf("parked") + "1")
     compare(String(attention.text), RG.glyphOf("escalated") + "1")
-    compare(String(running.text), "⟳2", "the shared running glyph, no space")
+    compare(String(running.text), "●2", "the shared running glyph, no space")
     verify(xOf(ind, running) < xOf(ind, parked) && xOf(ind, parked) < xOf(ind, attention),
       "running, parked, attention in that order")
   }
@@ -97,11 +97,11 @@ TestCase {
     compare(filters.signalArguments[2][0], "attention")
   }
 
-  function test_attention_reads_urgent_and_the_rest_foreground() {
+  function test_each_count_has_its_states_colour() {
     var ind = make({ running: 1, parked: 1, attention: 1, theme: testTheme })
     verify(Qt.colorEqual(seg(ind, "runIndicatorAttention").foreground, testTheme.urgent), "attention is urgent")
-    verify(Qt.colorEqual(seg(ind, "runIndicatorRunning").foreground, testTheme.foreground), "running is foreground")
-    verify(Qt.colorEqual(seg(ind, "runIndicatorParked").foreground, testTheme.foreground), "parked is foreground")
+    verify(Qt.colorEqual(seg(ind, "runIndicatorRunning").foreground, testTheme.running), "running")
+    verify(Qt.colorEqual(seg(ind, "runIndicatorParked").foreground, testTheme.paused), "paused")
     var names = ["runIndicatorRunning", "runIndicatorParked", "runIndicatorAttention"]
     for (var i = 0; i < names.length; i++) {
       var c = seg(ind, names[i]).foreground
@@ -114,7 +114,7 @@ TestCase {
     verify(ind.theme, "falls back to its own Theme")
     compare(ind.visible, true)
     verify(Qt.colorEqual(seg(ind, "runIndicatorAttention").foreground, ind.theme.urgent))
-    verify(Qt.colorEqual(seg(ind, "runIndicatorRunning").foreground, ind.theme.foreground))
+    verify(Qt.colorEqual(seg(ind, "runIndicatorRunning").foreground, ind.theme.running))
   }
 
   function test_live_count_changes_hide_and_show_it() {

@@ -389,7 +389,7 @@ TestCase {
   // Spec 3. sample(): 0 running, 1 escalated, 2 dead, 3 parked, 4 cancelled, 5 done.
   function test_the_state_badge_shows_for_running_escalated_and_paused_only() {
     var s = make(sample()); if (!s) return
-    var want = ["RUNNING", "ESCALATED", "", "PAUSED", "", ""]
+    var want = ["RUNNING", "NEEDS YOU", "", "PAUSED", "", ""]
     for (var i = 0; i < 6; i++) {
       var badge = H.find(s.screen, "runRowStateBadge" + i)
       verify(badge, "row " + i)
@@ -420,7 +420,7 @@ TestCase {
     var s = make(sample()); if (!s) return
     compare(H.find(s.screen, "runRowMeta0").text, "1/2 · implement · 5m")
     compare(H.find(s.screen, "runRowMeta1").text, "0/1", "escalated: no started phase, no start")
-    compare(H.find(s.screen, "runRowMeta2").text, "dead - lease lost 7m ago")
+    compare(H.find(s.screen, "runRowMeta2").text, "stopped - lease lost 7m ago")
     verify(Qt.colorEqual(H.find(s.screen, "runRowMeta2").color, s.screen.theme.urgent), "the dead line is urgent")
     compare(H.find(s.screen, "runRowMeta3").text, "paused · 2h")
     compare(String(H.find(s.screen, "runRowMeta3").color), String(s.screen.theme.dim), "every other meta is dim")
@@ -615,12 +615,12 @@ TestCase {
     compare(H.find(s.screen, "runRow2").hasCursor, true)
   }
 
-  function test_an_escalated_row_carries_its_reason_in_warn_flush_left() {
+  function test_an_escalated_row_carries_its_reason_in_urgent_flush_left() {
     var s = make(sample()); if (!s) return
     var reason = H.find(s.screen, "runRowReason1")
     compare(reason.visible, true)
     compare(reason.text, "tests red after 3 attempts")
-    verify(Qt.colorEqual(reason.color, s.screen.theme.warn), "warn, not urgent")
+    verify(Qt.colorEqual(reason.color, s.screen.theme.urgent), "the colour of what needs the user")
     compare(reason.mapToItem(s.screen, 0, 0).x, H.find(s.screen, "runRowId1").mapToItem(s.screen, 0, 0).x, "flush left with the id")
     compare(H.find(s.screen, "runRowReason0").visible, false, "only escalated rows")
     compare(H.find(s.screen, "runRowReason2").visible, false, "not a dead row")
@@ -629,9 +629,9 @@ TestCase {
   function test_dead_and_parked_rows_without_an_age() {
     var s = make([run("run-x-dead0001", "started", null, {}), run("run-x-park0002", "stopped", null, {}),
                   run("run-x-just0003", "started", false, { heartbeat_at: ago(10000) })]); if (!s) return
-    compare(H.find(s.screen, "runRowMeta0").text, "dead - lease lost")
+    compare(H.find(s.screen, "runRowMeta0").text, "stopped - lease lost")
     compare(H.find(s.screen, "runRowMeta1").text, "paused")
-    compare(H.find(s.screen, "runRowMeta2").text, "dead - lease lost just now", "never \"just now ago\"")
+    compare(H.find(s.screen, "runRowMeta2").text, "stopped - lease lost just now", "never \"just now ago\"")
     compare(s.screen.stateText("parked", "2h"), "", "stateText names dead runs only")
     compare(s.screen.stateText("running", "2h"), "")
   }
@@ -714,7 +714,7 @@ TestCase {
     s.runs.toggleRunFilter("finished")
     wait(20)
     var ids = ["all", "done", "escalated", "cancelled"]
-    var labels = ["All finished", "Done", "Escalated", "Cancelled"]
+    var labels = ["All finished", "Done", "Needs you", "Cancelled"]
     for (var i = 0; i < ids.length; i++) compare(H.find(s.screen, "runStateChip" + ids[i]).text, labels[i])
     compare(H.find(s.screen, "runStateChips").model.length, 4)
     compare(H.find(s.screen, "runStateChipall").active, true, "\"\" is All finished")
@@ -860,7 +860,8 @@ TestCase {
     compare(H.find(s.screen, "runRow0"), null)
     compare(H.find(s.screen, "runsMessage").text, "No Paused runs.")
     verify(H.find(s.screen, "runsShowOlder0"), "still offered with no row")
-    verify(topOf(s, "runsMessage") < topOf(s, "runsShowOlder0"), "under the status line")
+    // The column lays itself out on a later frame, which a busy machine delays.
+    tryVerify(function() { return topOf(s, "runsMessage") < topOf(s, "runsShowOlder0") }, 5000, "under the status line")
   }
 
   function test_show_older_passes_the_registry_spelling_and_a_doubled_root_gets_one_button() {

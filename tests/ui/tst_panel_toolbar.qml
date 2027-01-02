@@ -322,7 +322,7 @@ TestCase {
     compare(ind.visible, true)
     var running = H.find(p, "runIndicatorRunning")
     compare(String(running.text), RG.glyphOf("running") + "1")
-    compare(String(running.text), "⟳1")
+    compare(String(running.text), "●1")
     verify(ind.width > 0, "a visible strip has a width")
     var toolbar = H.find(p, "panelToolbar")
     var right = ind.mapToItem(toolbar, 0, 0).x + ind.width

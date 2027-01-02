@@ -604,7 +604,7 @@ TestCase {
     compare(s.notifyRunners.length, 1)
     var n = Runs.alertNotification(null, "escalated", "alpha", tc.runId)
     verify(n.title.indexOf(Runs.shortId({ id: tc.runId })) >= 0, n.title)
-    compare(n.body, "escalated")
+    compare(n.body, "needs you")
     compare(argv(s.notifyRunners[0].current), notifyCmd(s, n))
     s.destroy()
   }
@@ -614,7 +614,7 @@ TestCase {
     var r = toSnapshot(s, alertOf({ state: "dead" }))
     reply(r.current, JSON.stringify({ ok: false, error: { type: "HelperError", message: "boom" } }), 1)
     var n = Runs.alertNotification(null, "dead", "alpha", tc.runId)
-    verify(n.title.indexOf("✖") === 0, n.title)
+    verify(n.title.indexOf("✕") === 0, n.title)
     compare(n.body, "process died")
     compare(s.notifyRunners.length, 1)
     compare(argv(s.notifyRunners[0].current), notifyCmd(s, n))
