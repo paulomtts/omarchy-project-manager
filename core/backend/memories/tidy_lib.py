@@ -45,8 +45,12 @@ SCHEMA = _object({"proposals": _list(_object({
 }, ["kind", "title", "reason", "files", "proof"]))})
 
 
+def digest_bytes(data):
+    return hashlib.sha256(data).hexdigest()
+
+
 def digest(text):
-    return hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()
+    return digest_bytes(text.encode("utf-8", "surrogatepass"))
 
 
 def size(texts):
@@ -103,13 +107,23 @@ def _line(value, limit=300):
 
 def _edited(notes, edits):
     """{file: new text} after `edits`. Each old text must be in its note exactly once:
-    that is what proves the AI read this note, and that the change lands in one place."""
-    out = {}
+    that is what proves the AI read this note, and that the change lands in one place.
+    All are found in the note as it is, so none can build on, or cut into, another."""
+    spans = {}
     for e in edits:
-        text = out.get(e["file"], notes.get(e["file"]))
+        text = notes.get(e["file"])
         if text is None or not e["old"] or text.count(e["old"]) != 1:
             raise _Bad()
-        out[e["file"]] = text.replace(e["old"], e["new"])
+        at = text.index(e["old"])
+        spans.setdefault(e["file"], []).append((at, at + len(e["old"]), e["new"]))
+    out = {}
+    for name, found in spans.items():
+        text, end = notes[name], len(notes[name])
+        for start, stop, new in sorted(found, reverse=True):
+            if stop > end:
+                raise _Bad()
+            text, end = text[:start] + new + text[stop:], start
+        out[name] = text
     return out
 
 
@@ -171,7 +185,7 @@ def _excerpts(notes, edits, side):
     return out
 
 
-def _proposal(raw, notes, taken):
+def _proposal(raw, notes, taken, names):
     if not isinstance(raw, dict) or raw.get("kind") not in KINDS:
         raise _Bad()
     kind, title, files = raw["kind"], _line(raw.get("title")), raw.get("files")
@@ -225,7 +239,7 @@ def _proposal(raw, notes, taken):
                 lib.check_filename(target, creating=True)
             except lib.Refused:
                 raise _Bad()
-            if kind == "shorten" or target in notes or target in taken:
+            if kind == "shorten" or target in notes or target in names or target in taken:
                 raise _Bad()
         text = text.rstrip("\n") + "\n"
         _check_text(text)
@@ -242,17 +256,19 @@ def _proposal(raw, notes, taken):
     return p
 
 
-def read_proposals(raw, notes):
+def read_proposals(raw, notes, names=()):
     """(the usable proposals, how many were left out). A note belongs to one proposal
-    only, so that saying yes to one can never spoil another."""
+    only, so that saying yes to one can never spoil another. `names` is everything in
+    the folder, notes that could not be read too: no new note may take such a name."""
     given = raw.get("proposals") if isinstance(raw, dict) else None
     if not isinstance(given, list):
         return None, 0
     usable, taken = [], set()
     for entry in given[:MAX_PROPOSALS]:
         try:
-            p = _proposal(entry, notes, taken)
-        except _Bad:
+            p = _proposal(entry, notes, taken, names)
+        except (_Bad, ValueError, TypeError, KeyError, AttributeError):
+            # One odd proposal costs itself, never the whole reading.
             continue
         taken |= set(p["files"]) | {p.get("change", {}).get("target") or p["files"][0]}
         p["id"] = "p" + str(len(usable) + 1)
@@ -262,13 +278,13 @@ def read_proposals(raw, notes):
 
 # --- what accepted proposals do ---------------------------------------------
 
-def out_of_date(proposal, notes, read):
+def out_of_date(proposal, notes, read, names=()):
     """True when a note it speaks of is not what the AI read (`read`: {file: digest}),
     or the new note's name has been taken meanwhile."""
     if any(f not in notes or digest(notes[f]) != read.get(f) for f in proposal["files"]):
         return True
     target = proposal.get("change", {}).get("target")
-    return bool(target) and target not in proposal["files"] and target in notes
+    return bool(target) and target not in proposal["files"] and (target in notes or target in names)
 
 
 def still_fits(proposal, notes):
@@ -281,13 +297,14 @@ def still_fits(proposal, notes):
     return True
 
 
-def apply(notes, index, changes, gone=None):
+def apply(notes, index, changes, gone=None, names=()):
     """(notes, index) after `changes`: [(files, change, line)], where `line` is an
     owner's decision to add to the end of the first file ("" for none).
 
     Links to a note that goes follow it into the merged note, or become plain words
     when the note is removed. MEMORY.md gets one line for every note and keeps none
-    for a note that is not there; whatever else it says stays. `gone` ({"links", "files"})
+    for a file that is not there (`names`: everything in the folder). A line changes only
+    with what it says of its note, and whatever else the index says stays. `gone` ({"links", "files"})
     remembers from one writing of a list to the next where each old name went."""
     gone = {} if gone is None else gone
     new, moved, moved_files = dict(notes), gone.setdefault("links", {}), gone.setdefault("files", {})
@@ -331,25 +348,45 @@ def apply(notes, index, changes, gone=None):
         to = moved_files[m.group(2)]
         return "[" + m.group(1) + "](" + to + ")" if to else m.group(1)
 
+    def follow(text):
+        return _outside_code(text, lambda p: FILE_LINK_RE.sub(file_link, LINK_RE.sub(link, p)))
+
     for name in new:
-        new[name] = _outside_code(new[name], lambda p: FILE_LINK_RE.sub(file_link, LINK_RE.sub(link, p)))
-    return new, _index_of(notes, new, index)
+        new[name] = follow(new[name])
+    edits = [e for _, change, _ in changes for e in change.get("edits", [])]
+    lines = []
+    for piece in index.split("\n"):
+        entry = lib.index_link(piece)
+        if entry is None:
+            piece = follow(piece)
+        for e in edits:
+            # The line may repeat the very words that were corrected.
+            if entry and entry[1] == e["file"] and e["old"] in entry[2] and "\n" not in e["new"]:
+                piece = piece.replace(e["old"], e["new"])
+        lines.append(piece)
+    return new, _index_of(notes, new, "\n".join(lines), set(names) - set(notes))
 
 
-def _index_of(old, new, index):
-    for name in set(lib.index_targets(index)) - set(new):
+def _says(text):
+    front = lib.frontmatter_of(text)
+    return front.get("name"), front.get("description")
+
+
+def _index_of(old, new, index, others):
+    for name in set(lib.index_targets(index)) - set(new) - others:
         if "/" not in name and name.endswith(".md"):
             index = lib.index_without_note(index, name)
     listed = lib.index_targets(index)
     for name in sorted(new):
-        if name not in listed or (new[name] != old.get(name) and lib.frontmatter_of(new[name]).get("description")):
+        if name not in listed or (name in old and _says(new[name]) != _says(old[name])):
             index = lib.index_with_note(index, name, new[name])
     return index
 
 
-def check(notes, index):
-    """What is not in order: notes the index does not list, lines of the index with no
-    note, and links to nothing."""
+def check(notes, index, names=()):
+    """What is not in order: notes the index does not list, links in the index to no
+    file, and links between notes to nothing."""
     listed = {n for n in lib.index_targets(index) if "/" not in n and n.endswith(".md")}
-    return {"missing": sorted(set(notes) - listed), "stray": sorted(listed - set(notes)),
+    linked = listed | {f for _, f in FILE_LINK_RE.findall(index)}
+    return {"missing": sorted(set(notes) - listed), "stray": sorted(linked - set(notes) - set(names)),
             "dead": sorted({name + " → " + key for name, key in dead_links(notes)})}

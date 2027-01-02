@@ -103,8 +103,9 @@ TestCase {
   function test_decisions_are_kept_as_they_are_made() {
     var t = listed().tidy
     t.accept("p1"); t.skip("p2")
-    compare(JSON.parse(t.saver.current.command[4]).p2["do"], "skip")
-    compare(t.saver.current.command[2], "decide")
+    compare(t.saver.current.command.slice(2).join("|"), 'decide|/home/u/my proj|r1-0|{"p1":{"do":"accept"}}')
+    reply(t.saver, F.answer(F.list()))
+    compare(t.saver.current.command[5], '{"p2":{"do":"skip"}}', "one after the other, and only what changed")
     compare(t.tally.yes, 1); compare(t.tally.skip, 1)
     t.undecide("p2")
     compare(t.decisions.p2, undefined)
@@ -136,9 +137,8 @@ TestCase {
     verify(t.op !== "write", "nothing accepted, nothing written")
     t.accept("p1")
     t.write()
-    compare(t.saver.busy, false, "an older save cannot come after")
-    compare(t.operator.current.command[2], "write")
-    compare(JSON.parse(t.operator.current.command[4]).p1["do"], "accept")
+    compare(t.operator.current.command.slice(2, 5).join("|"), "write|/home/u/my proj|r1-0")
+    compare(JSON.parse(t.operator.current.command[5]).p1["do"], "accept")
     compare(t.busy, true)
     t.accept("p2")
     compare(t.decisions.p2, undefined, "no deciding while it writes")
@@ -156,7 +156,41 @@ TestCase {
     t.accept("p1"); t.write()
     reply(t.operator, '{"ok": false, "error": "Could not write a backup, so nothing was changed."}', 1)
     compare(t.stage, "list"); compare(t.decisions.p1["do"], "accept")
-    compare(t.error, "Could not write a backup, so nothing was changed.")
+    compare(t.op, "load", "the list is read again")
+    reply(t.operator, F.answer(F.list({ id: "r2-0", reading: "r2" })))
+    compare(t.error, "Could not write a backup, so nothing was changed.", "and the reason stays")
+    compare(t.decisions.p1, undefined, "another list has its own decisions")
+  }
+
+  function test_what_is_typed_stays_through_a_writing() {
+    var t = listed().tidy
+    t.pick("p5", -1); t.setOwnWords("p5", "Monday")
+    t.accept("p1"); t.write()
+    reply(t.operator, F.answer(F.list({ id: "r1-1", stage: "end", report: F.report(), proposals: [F.proposals()[4]] })))
+    compare(t.ownWords.p5, "Monday"); compare(t.picked.p5, -1)
+  }
+
+  function test_a_stored_answer_is_what_is_shown() {
+    var t = listed({ decisions: { p5: { "do": "answer", option: -1, line: "ONLY MONDAY" } } }).tidy
+    compare(t.pickedOf(t.byId("p5")), -1)
+    compare(t.answerLine(t.byId("p5")), "ONLY MONDAY")
+  }
+
+  function test_a_decision_on_its_way_reaches_its_own_project() {
+    var app = listed(), t = app.tidy
+    t.accept("p1"); t.skip("p2")
+    app.projects.chooseProject(pB)
+    reply(t.saver, F.answer(F.list()))
+    compare(t.saver.current.command[3], "/home/u/my proj")
+    compare(t.stage, "", "and changes nothing here")
+  }
+
+  function test_the_list_is_read_again_when_the_panel_opens() {
+    var app = listed()
+    app.nav.viewMode = "memories"
+    var before = app.tidy.operator.seq
+    app.panelOpen = true
+    compare(app.tidy.operator.seq, before + 1)
   }
 
   function test_throwing_away_takes_two_presses() {
@@ -168,7 +202,7 @@ TestCase {
     t.accept("p1")
     compare(t.reallyForget, false, "doing something else takes it back")
     t.forget(); t.forget()
-    compare(t.op, "forget")
+    compare(t.op, "drop")
     reply(t.operator, '{"ok": true, "list": null}')
     compare(t.stage, ""); compare(closed.count, 1)
   }

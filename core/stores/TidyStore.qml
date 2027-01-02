@@ -15,6 +15,7 @@ Scope {
 
   property string backendDir: ""      // <plugin>/core/backend/
   property var project: null          // set by App from ProjectStore.selectedProject
+  property bool shown: false          // the Memories section is on the screen; set by App
   readonly property string root: store.project ? store.project.root_path : ""
 
   // The start dialog
@@ -53,6 +54,7 @@ Scope {
   readonly property var tally: Tidy.tally(store.all, store.decisions)
   readonly property string stage: !store.list ? "" : store.list.stage === "end" && !store.goOn ? "end" : "list"
   property bool goOn: false           // from the end page back to what is still open
+  property var unsaved: []            // decisions on their way to disk: [{ root, id, patch }]
 
   readonly property alias describer: describer
   readonly property alias operator: operator
@@ -65,6 +67,8 @@ Scope {
   signal focusRequested()
 
   onRootChanged: store.reset()
+  // The panel lives once per monitor, and another one may have changed the list.
+  onShownChanged: if (store.shown) store.fetch()
 
   function reset() {
     describer.cancel()
@@ -131,35 +135,44 @@ Scope {
 
   // ---- the list
 
+  // Every command but load names the list on this screen, so an old screen changes
+  // nothing. A reload keeps the error that caused it.
   function run(op, args) {
     store.op = op
-    store.error = ""
-    operator.run([op, store.root].concat(args || []))
+    if (op !== "load") store.error = ""
+    operator.run([op, store.root].concat(op === "load" ? [] : [store.list.id]).concat(args || []))
   }
   function fetch() {
     if (store.root !== "" && !store.busy) store.run("load")
   }
   function show(list) {
-    var same = store.list !== null && list !== null && store.list.stage === list.stage
+    // The same reading, perhaps after a writing: what is open and typed stays.
+    var same = store.list !== null && list !== null && store.list.reading === list.reading
+    if (!same) {
+      // A new list opens its questions: nothing else can answer them.
+      var open = {}
+      if (list !== null) list.proposals.forEach(function(p) { if (p.kind === "ask") open[p.id] = true })
+      store.opened = open
+      store.picked = {}
+      store.ownWords = {}
+      store.goOn = false
+    }
+    if (!same || store.list.id !== list.id) store.kind = ""
     store.list = list
     store.decisions = list !== null ? list.decisions || {} : {}
     store.reallyForget = false
-    if (same) return
-    // A new list opens its questions: nothing else can answer them.
-    var open = {}
-    if (list !== null) list.proposals.forEach(function(p) { if (p.kind === "ask") open[p.id] = true })
-    store.opened = open
-    store.picked = {}
-    store.ownWords = {}
-    store.kind = ""
-    store.goOn = false
   }
   function applyOp(text, exitCode) {
     var result = Tidy.parseList(text, exitCode)
-    if (!result.ok) { store.error = result.error; return }
+    if (!result.ok) {
+      store.error = result.error
+      // Refused perhaps because this screen was old: show what is there now.
+      if (store.op !== "load") store.fetch()
+      return
+    }
     if (store.op !== "load") store.goOn = false
     // A decision made while this was on its way is newer than what it read.
-    else if (saver.busy && result.list !== null) result.list.decisions = store.decisions
+    else if (store.unsaved.length > 0 && result.list !== null && store.list !== null && result.list.id === store.list.id) result.list.decisions = store.decisions
     store.show(result.list)
     if (store.op === "write" || store.op === "restore") store.notesChanged()
     if (result.list === null && store.op !== "load") store.closed()
@@ -177,19 +190,29 @@ Scope {
   }
   function toggleKind(id) { store.kind = store.kind === id ? "" : id }
 
-  function decide(next) {
-    if (store.busy) return
+  // `patch`: only what changed, null to take a decision back. Another screen's
+  // decisions on this list are left as they are.
+  function decide(patch) {
+    if (store.busy || store.list === null) return
+    var next = Object.assign({}, store.decisions)
+    Object.keys(patch).forEach(function(id) { if (patch[id] === null) delete next[id]; else next[id] = patch[id] })
     store.decisions = next
     store.reallyForget = false
-    saver.run(["decide", store.root, JSON.stringify(next)])
+    store.unsaved = store.unsaved.concat([{ root: store.root, id: store.list.id, patch: patch }])
+    store.save()
+  }
+  // One after the other: a helper that is replaced would take its decision along.
+  function save() {
+    if (saver.busy || store.unsaved.length === 0) return
+    var one = store.unsaved[0]
+    saver.run(["decide", one.root, one.id, JSON.stringify(one.patch)])
   }
   function decideOne(id, decision) {
     var p = store.byId(id)
     if (p === null || p.outOfDate) return
-    var next = Object.assign({}, store.decisions)
-    if (decision === null) delete next[id]
-    else next[id] = decision
-    store.decide(next)
+    var patch = {}
+    patch[id] = decision
+    store.decide(patch)
   }
   function accept(id) {
     var p = store.byId(id)
@@ -199,7 +222,12 @@ Scope {
   function undecide(id) { store.decideOne(id, null) }
   function acceptAll() { store.decide(Tidy.acceptAll(store.all, store.decisions)) }
 
-  function pickedOf(p) { return store.picked[p.id] !== undefined ? store.picked[p.id] : p.suggested >= 0 ? p.suggested : -2 }
+  // An answer that was given is what will be written, whatever was looked at since.
+  function given(p) {
+    var d = store.decisions[p.id]
+    return d && d["do"] === "answer" ? d : null
+  }
+  function pickedOf(p) { return store.given(p) ? store.given(p).option : store.picked[p.id] !== undefined ? store.picked[p.id] : p.suggested >= 0 ? p.suggested : -2 }
   function pick(id, at) {
     var next = Object.assign({}, store.picked)
     next[id] = at
@@ -212,6 +240,7 @@ Scope {
   }
   // The sentence this answer puts into the note; "" while there is no answer.
   function answerLine(p) {
+    if (store.given(p)) return store.given(p).line
     var at = store.pickedOf(p)
     var words = at >= 0 && p.options[at] ? p.options[at].label : at === -1 ? String(store.ownWords[p.id] || "").trim() : ""
     return words === "" ? "" : Tidy.decisionLine(p.title, words, new Date())
@@ -225,15 +254,17 @@ Scope {
 
   function write() {
     if (store.busy || store.tally.yes === 0) return
-    saver.cancel()   // the decisions go along; an older save must not come after
+    // All decisions go along. One still on its way then names a list that is no more.
+    store.unsaved = store.unsaved.filter(function(one) { return one.id !== store.list.id })
     store.run("write", [JSON.stringify(store.decisions)])
   }
-  function restore() { if (!store.busy) store.run("restore") }
-  function done() { if (!store.busy) store.run("forget") }
+  function restore() { if (!store.busy && store.list !== null) store.run("restore") }
+  function done() { if (!store.busy && store.list !== null) store.run("forget") }
   // The reading cost time and tokens, so throwing its list away takes two presses.
+  // After a writing only the rest goes: the way back to the old notes stays.
   function forget() {
     if (!store.reallyForget) { store.reallyForget = true; return }
-    store.done()
+    if (!store.busy && store.list !== null) store.run("drop")
   }
 
   HelperRunner {
@@ -248,13 +279,18 @@ Scope {
     guard: store.root
     onFinished: function(stdout, exitCode, launchedGuard) { store.applyOp(stdout, exitCode) }
   }
-  // Keeps each decision as it is made. Its answer changes nothing on the screen.
+  // Keeps each decision as it is made, also of a project the user has just left.
   HelperRunner {
     id: saver
     script: store.backendDir + "memories/tidy-op.py"
-    guard: store.root
     onFinished: function(stdout, exitCode, launchedGuard) {
-      if (exitCode !== 0) store.error = Tidy.parseList(stdout, exitCode).error
+      var one = store.unsaved[0]
+      store.unsaved = store.unsaved.slice(1)
+      if (exitCode !== 0 && one && one.root === store.root && !store.busy) {
+        store.error = Tidy.parseList(stdout, exitCode).error
+        store.fetch()
+      }
+      store.save()
     }
   }
   Component {

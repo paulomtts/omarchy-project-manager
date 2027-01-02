@@ -29,6 +29,7 @@ import sys
 import tempfile
 import threading
 import time
+import uuid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
@@ -207,12 +208,12 @@ def read(agent, memory, root):
         shutil.rmtree(folder, ignore_errors=True)
     if error:
         raise lib.Refused(error)
-    proposals, unusable = tidy.read_proposals(answer, notes)
+    proposals, unusable = tidy.read_proposals(answer, notes, state.names(memory))
     if proposals is None:
         raise lib.Refused(agent.label + " gave no usable list.")
     numbers = {"notes": len(notes), "bytes": tidy.size(notes.values()),
                "seconds": round(time.monotonic() - started), "tokens": tokens}
-    state.save(memory, {"stage": "list", "label": agent.label, "numbers": numbers, "unusable": unusable,
+    state.save(memory, {"reading": uuid.uuid4().hex, "writes": 0, "stage": "list", "label": agent.label, "numbers": numbers, "unusable": unusable,
                         "read": {n: tidy.digest(t) for n, t in notes.items()},
                         "proposals": proposals, "decisions": {}})
     state.save_last_run(numbers)

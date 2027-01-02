@@ -15,9 +15,11 @@ UI.SoftBox {
   property bool busy: false
   property bool reallyForget: false
   property string error: ""
+  property bool afterWriting: false   // some are written already: there is an end page to go to
 
   signal writeRequested()
   signal forgetRequested()
+  signal backRequested()
 
   theme: T.Theme {}
   height: footer.implicitHeight
@@ -47,10 +49,17 @@ UI.SoftBox {
           .filter(function(part) { return part !== "" }).join(". ")
     }
     UI.ActionButton {
+      objectName: "tidyBack"
+      visible: footer.afterWriting
+      theme: footer.theme
+      text: "See what was written"
+      onClicked: footer.backRequested()
+    }
+    UI.ActionButton {
       objectName: "tidyForget"
       theme: footer.theme
       enabled: !footer.busy
-      text: footer.reallyForget ? "Yes, throw it away" : "Throw the list away"
+      text: footer.reallyForget ? "Yes, throw it away" : footer.afterWriting ? "Throw the rest away" : "Throw the list away"
       tone: footer.reallyForget ? "danger" : "normal"
       onClicked: footer.forgetRequested()
     }

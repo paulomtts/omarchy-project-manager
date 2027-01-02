@@ -2,29 +2,36 @@
 """What the owner does with the list tidy-run.py left: look, decide, write, put back.
 
     tidy-op.py load    <project_root>
-    tidy-op.py decide  <project_root> <decisions>
-    tidy-op.py write   <project_root> <decisions>
-    tidy-op.py restore <project_root>
-    tidy-op.py forget  <project_root>
+    tidy-op.py decide  <project_root> <list id> <decisions>
+    tidy-op.py write   <project_root> <list id> <decisions>
+    tidy-op.py restore <project_root> <list id>
+    tidy-op.py drop    <project_root> <list id>
+    tidy-op.py forget  <project_root> <list id>
 
+<list id> is the list on the screen; it changes with every reading and every writing, and
+a command for another list is refused: the panel of a second monitor may show an old one.
 <decisions> is JSON, {proposal id: {"do": "accept" | "skip" | "answer", "option": N,
 "line": "..."}}. An answer takes option N's change (-1 for none) and adds `line`, the
-owner's decision, to the end of the question's first note.
+owner's decision, to the end of the question's first note. `decide` changes only the
+proposals it names (null takes a decision back); `write` writes exactly what it is given.
 
 `write` compares each note with what the AI read, in the same lock as the writing; a
 proposal whose note changed since is not written and says so. Everything it touches is
-first copied to one folder in memory-op.py's backups; if that fails nothing changes, and
-if a write fails what was written is put back. Then it reads the folder again: every note
-in MEMORY.md, no line without a note, no link to nothing, each note as it was accepted.
+first copied to one folder in memory-op.py's backups; if that fails nothing changes. What
+is about to change is noted in the list first (`pending`), so a writing that fails, or is
+cut off at any point, is taken back: at once, or by the next command. Then it reads the
+folder again: every note in MEMORY.md, no link to nothing, each note as it was accepted.
 
-`restore` puts back every note a tidy-up changed. It is refused, whole, when one of them
-was changed since: half a tidy-up would lose text.
+`restore` puts back every note a tidy-up changed, the same way. It is refused, whole, when
+one of them was changed since: half a tidy-up would lose text. `drop` throws away what is
+still undecided and keeps the way back; `forget` ends the tidy-up (the backup stays).
 
 Prints one JSON line: {"ok": true, "list": {...} | null} (the list as the screen shows
 it) or {"ok": false, "error": "..."}.
 """
 import json
 import os
+import signal
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -33,22 +40,32 @@ sys.path.insert(0, HERE)
 import memory_lib as lib  # noqa: E402
 import tidy_lib as tidy  # noqa: E402
 import tidy_state as state  # noqa: E402
-from common.atomic_write import write_atomic  # noqa: E402
+from common.atomic_write import write_atomic, write_new  # noqa: E402
 from common.json_line import emit  # noqa: E402
 
-OPS = {"load": 2, "decide": 3, "write": 3, "restore": 2, "forget": 2}
+OPS = {"load": 2, "decide": 4, "write": 4, "restore": 3, "drop": 3, "forget": 3}
+MAX_LINE = 2000
+
+
+def id_of(data):
+    return str(data.get("reading")) + "-" + str(data.get("writes", 0))
 
 
 def view(memory):
     """The list with what is true now: which proposals are out of date."""
     data = state.load(memory)
+    if data and data.get("pending"):
+        # Being written by another panel, and then it is finished once the lock is free;
+        # or it was cut off.
+        with lib.project_lock(memory):
+            data = current(memory)
     if data is None:
         return None
-    notes = state.read_notes(memory)
+    notes, names = state.read_notes(memory), state.names(memory)
     for p in data["proposals"]:
-        p["outOfDate"] = tidy.out_of_date(p, notes, data["read"])
+        p["outOfDate"] = tidy.out_of_date(p, notes, data["read"], names)
     yes = [(p["files"], p["change"], "") for p in data["proposals"] if "change" in p and not p["outOfDate"]]
-    after, _ = tidy.apply(notes, "", yes, data.get("gone"))
+    after, _ = tidy.apply(notes, "", yes, data.get("gone"), names)
     data["ifAll"] = {"notes": len(notes), "bytes": tidy.size(notes.values()),
                      "notesAfter": len(after), "bytesAfter": tidy.size(after.values())}
     for p in data["proposals"]:
@@ -56,12 +73,14 @@ def view(memory):
         p.pop("change", None)
         for o in p.get("options", []):
             o.pop("change", None)
-    for private in ("read", "undo", "gone", "version"):
+    data["id"] = id_of(data)
+    for private in ("read", "undo", "gone", "version", "writes"):
         data.pop(private, None)
     return data
 
 
 def read_decisions(text, data):
+    """{id: decision, or None to take it back} for the proposals of this list."""
     try:
         given = json.loads(text)
     except ValueError:
@@ -72,198 +91,250 @@ def read_decisions(text, data):
     good = {}
     for key, d in given.items():
         p = by_id.get(key)
-        if p is None or not isinstance(d, dict):
+        if p is None:
             continue
-        if d.get("do") == "skip":
+        if d is None:
+            good[key] = None
+        elif not isinstance(d, dict):
+            continue
+        elif d.get("do") == "skip":
             good[key] = {"do": "skip"}
         elif d.get("do") == "accept" and p["kind"] != "ask":
             good[key] = {"do": "accept"}
         elif d.get("do") == "answer" and p["kind"] == "ask":
             option, line = d.get("option"), d.get("line")
             line = " ".join(line.split()) if isinstance(line, str) else ""
+            if len(line) > MAX_LINE:
+                raise lib.Refused("That answer is too long for a note.")
             if type(option) is int and -1 <= option < len(p["options"]) and line:
-                good[key] = {"do": "answer", "option": option, "line": line[:2000]}
+                good[key] = {"do": "answer", "option": option, "line": line}
     return good
 
 
-def put(memory, files):
-    """Write {name: text, or None to remove}; on a failure put back what was there."""
-    real = lib.note_paths(memory)
-    real[lib.MEMORY_INDEX] = state.index_path(memory)
-    before, done = {}, []
-    for name in files:
-        path = real.setdefault(name, os.path.join(os.path.realpath(memory), name))
-        try:
-            with open(path, "rb") as f:
-                before[name] = f.read()
-        except FileNotFoundError:
-            before[name] = None
+# --- changing files so that a cut can be taken back ---------------------------
 
-    def one(name, data):
-        if data is not None:
-            write_atomic(real[name], data)
-        elif os.path.lexists(os.path.join(memory, name)):
+def real_path(memory, name):
+    if name == lib.MEMORY_INDEX:
+        return state.index_path(memory)
+    return lib.note_paths(memory).get(name, os.path.join(os.path.realpath(memory), name))
+
+
+def on_disk(memory, name):
+    """The digest of a file now, or None when it is not there."""
+    path = real_path(memory, name)
+    if not os.path.lexists(path):
+        return None
+    with open(path, "rb") as f:
+        return tidy.digest_bytes(f.read())
+
+
+def copy_of(folder, name):
+    try:
+        with open(os.path.join(folder, name), "rb") as f:
+            return f.read()
+    except OSError:
+        raise lib.Refused("The backup of " + name + " could not be read.")
+
+
+def put(memory, name, content):
+    """Write one file, or remove it for None. A new one never lands on another."""
+    path = real_path(memory, name)
+    if content is None:
+        if os.path.lexists(os.path.join(memory, name)):
             os.remove(os.path.join(memory, name))
+    elif os.path.lexists(path):
+        write_atomic(path, content)
+    else:
+        write_new(path, content)
+
+
+def change(memory, data, before, after, finish):
+    """Turn the files `before` into `after` ({name: text or None}, MEMORY.md too), then
+    call finish(backup), which saves what the list says from now on."""
+    files = {n: after[n] for n in sorted(after) if after[n] != before.get(n)}
+    backup = lib.make_backup(memory, [(n, real_path(memory, n)) for n in files if before.get(n) is not None])
+    digests = {n: [None if t is None else tidy.digest(t) for t in (before.get(n), files[n])] for n in files}
+    data["pending"] = {"backup": backup, "files": digests}
+    state.save(memory, data)
     try:
         # What is removed goes last: its text is in another note by then.
         for name in sorted(files, key=lambda n: files[n] is None):
-            done.append(name)
-            one(name, None if files[name] is None else files[name].encode("utf-8"))
-    except OSError:
-        for name in done:
-            try:
-                one(name, before[name])
-            except OSError:
-                pass
+            if on_disk(memory, name) != digests[name][0]:
+                raise lib.Refused(name + " changed just now, so nothing was written. Look at the list again.")
+            put(memory, name, None if files[name] is None else files[name].encode("utf-8"))
+        del data["pending"]
+        finish(backup)
+    except (OSError, lib.Refused):
+        take_back(memory, state.load(memory))
         raise
 
 
-def back_up(memory, names):
-    real = lib.note_paths(memory)
-    real[lib.MEMORY_INDEX] = state.index_path(memory)
-    return lib.make_backup(memory, [(n, real[n]) for n in names if n in real and os.path.exists(real[n])])
+def take_back(memory, data):
+    """Undo a change that did not get to its end. A file that is neither as before nor as
+    it was about to be is somebody else's work by now and stays."""
+    pending = (data or {}).get("pending")
+    if not pending:
+        return
+    for name, (before, after) in pending["files"].items():
+        now = on_disk(memory, name)
+        if now == after and now != before:
+            put(memory, name, None if before is None else copy_of(pending["backup"], name))
+    del data["pending"]
+    state.save(memory, data)
 
 
-def changes_of(old, new):
-    return {n: new.get(n) for n in sorted(set(old) | set(new)) if old.get(n) != new.get(n)}
-
-
-def write(memory, decisions):
-    with lib.project_lock(memory):
-        data = state.load(memory)
+def current(memory, wanted=None):
+    """The list, after taking back a change that was cut off. In the lock only."""
+    take_back(memory, state.load(memory))
+    data = state.load(memory)
+    if wanted is not None:
         if data is None:
             raise lib.Refused("This list is no longer there.")
-        decided = read_decisions(decisions, data)
-        notes, index = state.read_notes(memory), state.read_index(memory)
-        changes, written, left = [], [], []
-        for p in data["proposals"]:
-            d = decided.get(p["id"], {"do": "open"})
-            stale = tidy.out_of_date(p, notes, data["read"])
-            if stale or d["do"] in ("open", "skip"):
-                left.append((p, "outOfDate" if stale else d["do"]))
-                continue
-            change = p.get("change") or (p["options"][d["option"]]["change"] if d["option"] >= 0 else {})
-            changes.append((p["files"], change, d.get("line", "")))
-            written.append(p)
-        if not changes:
-            raise lib.Refused("Nothing was written: every accepted proposal is out of date.")
-        gone = data.get("gone") or {}
-        new, new_index = tidy.apply(notes, index, changes, gone)
-        for name in new:
-            if new[name] != notes.get(name):
-                lib.check_content(new[name])
-        others = state.unreadable(memory)
-        for name in others:
-            # A note that is no text was not read, but it is a note: it keeps its line.
-            had = lib.index_targets(index).get(name)
-            if had and name not in lib.index_targets(new_index):
-                new_index = new_index.rstrip("\n") + "\n- [" + had[0] + "](" + name + ")" + (" — " + had[1] if had[1] else "") + "\n"
-        files = changes_of(notes, new)
-        backup = back_up(memory, [*files, lib.MEMORY_INDEX])
-        todo = dict(files)
-        if new_index != index:
-            todo[lib.MEMORY_INDEX] = new_index
-        put(memory, todo)
+        if id_of(data) != wanted:
+            raise lib.Refused("The list on the screen was an old one, so nothing was done. This is the list now.")
+    return data
 
+
+# --- the commands ---------------------------------------------------------------
+
+def decide(memory, wanted, decisions):
+    data = current(memory, wanted)
+    kept = dict(data["decisions"], **read_decisions(decisions, data))
+    data["decisions"] = {k: d for k, d in kept.items() if d is not None}
+    state.save(memory, data)
+
+
+def write(memory, wanted, decisions):
+    data = current(memory, wanted)
+    decided = {k: d for k, d in read_decisions(decisions, data).items() if d is not None}
+    notes, index, names = state.read_notes(memory), state.read_index(memory), state.names(memory)
+    changes, written, left = [], [], []
+    for p in data["proposals"]:
+        d = decided.get(p["id"], {"do": "open"})
+        stale = tidy.out_of_date(p, notes, data["read"], names)
+        if stale or d["do"] in ("open", "skip"):
+            left.append((p, "outOfDate" if stale else d["do"], d.get("line", "")))
+            continue
+        what = p.get("change") or (p["options"][d["option"]]["change"] if d["option"] >= 0 else {})
+        changes.append((p["files"], what, d.get("line", "")))
+        written.append(p)
+    if not changes:
+        raise lib.Refused("Nothing was written: every accepted proposal is out of date.")
+    gone = data.get("gone") or {}
+    new, new_index = tidy.apply(notes, index, changes, gone, names)
+    for name in new:
+        if new[name] != notes.get(name):
+            lib.check_content(new[name])
+    had_index = os.path.lexists(os.path.join(memory, lib.MEMORY_INDEX))
+    before = dict(notes, **{lib.MEMORY_INDEX: index if had_index else None})
+    after = dict({n: None for n in notes}, **new, **{lib.MEMORY_INDEX: new_index})
+
+    def finish(backup):
         now, now_index = state.read_notes(memory), state.read_index(memory)
-        found = tidy.check(now, now_index)
-        found["stray"] = [n for n in found["stray"] if n not in others]
+        found = tidy.check(now, now_index, state.names(memory))
         found["different"] = sorted(n for n in set(now) | set(new) if now.get(n) != new.get(n))
 
-        undo = data.get("undo") or {"files": {}, "index": {}}
-        for name in files:
-            entry = {"after": None if new.get(name) is None else tidy.digest(new[name]),
-                     "backup": backup if name in notes else ""}
+        undo = data.get("undo") or {"files": {}}
+        for name in after:
+            if after[name] == before.get(name):
+                continue
+            entry = {"after": None if after[name] is None else tidy.digest(after[name]),
+                     "backup": backup if before.get(name) is not None else ""}
             first = undo["files"].get(name)
-            # A second writing keeps the oldest text, unless the owner changed it in between.
-            if first and first["after"] == (tidy.digest(notes[name]) if name in notes else None):
+            # A second writing keeps the oldest text, unless it was changed in between.
+            if first and first["after"] == (None if before.get(name) is None else tidy.digest(before[name])):
                 entry["backup"] = first["backup"]
+            elif first and name == lib.MEMORY_INDEX:
+                entry.update(backup=first["backup"], mixed=True)
             undo["files"][name] = entry
-        undo["index"] = {"after": tidy.digest(new_index), "backup": undo["index"].get("backup") or backup,
-                         "before": undo["index"].get("before", index != "")}
 
         report = data.get("report") or {"written": 0, "notesBefore": len(notes), "bytesBefore": tidy.size(notes.values()),
                                         "indexBefore": tidy.size([index]), "total": len(data["proposals"])}
+        ours = {p["id"] for p in data["proposals"]}
         report.update(written=report["written"] + len(written), notesAfter=len(now),
                       bytesAfter=tidy.size(now.values()), indexAfter=tidy.size([now_index]),
                       check=found, backup=backup,
-                      left=[x for x in report.get("left", []) if x["id"] not in {p["id"] for p in data["proposals"]}]
-                      + [{"id": p["id"], "kind": p["kind"], "title": p["title"], "why": why} for p, why in left])
+                      left=[x for x in report.get("left", []) if x["id"] not in ours]
+                      + [{"id": p["id"], "kind": p["kind"], "title": p["title"], "why": why, "line": line}
+                         for p, why, line in left])
         # What nobody decided can still be decided later. This writing may have changed a
         # link in one of its notes; where the proposal still fits, that is no reason to
-        # call it out of date.
-        open_now = [p for p, why in left if why == "open"]
-        for p in open_now:
-            if tidy.still_fits(p, now):
-                data["read"].update({name: tidy.digest(now[name]) for name in p["files"]})
-        data.update(stage="end", proposals=open_now, decisions={}, undo=undo, gone=gone, report=report)
+        # call it out of date. An answer whose note changed stays too: it is the owner's
+        # own words, and they are in no note.
+        stay = [p for p, why, line in left if why == "open" or line]
+        for p, why, _ in left:
+            if why == "open" and tidy.still_fits(p, new):
+                data["read"].update({name: tidy.digest(new[name]) for name in p["files"]})
+        known = {p["id"] for p in stay}
+        kept = dict(data["decisions"], **decided)
+        data.update(stage="end", proposals=stay, decisions={k: d for k, d in kept.items() if k in known},
+                    undo=undo, gone=gone, report=report, writes=data.get("writes", 0) + 1)
         state.save(memory, data)
 
+    change(memory, data, before, after, finish)
 
-def restore(memory):
-    with lib.project_lock(memory):
-        data = state.load(memory)
-        undo = (data or {}).get("undo")
-        if not undo:
-            raise lib.Refused("There is nothing to put back.")
-        notes, index = state.read_notes(memory), state.read_index(memory)
-        changed = [n for n, e in undo["files"].items()
-                   if (tidy.digest(notes[n]) if n in notes else None) != e["after"]]
-        if changed:
-            raise lib.Refused("Not put back: " + ", ".join(sorted(changed))
-                              + " changed since. The old notes are still in the backup folder.")
-        new = dict(notes)
-        for name, e in undo["files"].items():
-            new.pop(name, None)
-            if e["backup"]:
-                new[name] = _copy(e["backup"], name)
-        if tidy.digest(index) == undo["index"]["after"]:
-            old_index = _copy(undo["index"]["backup"], lib.MEMORY_INDEX) if undo["index"]["before"] else ""
-        else:
-            # Another note was added since: keep its line, and bring back the old ones.
-            old_index = index
-            for name in undo["files"]:
-                if name not in new:
-                    cut = lib.index_without_note(old_index, name)
-                    old_index = old_index if cut is None else cut
-                else:
-                    old_index = lib.index_with_note(old_index, name, new[name])
-        files = changes_of(notes, new)
-        back_up(memory, [*files, lib.MEMORY_INDEX])
-        put(memory, dict(files, **{lib.MEMORY_INDEX: old_index}))
+
+def restore(memory, wanted):
+    data = current(memory, wanted)
+    undo = data.get("undo")
+    if not undo:
+        raise lib.Refused("There is nothing to put back.")
+    files = {n: e for n, e in undo["files"].items() if n != lib.MEMORY_INDEX}
+    changed = [n for n, e in files.items() if on_disk(memory, n) != e["after"]]
+    if changed:
+        raise lib.Refused("Not put back: " + ", ".join(sorted(changed))
+                          + " changed since. The old notes are still in the backup folder.")
+    notes, index = state.read_notes(memory), state.read_index(memory)
+    before = dict({n: notes.get(n) for n in files}, **{lib.MEMORY_INDEX: index})
+    after = {n: copy_of(e["backup"], n).decode("utf-8") if e["backup"] else None for n, e in files.items()}
+    entry = undo["files"].get(lib.MEMORY_INDEX)
+    if entry is None:
+        after[lib.MEMORY_INDEX] = index
+    else:
+        old = copy_of(entry["backup"], lib.MEMORY_INDEX).decode("utf-8") if entry["backup"] else None
+        if entry.get("mixed") or on_disk(memory, lib.MEMORY_INDEX) != entry["after"]:
+            # Somebody else wrote in it too: bring back only the lines of these notes.
+            for name in files:
+                index = lib.index_with_line(index, name, lib.index_line(old or "", name))
+            old = index
+        after[lib.MEMORY_INDEX] = old
+    change(memory, data, before, after, lambda _: state.forget(memory))
+
+
+def drop(memory, wanted):
+    data = current(memory, wanted)
+    if not data.get("undo"):
         state.forget(memory)
-
-
-def _copy(folder, name):
-    try:
-        with open(os.path.join(folder, name), "rb") as f:
-            return f.read().decode("utf-8")
-    except (OSError, UnicodeDecodeError):
-        raise lib.Refused("Not put back: the backup of " + name + " could not be read.")
+        return
+    for x in data["report"]["left"]:
+        x["why"] = "skip" if x["why"] == "open" else x["why"]
+    data.update(proposals=[], decisions={}, writes=data["writes"] + 1)
+    state.save(memory, data)
 
 
 def main(argv):
     if not argv or OPS.get(argv[0]) != len(argv):
-        return emit({"ok": False, "error": "usage: tidy-op.py <load|decide|write|restore|forget> <project_root> [decisions]"}, 2)
+        return emit({"ok": False, "error": "usage: tidy-op.py <load|decide|write|restore|drop|forget> "
+                                           "<project_root> [list id] [decisions]"}, 2)
+    op, rest = argv[0], argv[2:]
+    # The panel stops a helper when the user opens another project; a command that
+    # changes something goes on to its end.
+    if op != "load":
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
     try:
         try:
             memory = state.memory_dir(argv[1])
         except lib.Refused:
-            if argv[0] == "load":
+            if op == "load":
                 return emit({"ok": True, "list": None})
             raise
-        if argv[0] == "decide":
+        if op != "load":
             with lib.project_lock(memory):
-                data = state.load(memory)
-                if data is not None:
-                    state.save(memory, dict(data, decisions=read_decisions(argv[2], data)))
-        elif argv[0] == "write":
-            write(memory, argv[2])
-        elif argv[0] == "restore":
-            restore(memory)
-        elif argv[0] == "forget":
-            with lib.project_lock(memory):
-                state.forget(memory)
+                if op == "forget":
+                    current(memory, *rest)
+                    state.forget(memory)
+                else:
+                    {"decide": decide, "write": write, "restore": restore, "drop": drop}[op](memory, *rest)
         return emit({"ok": True, "list": view(memory)})
     except lib.Refused as e:
         return emit({"ok": False, "error": str(e)}, 1)

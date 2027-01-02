@@ -160,7 +160,9 @@ TestCase {
     compare(t.stage, "end")
     item(p, "tidyGoOn").clicked()
     compare(item(p, "tidyFooter").visible, true)
-    t.goOn = false
+    compare(item(p, "tidyForget").text, "Throw the rest away")
+    item(p, "tidyBack").clicked()
+    compare(t.stage, "end", "the way back to the old notes is never lost")
     item(p, "tidyDone").clicked()
     proc = t.operator.current
     proc.outText = '{"ok": true, "list": null}'; proc.exited(0)

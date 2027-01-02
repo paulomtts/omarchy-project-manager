@@ -240,7 +240,7 @@ QtObject {
     navi.app.nav.viewMode = name === "graph" ? "graph"
       : name === "memories" ? "memories" : name === "issues" ? "issues" : name === "runs" ? "runs" : "board"
     navi.app.memories.memoryEditing = false
-    if (name === "memories") { navi.app.memories.fetchMemories(); navi.app.tidy.fetch() }
+    if (name === "memories") navi.app.memories.fetchMemories()
     if (name === "graph" && navi.app.graph.graphCursor === "" && navi.app.graph.currentNodes.length > 0) navi.app.graph.graphCursor = navi.app.graph.currentNodes[0].id
     Qt.callLater(navi.actions.scrollToTop)
     navi.actions.focusForView()
@@ -307,6 +307,7 @@ QtObject {
     navi.app.nav.viewMode = "tidy"
     navi.app.nav.scrollOnCursor = false
     navi.app.nav.cursorIndex = 0
+    navi.app.tidy.goOn = false
     navi.app.tidy.fetch()
     Qt.callLater(navi.actions.scrollToTop)
     navi.actions.focusForView()

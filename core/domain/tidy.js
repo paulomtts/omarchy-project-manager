@@ -118,10 +118,9 @@ function tallyText(t) {
   return parts.join(" · ")
 }
 
-// The decisions with a yes for everything nobody decided, a question and an
-// out-of-date proposal never.
+// A yes for everything nobody decided; a question and an out-of-date proposal never.
 function acceptAll(proposals, decisions) {
-  var out = Object.assign({}, decisions)
+  var out = {}
   ;(proposals || []).forEach(function(p) {
     if (p.kind !== "ask" && stateOf(p, decisions) === "open") out[p.id] = { "do": "accept" }
   })
@@ -213,8 +212,9 @@ function checks(report) {
     row(c.different, "Each note was read back and holds the text you accepted", "These notes are not as you accepted them: ")
   ]
 }
-function whyText(why) {
-  return why === "skip" ? "You skipped it."
-    : why === "outOfDate" ? "Out of date: the note changed after the AI read it. It is as it was."
-    : "You have not decided yet. The note is as it was."
+function whyText(left) {
+  return left.why === "skip" ? "You skipped it."
+    : left.why !== "outOfDate" ? "You have not decided yet. The note is as it was."
+    : "Out of date: the note changed after the AI read it. It is as you left it."
+      + (left.line ? " What you answered: " + left.line : "")
 }

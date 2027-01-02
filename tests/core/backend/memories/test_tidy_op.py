@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from bakery import INDEX, MERGE, NOTES, SHORTEN, Shop
+from bakery import CORRECT, INDEX, MERGE, NOTES, REMOVE, SHORTEN, Shop
 
 YES = {"do": "accept"}
 LINE = "Decided by the owner on 2 January 2027: next day."
@@ -43,6 +43,7 @@ def test_no_list_is_no_error(tmp_path):
 def test_decisions_are_kept_and_checked(shop):
     shop.op("decide", {"p1": YES, "p2": {"do": "skip"}, "p5": ANSWER, "p9": YES, "p3": {"do": "burn"}, "p4": "x"})
     assert shop.op("load")["list"]["decisions"] == {"p1": YES, "p2": {"do": "skip"}, "p5": ANSWER}
+    shop.op("decide", {"p1": None, "p2": None, "p5": None})
     shop.op("decide", {"p5": YES, "p1": ANSWER})
     assert shop.op("load")["list"]["decisions"] == {}, "a question is answered, not accepted"
     for bad in (dict(ANSWER, option=9), dict(ANSWER, option=True), dict(ANSWER, line=" ")):
@@ -78,7 +79,7 @@ def test_a_note_that_changed_meanwhile_is_out_of_date_and_not_written(shop):
     assert texts(shop)["release-day.md"] == "changed by the owner"
     assert texts(shop)["release-steps.md"] == NOTES["release-steps.md"]
     assert "summer.md" not in texts(shop)
-    assert {"id": "p1", "kind": "merge", "title": "Two notes about a release become one", "why": "outOfDate"} in report["left"]
+    assert {"id": "p1", "kind": "merge", "title": "Two notes about a release become one", "why": "outOfDate", "line": ""} in report["left"]
     assert report["check"]["missing"] == [], "the new note has its line"
 
 
@@ -97,7 +98,6 @@ def test_nothing_is_written_when_all_is_out_of_date_or_the_backup_fails(shop):
 
 
 def test_a_write_that_fails_halfway_is_taken_back(shop):
-    (shop.memory / "MEMORY.md").write_text(INDEX)
     shop.memory.chmod(0o500)
     try:
         assert "Could not write" in shop.op("write", {"p1": YES, "p3": YES})["error"]
@@ -165,6 +165,174 @@ def test_a_note_that_is_not_text_keeps_its_place(shop):
     assert "- [odd](odd.md) — bytes" in (shop.memory / "MEMORY.md").read_text()
 
 
+# --- what the review found: no cut, no old screen and no odd file may lose text -------
+
+PAUSE = """
+import importlib.util, json, os, signal, sys
+sys.path.insert(0, %r)
+spec = importlib.util.spec_from_file_location("op", os.path.join(sys.path[0], "tidy-op.py"))
+op = importlib.util.module_from_spec(spec); spec.loader.exec_module(op)
+real, left = op.put, [%d]
+def put(*a):
+    if left[0] == 0:
+        os.kill(os.getpid(), signal.SIGKILL)
+    left[0] -= 1
+    real(*a)
+op.put = put
+%s
+sys.exit(op.main(sys.argv[1:]))
+"""
+
+
+def cut(shop, op, after, *args, more=""):
+    """Run one command that is killed before its file number `after`."""
+    import subprocess
+    import sys
+    from bakery import BACKEND
+    return subprocess.run([sys.executable, "-c", PAUSE % (BACKEND, after, more), op, str(shop.root), shop.id(),
+                           *[json.dumps(a) for a in args]], env=shop.env, capture_output=True, text=True)
+
+
+@pytest.mark.parametrize("after", range(6))
+def test_a_writing_that_is_cut_off_is_taken_back(shop, after):
+    yes = {"p1": YES, "p2": YES, "p3": YES, "p4": YES}
+    shop.op("decide", yes)
+    assert cut(shop, "write", after, yes).returncode == -9
+    found = shop.op("load")["list"]
+    assert shop.notes() == dict(NOTES, **{"MEMORY.md": INDEX})
+    assert found["stage"] == "list" and found["decisions"] == yes
+    assert shop.op("write", yes)["list"]["report"]["written"] == 4
+
+
+@pytest.mark.parametrize("after", range(6))
+def test_a_putting_back_that_is_cut_off_can_be_done_again(shop, after):
+    shop.op("write", {"p1": YES, "p2": YES, "p3": YES, "p4": YES})
+    tidied = shop.notes()
+    assert cut(shop, "restore", after).returncode == -9
+    assert shop.op("load")["list"]["stage"] == "end"
+    assert shop.notes() == tidied
+    assert shop.op("restore")["ok"] is True
+    assert shop.notes() == dict(NOTES, **{"MEMORY.md": INDEX})
+
+
+def test_a_writing_whose_list_cannot_be_saved_is_taken_back(shop):
+    more = """
+saves, save = [0], op.state.save
+def full(*a):
+    saves[0] += 1
+    if saves[0] == 2: raise OSError(28, "No space left on device")
+    save(*a)
+op.state.save = full
+"""
+    proc = cut(shop, "write", 99, {"p1": YES, "p3": YES}, more=more)
+    assert "No space left" in json.loads(proc.stdout)["error"]
+    assert shop.notes() == dict(NOTES, **{"MEMORY.md": INDEX})
+    assert shop.op("load")["list"]["stage"] == "list"
+
+
+def test_opening_another_project_does_not_cut_a_writing(shop):
+    import signal
+    import time
+    proc = shop.start("tidy-op.py", "write", str(shop.root), shop.id(), json.dumps({"p1": YES, "p3": YES}))
+    time.sleep(0.15)
+    proc.send_signal(signal.SIGTERM)
+    proc.communicate(timeout=20)
+    stage = shop.op("load")["list"]["stage"]
+    assert stage == ("end" if "summer.md" not in texts(shop) else "list")
+
+
+def test_an_old_screen_can_do_nothing(shop):
+    old = shop.id()
+    shop.op("forget")
+    shop.claude([REMOVE])
+    shop.run()
+    before = shop.notes()
+    for op, args in (("write", [{"p1": YES}]), ("decide", [{"p1": YES}]), ("drop", []), ("forget", [])):
+        answer = shop.op(op, *args, on=old)
+        assert answer["ok"] is False and "an old one" in answer["error"], op
+    assert shop.notes() == before
+    assert shop.op("load")["list"]["decisions"] == {}
+
+
+def test_a_screen_from_before_the_writing_cannot_throw_away_the_way_back(shop):
+    old = shop.id()
+    shop.op("write", {"p3": YES})
+    assert shop.op("forget", on=old)["ok"] is False
+    assert shop.op("restore")["ok"] is True
+
+
+def test_two_screens_add_to_each_other(shop):
+    shop.op("decide", {"p5": ANSWER})
+    shop.op("decide", {"p2": YES})
+    assert sorted(shop.op("load")["list"]["decisions"]) == ["p2", "p5"]
+
+
+def test_throwing_away_the_rest_keeps_the_way_back(shop):
+    shop.op("write", {"p1": YES})
+    found = shop.op("drop")["list"]
+    assert found["stage"] == "end" and found["proposals"] == []
+    assert {x["why"] for x in found["report"]["left"]} == {"skip"}
+    assert shop.op("restore")["ok"] is True
+    shop.run()
+    assert shop.op("drop")["list"] is None, "before any writing there is nothing to keep"
+
+
+def test_an_index_line_added_between_two_writings_stays(shop):
+    shop.op("write", {"p1": YES})
+    (shop.memory / "new.md").write_text("fresh")
+    with open(shop.memory / "MEMORY.md", "a") as f:
+        f.write("- [New](new.md) — fresh\n")
+    shop.op("write", {"p2": YES})
+    shop.op("restore")
+    now = shop.notes()["MEMORY.md"]
+    assert "- [New](new.md) — fresh\n" in now
+    for line in INDEX.splitlines():
+        assert line in now.splitlines(), "every old line is back, word for word"
+
+
+def test_a_line_changes_only_with_what_it_says(shop):
+    shop.op("write", {"p1": YES, "p2": YES})
+    index = shop.notes()["MEMORY.md"]
+    assert "- [order-form](order-form.md) — hook of order-form" in index
+    assert "- [orders](orders.md) — hook of orders" in index, "only a link in it changed"
+
+
+def test_an_answer_whose_note_changed_is_kept(shop):
+    (shop.memory / "delivery.md").write_text("changed")
+    found = shop.op("write", {"p5": dict(ANSWER, option=-1, line="Only on Monday."), "p3": YES})["list"]
+    assert [(p["id"], p["outOfDate"]) for p in found["proposals"]][-1] == ("p5", True)
+    assert found["decisions"]["p5"]["line"] == "Only on Monday."
+    assert [x["line"] for x in found["report"]["left"] if x["id"] == "p5"] == ["Only on Monday."]
+
+
+def test_an_answer_that_is_too_long_is_refused_not_cut(shop):
+    assert "too long" in shop.op("decide", {"p5": dict(ANSWER, line="x" * 2001)})["error"]
+
+
+def test_a_new_note_never_lands_on_a_file_that_could_not_be_read(tmp_path):
+    shop = Shop(tmp_path)
+    (shop.memory / "odd.md").write_bytes(b"caf\xe9")
+    shop.claude([dict(MERGE, target="odd.md"), dict(CORRECT)])
+    shop.run()
+    assert [p["kind"] for p in shop.op("load")["list"]["proposals"]] == ["correct"]
+    shop.op("forget")
+    (shop.memory / "odd.md").unlink()
+    shop.run()
+    (shop.memory / "odd.md").write_bytes(b"caf\xe9")
+    assert shop.op("load")["list"]["proposals"][0]["outOfDate"] is True
+    shop.op("write", {"p1": YES, "p2": YES})
+    assert (shop.memory / "odd.md").read_bytes() == b"caf\xe9"
+
+
+def test_a_note_linked_from_elsewhere_keeps_its_line(shop):
+    (shop.tmp / "shared.md").write_text("shared")
+    (shop.memory / "shared.md").symlink_to(shop.tmp / "shared.md")
+    (shop.memory / "MEMORY.md").write_text(INDEX + "- [Shared](shared.md) — everywhere\n")
+    found = shop.op("write", {"p3": YES})["list"]
+    assert "- [Shared](shared.md) — everywhere" in (shop.memory / "MEMORY.md").read_text()
+    assert found["report"]["check"]["stray"] == []
+
+
 def test_forget_drops_the_list_and_no_note(shop):
     assert shop.op("forget") == {"ok": True, "list": None}
     assert shop.op("load")["list"] is None
@@ -173,5 +341,5 @@ def test_forget_drops_the_list_and_no_note(shop):
 
 def test_usage(tmp_path):
     shop = Shop(tmp_path)
-    for args in ((), ("write",), ("burn", "x")):
+    for args in ((), ("write",), ("burn", "x"), ("write", "x", "{}")):
         assert shop.call("tidy-op.py", *args)[0]["ok"] is False

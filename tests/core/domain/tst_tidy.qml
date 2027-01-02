@@ -61,9 +61,8 @@ TestCase {
 
   function test_accept_all_never_takes_a_question_or_an_out_of_date_one() {
     var d = Tidy.acceptAll(F.proposals(), { p3: { "do": "skip" } })
-    compare(Object.keys(d).sort().join(), "p1,p2,p3")
-    compare(d.p3["do"], "skip", "what was decided stays")
-    var t = Tidy.tally(F.proposals(), d)
+    compare(Object.keys(d).sort().join(), "p1,p2", "only what was open")
+    var t = Tidy.tally(F.proposals(), Object.assign({ p3: { "do": "skip" } }, d))
     compare([t.yes, t.open, t.ask, t.skip, t.outOfDate].join(), "2,0,1,1,1")
     compare(Tidy.tallyText(t), "1 waits for your answer · 1 skipped · 1 out of date")
     compare(Tidy.stateOf(byId("p4"), { p4: { "do": "accept" } }), "outOfDate", "out of date wins over a yes")

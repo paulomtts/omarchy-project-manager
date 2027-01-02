@@ -51,12 +51,35 @@ def test_every_kind_is_read_and_shows_the_notes_own_words():
     changed(CORRECT, edits=[{"file": "order-form.md", "old": "name: order-form\n", "new": ""}]),
     changed(REMOVE, files=["summer.md", "orders.md"]), changed(REMOVE, proof=[]),
     changed(SHORTEN, text=note("test-orders", "d", "longer " * 400)), changed(SHORTEN, target="new.md"),
-    changed(ASK, options=[]), changed(ASK, options=ASK["options"][:1]), changed(ASK, options=["a", "b"]),
+    changed(ASK, options=[]), changed(ASK, options=ASK["options"][:1]), changed(ASK, options=["a", "b"]), changed(MERGE, proof=5), changed(MERGE, files=[["x"]]),
 ])
 def test_a_proposal_that_does_not_hold_is_left_out_and_counted(bad):
     usable, unusable = read(bad, CORRECT)
     assert unusable == 1
     assert [p["kind"] for p in usable] == ["correct"]
+
+
+def test_edits_cannot_build_on_each_other_or_overlap():
+    for second in ({"file": "order-form.md", "old": "shop/form.html", "new": "x"},
+                   {"file": "order-form.md", "old": "order.html.", "new": "x"}):
+        usable, unusable = read(changed(CORRECT, edits=CORRECT["edits"] + [second]), REMOVE)
+        assert unusable == 1 and len(usable) == 1
+
+
+def test_other_ways_to_write_the_index_are_understood():
+    index = INDEX.replace("- [", "* [") + "See also [the menu](summer.md).\n"
+    usable, _ = read(REMOVE, CORRECT)
+    new, now = tidy.apply(NOTES, index, [(p["files"], p["change"], "") for p in usable])
+    assert "summer.md" not in now and "See also the menu." in now
+    assert now.count("](delivery.md)") == 1 and "* [delivery](delivery.md)" in now
+    assert tidy.check(new, now) == {"missing": [], "stray": [], "dead": []}
+
+
+def test_a_corrected_fact_is_corrected_in_its_index_line_too():
+    index = INDEX.replace("hook of order-form", "In pages/order.html")
+    usable, _ = read(CORRECT)
+    _, now = tidy.apply(NOTES, index, [(usable[0]["files"], usable[0]["change"], "")])
+    assert "- [order-form](order-form.md) — In shop/form.html\n" in now
 
 
 def test_a_note_is_in_one_proposal_only():

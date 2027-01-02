@@ -98,10 +98,17 @@ class Shop:
     def run(self, **kw):
         return self.call("tidy-run.py", str(self.root), **kw)
 
-    def op(self, op, *args):
-        lines = self.call("tidy-op.py", op, str(self.root), *[json.dumps(a) for a in args])
+    def op(self, op, *args, on=None, **kw):
+        """One command for the list as it is now, or for the list `on`."""
+        if op != "load":
+            args = (on or self.id(),) + tuple(json.dumps(a) for a in args)
+        lines = self.call("tidy-op.py", op, str(self.root), *args, **kw)
         assert len(lines) == 1
         return lines[0]
+
+    def id(self):
+        found = self.op("load")["list"]
+        return found["id"] if found else "none"
 
     def notes(self):
         return {p.name: p.read_text() for p in self.memory.iterdir()}

@@ -21,7 +21,7 @@ function proposals() {
   ]
 }
 function list(extra) {
-  return Object.assign({ stage: "list", label: "Claude", numbers: { notes: 24, bytes: 62000, seconds: 310, tokens: 52000 },
+  return Object.assign({ id: "r1-0", reading: "r1", stage: "list", label: "Claude", numbers: { notes: 24, bytes: 62000, seconds: 310, tokens: 52000 },
     unusable: 0, decisions: {}, proposals: proposals(), ifAll: { notes: 24, bytes: 62000, notesAfter: 15, bytesAfter: 29000 } }, extra || {})
 }
 function report(extra) {

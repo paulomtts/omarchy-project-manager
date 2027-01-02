@@ -26,6 +26,7 @@ UI.SoftBox {
   property int picked: -2
   property string ownWords: ""
   property string line: ""
+  property bool answerGiven: false
 
   readonly property var p: card.proposal || ({ id: "", kind: "", title: "", reason: "", files: [], before: [], proof: [] })
   readonly property bool question: card.p.kind === "ask"
@@ -144,7 +145,8 @@ UI.SoftBox {
     textFormat: Text.PlainText
     width: parent.width
     wrapMode: Text.WordWrap
-    text: card.decided === "outOfDate" ? "A note of this proposal changed after the AI read it, so it will not be written." : card.p.reason
+    text: card.decided === "outOfDate" ? "A note of this proposal changed after the AI read it, so it will not be written."
+      + (card.line !== "" && card.answerGiven ? " Your answer is kept: open this to see it." : "") : card.p.reason
   }
 
   Loader {
@@ -175,7 +177,7 @@ UI.SoftBox {
           objectName: "tidyAfter" + card.index
           width: sides.side; height: sides.tall
           tint: Qt.alpha(card.accentInk, 0.5)
-          heading: card.question ? "What the note will say, after your answer" : "After"
+          heading: !card.question ? "After" : card.decided === "outOfDate" ? "Your answer, not written" : "What the note will say, after your answer"
           headingColor: card.accentInk
           notes: card.question ? Tidy.answerPreview(card.p, card.picked, card.line) : card.p.after
           markColor: card.accentInk
@@ -235,6 +237,7 @@ UI.SoftBox {
           width: Style.space(320)
           foreground: card.ink
           placeholderText: "Your answer, in your words"
+          maximumLength: 1000
           Component.onCompleted: text = card.ownWords
           onTextChanged: if (text !== card.ownWords) card.wordsEdited(text)
           Keys.onPressed: function(event) {

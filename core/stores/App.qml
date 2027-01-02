@@ -95,6 +95,7 @@ QtObject {
   readonly property TidyStore tidy: TidyStore {
     backendDir: app.backendDir
     project: app.projects.selectedProject
+    shown: app.panelOpen && app.nav.section === "memories"
     onNotesChanged: app.memories.fetchMemories()
   }
 

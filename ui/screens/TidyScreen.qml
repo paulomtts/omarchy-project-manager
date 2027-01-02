@@ -98,9 +98,10 @@ Column {
         decided: Tidy.stateOf(card.modelData, screen.tidy.decisions)
         busy: screen.tidy.busy
         // Read here, not inside the store's functions, so a change is seen.
-        picked: { var _ = screen.tidy.picked; return card.question ? screen.tidy.pickedOf(card.modelData) : -2 }
+        picked: { var _ = [screen.tidy.picked, screen.tidy.decisions]; return card.question ? screen.tidy.pickedOf(card.modelData) : -2 }
         ownWords: String(screen.tidy.ownWords[card.modelData.id] || "")
-        line: { var _ = [card.picked, card.ownWords]; return card.question ? screen.tidy.answerLine(card.modelData) : "" }
+        line: { var _ = [card.picked, card.ownWords, screen.tidy.decisions]; return card.question ? screen.tidy.answerLine(card.modelData) : "" }
+        answerGiven: { var _ = screen.tidy.decisions; return screen.tidy.given(card.modelData) !== null }
         onToggled: screen.tidy.toggle(card.modelData.id)
         onHovered: function(index) { screen.navigator.hoverCursor(index) }
         onAccepted: screen.tidy.accept(card.modelData.id)
@@ -222,7 +223,7 @@ Column {
               UI.Badge { id: leftBadge; theme: screen.theme; text: Tidy.kindLabel(leftRow.modelData.kind); tint: Tidy.kindColor(leftRow.modelData.kind, screen.theme.warn) }
             }
             UI.ThemedText { theme: screen.theme; variant: "small"; textFormat: Text.PlainText; text: leftRow.modelData.title; elide: Text.ElideRight; Layout.maximumWidth: screen.width * 0.5 }
-            UI.ThemedText { theme: screen.theme; variant: "caption"; text: Tidy.whyText(leftRow.modelData.why); Layout.fillWidth: true; wrapMode: Text.WordWrap }
+            UI.ThemedText { theme: screen.theme; variant: "caption"; text: Tidy.whyText(leftRow.modelData); textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.WordWrap }
           }
         }
       }

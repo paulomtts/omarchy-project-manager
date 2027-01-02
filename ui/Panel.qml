@@ -824,6 +824,8 @@ Panel {
         reallyForget: appStores.tidy.reallyForget
         onWriteRequested: appStores.tidy.write()
         onForgetRequested: appStores.tidy.forget()
+        afterWriting: !!appStores.tidy.list && appStores.tidy.list.stage === "end"
+        onBackRequested: appStores.tidy.goOn = false
       }
 
       // The run toasts (S2 4.4), bottom right over the screens. A sibling of

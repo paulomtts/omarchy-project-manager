@@ -22,7 +22,8 @@ MAX_NOTE_BYTES = 65536
 HEAD_BYTES = 65536
 TYPES = ["user", "feedback", "project", "reference"]
 
-INDEX_LINE_RE = re.compile(r"^-\s*\[([^\]]+)\]\(([^)]+)\)\s*(.*)$")
+INDEX_LINE_RE = re.compile(r"^\s*[-*+]\s*\[([^\]]+)\]\(([^)]+)\)\s*(.*)$")
+BULLET_RE = re.compile(r"^\s*[-*+]\s*")
 
 _TRANSCRIPT_DIRS = 1000
 _TRANSCRIPTS_PER_DIR = 5
@@ -199,8 +200,8 @@ def _clean_hook(hook):
     return re.sub(r"[\r\n]+", " ", hook or "").strip()
 
 
-def _link_line(title, href, hook):
-    return "- [" + title + "](" + href + ")" + (" — " + hook if hook else "")
+def _link_line(title, href, hook, bullet="- "):
+    return bullet + "[" + title + "](" + href + ")" + (" — " + hook if hook else "")
 
 
 def index_with_note(text, filename, content):
@@ -217,7 +218,7 @@ def index_with_note(text, filename, content):
         link = parse_link(piece)
         if link and normalize_href(link[1]) == filename:
             tail = "\r" if piece.endswith("\r") else ""
-            pieces[i] = _link_line(title, link[1].strip(), hook) + tail
+            pieces[i] = _link_line(title, link[1].strip(), hook, BULLET_RE.match(piece).group(0)) + tail
             changed = True
     if changed:
         return "\n".join(pieces)
@@ -240,6 +241,33 @@ def index_without_note(text, filename):
             continue
         kept.append(piece)
     return None if len(kept) == len(pieces) else "\n".join(kept)
+
+
+def index_line(text, filename):
+    """This note's own line in an index, as it stands there, or None."""
+    for piece in text.split("\n"):
+        link = parse_link(piece)
+        if link and normalize_href(link[1]) == filename:
+            return piece.rstrip("\r")
+    return None
+
+
+def index_with_line(text, filename, line):
+    """`text` with exactly `line` for this note, where its line was or at the end;
+    with none for None."""
+    newline, out, placed = _newline_of(text), [], False
+    for piece in text.split("\n"):
+        link = parse_link(piece)
+        if link and normalize_href(link[1]) == filename:
+            if line is not None and not placed:
+                out.append(line + ("\r" if piece.endswith("\r") else ""))
+                placed = True
+            continue
+        out.append(piece)
+    text = "\n".join(out)
+    if line is None or placed:
+        return text
+    return text + (newline if text and not text.endswith("\n") else "") + line + newline
 
 
 # --- validation ---------------------------------------------------------

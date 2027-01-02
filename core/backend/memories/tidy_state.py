@@ -95,13 +95,14 @@ def _text(path):
 
 def read_notes(memory):
     """{file: text}. A note that is not text is left alone: the AI never sees it, but
-    it keeps its line in MEMORY.md (see `unreadable`)."""
+    it keeps its line in MEMORY.md (see `names`)."""
     found = {name: _text(real) for name, real in lib.note_paths(memory).items()}
     return {name: text for name, text in found.items() if text is not None}
 
 
-def unreadable(memory):
-    return [name for name, real in lib.note_paths(memory).items() if _text(real) is None]
+def names(memory):
+    """Everything in the folder, whatever it is: names that are taken."""
+    return set(os.listdir(memory))
 
 
 def index_path(memory):
