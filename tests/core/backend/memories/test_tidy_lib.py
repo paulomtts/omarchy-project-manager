@@ -1,5 +1,7 @@
 """tidy_lib.py: which proposals are usable, and what the accepted ones do."""
 import copy
+import random
+from collections import Counter
 
 import pytest
 
@@ -131,6 +133,32 @@ WROTE = "# Notes\n\n- [a](a.md) — AB\n- [c](c.md) — C\n\nAsk Ana.\n"
 ])
 def test_merge_index_puts_back_our_part_and_nothing_else(now, then):
     assert tidy.merge_index(OLD, WROTE, now) == then
+
+
+def test_merge_index_keeps_every_line_ending_when_nobody_else_was_there():
+    mixed = "# Notes\r\n- [a](a.md) — A\n- [b](b.md)\r\nEnd"
+    assert tidy.merge_index(mixed, "x", "x") == mixed
+    assert tidy.merge_index(mixed, "# Notes\r\n- [b](b.md)\r\nEnd", "# Notes\r\n- [b](b.md)\r\nEnd\nMine") == mixed + "\nMine"
+
+
+def test_merge_index_never_loses_an_added_or_an_old_line():
+    rnd, words = random.Random(7), ["a", "b", "Ask Ana.", "c", "", "z"]
+    for _ in range(20000):
+        old = [rnd.choice(words) for _ in range(rnd.randint(0, 6))]
+        edit = lambda lines, new: [x for l in lines for x in ([l] if rnd.random() < .7 else [] if rnd.random() < .5 else [l + new])]
+        wrote = edit(old, " tidied")
+        now = edit(wrote, " theirs")
+        for _ in range(rnd.randint(0, 3)):
+            now.insert(rnd.randint(0, len(now)), rnd.choice(words))
+        out = Counter(tidy.merge_index("\n".join(old), "\n".join(wrote), "\n".join(now)).split("\n"))
+        for text, base in ((now, wrote), (old, wrote)):
+            lost = Counter(text) - Counter(base) - out
+            assert not +Counter({k: v for k, v in lost.items() if k}), (old, wrote, now)
+
+
+def test_merge_index_keeps_a_line_that_was_there_from_the_start():
+    early = OLD + "- [n](n.md) — to write one day\n"
+    assert tidy.merge_index(early, WROTE, WROTE, {"n.md"}, early) == early
 
 
 def test_merge_index_drops_lines_of_files_that_go():

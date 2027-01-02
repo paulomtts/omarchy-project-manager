@@ -277,7 +277,10 @@ Scope {
     // All decisions go along. One still on its way then names a list that is no more.
     store.withWrite = (store.saving !== null ? [store.saving] : []).concat(store.unsaved).filter(function(one) { return one.id === store.list.id })
     store.unsaved = store.unsaved.filter(function(one) { return one.id !== store.list.id })
-    store.run("write", [JSON.stringify(store.decisions)])
+    // A decision just taken back is still on disk: say so, or it would return.
+    var all = {}
+    store.withWrite.forEach(function(one) { Object.keys(one.patch).forEach(function(id) { all[id] = null }) })
+    store.run("write", [JSON.stringify(Object.assign(all, store.decisions))])
   }
   function restore() { if (!store.busy && store.list !== null) store.run("restore") }
   function done() { if (!store.busy && store.list !== null) store.run("forget") }

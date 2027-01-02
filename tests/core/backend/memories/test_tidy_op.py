@@ -355,6 +355,42 @@ def test_a_backup_that_cannot_be_read_now_is_tried_again(shop):
     assert shop.notes() == dict(NOTES, **{"MEMORY.md": INDEX})
 
 
+def test_taking_back_twice_does_not_double_a_line(shop):
+    last = INDEX.replace("- [summer](summer.md) — hook of summer\n", "") + "- [summer](summer.md) — hook of summer\n"
+    (shop.memory / "MEMORY.md").write_text(last)
+    cut(shop, "write", 99, {"p3": YES}, more="op.tidy.check = lambda *a: os.kill(os.getpid(), 9)")
+    with open(shop.memory / "MEMORY.md", "a") as f:
+        f.write("Mine.\n")
+    full = """
+save = op.state.save
+def once(memory, data):
+    if "pending" not in data: raise OSError(28, "No space left on device")
+    save(memory, data)
+op.state.save = once
+"""
+    for _ in range(3):
+        import subprocess, sys  # noqa: E401
+        from bakery import BACKEND
+        subprocess.run([sys.executable, "-c", PAUSE % (BACKEND, 99, full), "load", str(shop.root)], env=shop.env, capture_output=True)
+    shop.op("load")
+    assert shop.notes() == dict(NOTES, **{"MEMORY.md": last + "Mine.\n"})
+
+
+def test_a_decision_taken_back_does_not_return_with_a_writing(shop):
+    shop.op("decide", {"p2": YES})
+    found = shop.op("write", {"p2": None, "p3": YES})["list"]
+    assert found["decisions"] == {} and found["report"]["written"] == 1
+
+
+def test_lost_notes_add_up(shop):
+    import shutil
+    for yes in ("p3", "p4"):
+        cut(shop, "write", 99, {yes: YES}, more="op.tidy.check = lambda *a: os.kill(os.getpid(), 9)")
+        shutil.rmtree(shop.tmp / "cache")
+        lost = shop.op("load")["list"]["lost"]
+    assert lost["files"] == ["orders.md", "summer.md"]
+
+
 def test_a_refused_writing_keeps_its_decisions(shop):
     (shop.memory / "summer.md").write_text("changed")
     assert shop.op("write", {"p3": YES})["ok"] is False

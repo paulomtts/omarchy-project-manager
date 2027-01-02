@@ -179,6 +179,13 @@ TestCase {
     compare(t.error, "", "going on ends the message")
   }
 
+  function test_a_decision_taken_back_goes_along_as_taken_back() {
+    var t = listed({ decisions: { p2: { "do": "accept" } } }).tidy
+    t.accept("p1"); t.undecide("p2"); t.write()
+    compare(JSON.parse(t.operator.current.command[5]).p2, null)
+    verify("p2" in JSON.parse(t.operator.current.command[5]))
+  }
+
   function test_a_writing_left_behind_saves_what_it_took_along() {
     var app = listed(), t = app.tidy
     t.accept("p1"); t.skip("p2")

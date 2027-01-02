@@ -415,7 +415,7 @@ def _merged(old, wrote, now):
         return old + now[len(wrote):]
     if now[len(now) - len(wrote):] == wrote:
         return now[:len(now) - len(wrote)] + old
-    taken, added = Counter(wrote) - Counter(now), Counter(now) - Counter(wrote) - Counter(old)
+    taken, added = Counter(wrote) - Counter(now), Counter(now) - Counter(wrote) - (Counter(old) - Counter(wrote))
     kept = []
     for line in old:
         if taken[line] > 0:
@@ -429,27 +429,53 @@ def _merged(old, wrote, now):
     return kept
 
 
-def merge_index(old, written, now, gone=()):
+class _Line(str):
+    """A line that equals another whatever its ending, and remembers its own."""
+    raw = ""
+
+
+def _lines(text):
+    out = []
+    for raw in (text or "").split("\n"):
+        line = _Line(raw.rstrip("\r"))
+        line.raw = raw
+        out.append(line)
+    return out
+
+
+def _ending(lines):
+    """"\r" or "" when all lines end that way, else None."""
+    found = {line.raw[len(line):] for line in lines[:-1]}
+    return found.pop() if len(found) == 1 else None
+
+
+def merge_index(old, written, now, gone=(), first=None):
     """MEMORY.md as it was (`old`) before a tidy-up had it `written`, with everything
     somebody else did to it since, in its place, when it is `now` something else. A line
-    for one of the files `gone` goes too. None is a missing file."""
-    if old is None and (now is None or now == written):
-        return None
-    if now is None or now == written:
-        now = written = old   # nobody else was there
-    newline = "\r\n" if "\r\n" in now else "\n"
-    was, wrote, have = ((t or "").replace("\r\n", "\n").split("\n") for t in (old, written, now))
+    for one of the files `gone` goes too, unless the index had it from the start
+    (`first`). None is a missing file."""
+    was, alone = _lines(old), now is None or now == written
+    if alone:
+        if old is None:
+            return None
+        out = was
+    else:
+        wrote, have = _lines(written), _lines(now)
+        if None not in (_ending(was), _ending(have)) and _ending(was) != _ending(have):
+            for line in was[:-1]:
+                line.raw = str(line) + _ending(have)
 
-    def same(other):
-        blocks = SequenceMatcher(None, wrote, other, autojunk=False).get_matching_blocks()
-        return {b.a + k: b.b + k for b in blocks for k in range(b.size)}
-    in_was, in_have = same(was), same(have)
-    out, w, o, n = [], 0, 0, 0
-    for i in sorted(set(in_was) & set(in_have)):
-        out += _merged(was[o:in_was[i]], wrote[w:i], have[n:in_have[i]]) + [wrote[i]]
-        w, o, n = i + 1, in_was[i] + 1, in_have[i] + 1
-    out += _merged(was[o:], wrote[w:], have[n:])
-    return newline.join(l for l in out if (lib.index_link(l) or ("", ""))[1] not in gone)
+        def same(other):
+            blocks = SequenceMatcher(None, wrote, other, autojunk=False).get_matching_blocks()
+            return {b.a + k: b.b + k for b in blocks for k in range(b.size)}
+        in_was, in_have = same(was), same(have)
+        out, w, o, n = [], 0, 0, 0
+        for i in sorted(set(in_was) & set(in_have)):
+            out += _merged(was[o:in_was[i]], wrote[w:i], have[n:in_have[i]]) + [have[in_have[i]]]
+            w, o, n = i + 1, in_was[i] + 1, in_have[i] + 1
+        out += _merged(was[o:], wrote[w:], have[n:])
+    keep = set(_lines(first))
+    return "\n".join(l.raw for l in out if l in keep or (lib.index_link(l) or ("", ""))[1] not in gone)
 
 
 def check(notes, index, names=()):

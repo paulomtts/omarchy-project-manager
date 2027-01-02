@@ -169,6 +169,13 @@ TestCase {
     compare(p.app.nav.viewMode, "memories", "the page has nothing to show any more")
   }
 
+  function test_notes_that_are_lost_are_named_on_both_pages() {
+    var lost = { files: ["a.md"], backup: "/b" }
+    compare(item(onPage(), "tidyLost").visible, false)
+    verify(item(onPage({ lost: lost }), "tidyLost").text.indexOf("a.md. The copies were in /b") > 0)
+    compare(item(onPage({ stage: "end", report: F.report(), lost: lost }), "tidyLost").visible, true)
+  }
+
   function test_an_empty_list_says_so() {
     var p = onPage({ proposals: [], unusable: 2 })
     compare(item(p, "tidyHeading").text, "Nothing to tidy")

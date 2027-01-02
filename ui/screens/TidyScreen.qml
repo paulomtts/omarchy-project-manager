@@ -10,6 +10,7 @@ import "../theme" as T
 Column {
   id: screen
   objectName: "tidyScreen"
+  spacing: Style.space(10)
 
   property var app
   property var navigator
@@ -20,6 +21,20 @@ Column {
   signal revealRequested(var item)
 
   visible: screen.app.nav.viewMode === "tidy" && !!screen.app.projects.selectedProject
+
+  UI.ThemedText {
+    objectName: "tidyLost"
+    readonly property var lost: screen.tidy.list && screen.tidy.list.lost ? screen.tidy.list.lost : null
+    visible: lost !== null
+    theme: screen.theme
+    variant: "caption"
+    color: screen.theme.urgent
+    textFormat: Text.PlainText
+    width: parent.width
+    wrapMode: Text.Wrap
+    text: lost === null ? "" : "A writing was cut off, and these notes could not be put back, for their copies are gone: "
+      + lost.files.join(", ") + ". The copies were in " + lost.backup
+  }
 
   Column {
     visible: screen.tidy.stage === "list"
@@ -68,20 +83,6 @@ Column {
         text: (screen.tidy.tally.yes + screen.tidy.tally.skip > 0 ? "Accept the other " : "Accept all ") + screen.tidy.tally.open
         onClicked: screen.tidy.acceptAll()
       }
-    }
-
-    UI.ThemedText {
-      objectName: "tidyLost"
-      readonly property var lost: screen.tidy.list && screen.tidy.list.lost ? screen.tidy.list.lost : null
-      visible: lost !== null
-      theme: screen.theme
-      variant: "caption"
-      color: screen.theme.urgent
-      textFormat: Text.PlainText
-      width: parent.width
-      wrapMode: Text.Wrap
-      text: lost === null ? "" : "A writing was cut off, and these notes could not be put back, for their copies are gone: "
-        + lost.files.join(", ") + ". The copies were in " + lost.backup
     }
 
     UI.ChipRow {
