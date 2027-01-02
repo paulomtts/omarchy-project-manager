@@ -1,6 +1,7 @@
 import QtQuick
 import "../core/domain/board.js" as Board
 import "../core/domain/runs.js" as Runs
+import "../core/domain/runPage.js" as RunPage
 
 // The ui-side navigation controller: where the panel is, what the cursor is on,
 // and the return-stack bookkeeping around an open card or memory note.
@@ -23,6 +24,7 @@ QtObject {
     if (navi.app.nav.viewMode === "issues") return navi.app.extras.filteredIssues
     if (navi.app.nav.viewMode === "issue") return navi.app.extras.detailLinkList
     if (navi.app.nav.viewMode === "runs") return navi.app.runs.filteredRuns
+    if (navi.app.nav.viewMode === "run") return RunPage.rows(navi.app.runs.runById(navi.app.runs.selectedRunId), navi.app.runs.openCardId)
     return []
   }
 
@@ -96,7 +98,7 @@ QtObject {
     var section = { label: navi.app.nav.sectionTitle,
                     clickable: mode === "entry" || mode === "memory" || mode === "issue" || mode === "run" }
     if (mode === "run")
-      return [section, { label: Runs.shortId({ id: navi.app.runs.selectedRunId }), clickable: false }]
+      return [section, { label: navi.runLabel(navi.app.runs.selectedRunId), clickable: false }]
     if (mode === "issue") {
       var issue = navi.app.extras.selectedIssue
       return [section, { label: issue ? issue.title : navi.app.extras.selectedIssueId, clickable: false }]
@@ -115,6 +117,14 @@ QtObject {
       return trail
     }
     return [section]
+  }
+
+  // The code in the run's title, else the title (the page's head has it whole);
+  // its short id while the run is not in the snapshot.
+  function runLabel(id) {
+    var run = navi.app.runs.runById(id)
+    return run === null ? Runs.shortId({ id: id })
+      : RunPage.crumb(Runs.runTitle(run, Runs.titlesOfRun(run, navi.app.runTitles ? navi.app.runTitles.titlesByRoot : null)))
   }
 
   // A click on a crumb: the section goes back the way "‹ Back" did, an ancestor
@@ -158,7 +168,17 @@ QtObject {
       var run = list[navi.app.nav.cursorIndex]
       navi.openRun(run ? run.id : "")
     }
+    else if (navi.app.nav.viewMode === "run") navi.activateRunRow(list[navi.app.nav.cursorIndex])
     else navi.openCard(list[navi.app.nav.cursorIndex].id)
+  }
+
+  // A row of the open run: a card opens or closes, a step shows its output.
+  function activateRunRow(row) {
+    if (row.section === "card") navi.app.runs.toggleCard(row.id)
+    else if (row.step || row.attempt > 0) {
+      navi.app.runs.selectAttempt(row.card_id, row.phase, row.attempt, row.step)
+      navi.app.runs.setDetailTab("output")
+    }
   }
 
   function activateGraphNode() {

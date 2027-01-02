@@ -51,6 +51,13 @@ TestCase {
                                            : { card_id: cardId, phase: phase, attempt: attempt }
       }
       function refreshLogs() { rs.refreshed += 1 }
+      // As RunStore: a selection opens its card, a card's row opens or closes.
+      property string openCardId: rs.selectedAttempt ? rs.selectedAttempt.card_id : ""
+      property var toggled: []
+      function toggleCard(id) { rs.toggled = rs.toggled.concat([id]) }
+      property bool detailsShown: false
+      function toggleDetails() { rs.detailsShown = !rs.detailsShown }
+      property string runEndedAt: ""
       // The events and the tab (4.3). setDetailTab records every call and,
       // as the store does, takes only output and events.
       property var events: []
@@ -128,6 +135,7 @@ TestCase {
       id: nv
       property var opened: []
       function openCard(id) { nv.opened = nv.opened.concat([id]) }
+      function hoverCursor(index) {}
     }
   }
 
@@ -163,6 +171,7 @@ TestCase {
       property var runDispatch: null
       property var runOutput: null
       property var extras: null
+      property var nowTextOf: null
       property var projects: ({ selectedProject: { root_path: "/home/u/a", name: "alpha" } })
       property var board: ({ cardMap: {
         s1: { id: "s1", title: "Runs screens", status: "in_progress" },
@@ -199,6 +208,11 @@ TestCase {
     wait(20)
     return { app: app, runs: runs, control: control, titles: titles, dispatch: dispatch, nav: nav, screen: screen,
              ro: ro, extras: extras, navi: navi }
+  }
+
+  // A card's row: its mark and its title.
+  function rowText(s, key) {
+    return H.find(s.screen, "runCardMark" + key).text + " " + H.find(s.screen, "runSubtaskLabel" + key).text
   }
 
   // Colours that differ only in the colour spec (Qt.darker's HSV against a
@@ -314,30 +328,28 @@ TestCase {
   function test_the_header_names_the_run_its_state_and_its_branches() {
     var s = make(detail()); if (!s) return
     compare(H.find(s.screen, "runDetailTitle").text, "milestone …M3")
-    compare(H.find(s.screen, "runDetailId").text, "…19efcddc")
-    compare(H.find(s.screen, "runDetailState").text, RG.glyphOf("running") + " running")
-    compare(H.find(s.screen, "runDetailMeta").text, "Milestone M3 · prefix m3 · base master · lease pid 4121 live")
+    compare(H.find(s.screen, "runDetailState").text, "● running")
+    compare(H.find(s.screen, "runDetailMeta").visible, false, "ids and the lease stay out of the way")
+    tap(H.find(s.screen, "runDetailsButton"))
+    compare(H.find(s.screen, "runDetailMeta").visible, true)
+    compare(H.find(s.screen, "runDetailMeta").text, "Run run-20261004-19efcddc · Milestone M3 · prefix m3 · base master · lease pid 4121 live")
     compare(H.find(s.screen, "runDetailReason"), null, "the block replaced the reason line")
     compare(stop(s).visible, false, "a running run has no Why it stopped")
   }
 
-  function test_the_header_reads_the_runs_title_then_its_short_id_in_dim() {
+  function test_the_header_reads_the_runs_title_then_its_state_and_no_id() {
     var s = make(detail()); if (!s) return
     var title = H.find(s.screen, "runDetailTitle")
-    var id = H.find(s.screen, "runDetailId")
     var state = H.find(s.screen, "runDetailState")
     compare(title.text, "milestone …M3", "M3 is not in the map")
     s.titles.titlesByRoot = { "/home/u/a": { M3: "Runs monitor" } }
     compare(title.text, "Runs monitor")
-    compare(id.text, "…19efcddc")
-    compare(String(id.color), String(s.screen.theme.dim))
-    compare(state.text, RG.glyphOf("running") + " running")
-    verify(id.x > title.x, "the short id follows the title")
-    verify(state.x > id.x, "the state follows the short id")
+    compare(state.text, "● running")
+    verify(state.x > title.x, "the state follows the title")
   }
 
-  // A title of any length elides; the short id and the state stay on the row.
-  function test_a_long_run_title_never_pushes_the_short_id_or_the_state_off_the_row() {
+  // A title of any length elides; the state and Details stay on the row.
+  function test_a_long_run_title_never_pushes_the_state_or_details_off_the_row() {
     var s = make(detail()); if (!s) return
     var long = "Long"
     for (var i = 0; i < 40; i++) long += " a very long run title"
@@ -346,7 +358,7 @@ TestCase {
     compare(title.text, long)
     compare(title.elide, Text.ElideRight)
     verify(title.width < title.implicitWidth, "the title is elided")
-    var names = ["runDetailId", "runDetailState"]
+    var names = ["runDetailState", "runDetailsButton"]
     for (var j = 0; j < names.length; j++) {
       var t = H.find(s.screen, names[j])
       var right = t.mapToItem(s.screen, 0, 0).x + t.width
@@ -356,19 +368,26 @@ TestCase {
 
   function test_a_dead_lease_and_no_lease() {
     var s = make([run("run-x-dead0001", "started", false, {})], "run-x-dead0001"); if (!s) return
-    compare(H.find(s.screen, "runDetailMeta").text, "Milestone M3 · prefix m3 · base master · lease pid 4121 not live")
-    compare(H.find(s.screen, "runDetailState").text, RG.glyphOf("dead") + " dead")
+    compare(H.find(s.screen, "runDetailMeta").text, "Run run-x-dead0001 · Milestone M3 · prefix m3 · base master · lease pid 4121 not live")
+    compare(H.find(s.screen, "runDetailState").text, RG.glyphOf("dead") + " stopped")
     verify(Qt.colorEqual(H.find(s.screen, "runDetailState").color, s.screen.theme.urgent), "dead is urgent")
     s.runs.runs = [run("run-x-dead0001", "stopped", null, { milestone: "", prefix: "", base: "" })]
-    compare(H.find(s.screen, "runDetailMeta").text, "no lease", "empty parts are left out")
-    compare(H.find(s.screen, "runDetailState").text, RG.glyphOf("parked") + " parked")
+    compare(H.find(s.screen, "runDetailMeta").text, "Run run-x-dead0001 · no lease", "empty parts are left out")
+    compare(H.find(s.screen, "runDetailState").text, "\uF04C paused")
   }
 
   function test_an_escalated_run_shows_its_reason_in_urgent() {
     var s = make([escalatedRun()], "run-x-escl0002"); if (!s) return
-    compare(H.find(s.screen, "runDetailState").text, RG.glyphOf("escalated") + " escalated")
+    compare(H.find(s.screen, "runDetailState").text, RG.glyphOf("escalated") + " needs you")
     verify(Qt.colorEqual(H.find(s.screen, "runDetailState").color, s.screen.theme.urgent))
+    compare(H.find(s.screen, "runNowTitle0").text, "RunDetailScreen")
+    compare(H.find(s.screen, "runNowRight0").text, "stopped while reviewing")
+    compare(H.find(s.screen, "runNowSentence0").text, "tests red after 3 attempts")
+    verify(Qt.colorEqual(H.find(s.screen, "runNowSentence0").color, s.screen.theme.urgent))
+    verify(Qt.colorEqual(H.find(s.screen, "runNow").border.color, s.screen.theme.urgent))
     compare(stop(s).visible, true)
+    compare(part(s, "stopDetail").visible, false, "the full text waits under Details")
+    s.runs.detailsShown = true
     compare(part(s, "stopHeadline").text, RG.glyphOf("escalated") + " Escalated at review · #t1")
     var reason = part(s, "stopDetail")
     compare(reason.visible, true)
@@ -383,13 +402,15 @@ TestCase {
     var s = make([escalatedRun()], "run-x-escl0002"); if (!s) return
     var block = stop(s)
     compare(block.visible, true)
-    verify(block.y > H.find(s.screen, "runDetailMeta").y, "below the meta line")
-    verify(block.y < H.find(s.screen, "runDetailControls").y, "above the controls")
+    function topOf(name) { return H.find(s.screen, name).mapToItem(s.screen, 0, 0).y }
+    verify(topOf("runDetailStop") > topOf("runProgressText"), "below the progress")
+    verify(topOf("runDetailStop") < topOf("runDetailControls"), "above the controls")
   }
 
   // 13
   function test_ams_note_comes_from_the_escalated_card_and_open_card_opens_it() {
     var s = make([escalatedRun()], "run-x-escl0002"); if (!s) return
+    s.runs.detailsShown = true
     compare(part(s, "stopNoteHeading").visible, false, "no comments yet")
     s.extras.comments = { t1: [amNote("run-x-escl0002", "t1", "escalated",
                                       ["reason: tests do not cover the empty list"], "2026-10-04T17:45:00Z")] }
@@ -409,6 +430,7 @@ TestCase {
     s.extras.comments = {
       t1: [amNote("run-x-other0009", "t1", "escalated", ["reason: someone else"], "2026-10-04T17:40:00Z")],
       M3: [amNote("run-x-escl0002", "M3", "run-end", ["next: unlit resume run-x-escl0002"], "2026-10-04T17:46:00Z")] }
+    s.runs.detailsShown = true
     compare(part(s, "stopNoteField0").text, "next  unlit resume run-x-escl0002")
     compare(s.screen.stopNoteCardId, "M3")
     compare(H.find(s.screen, "runDetailStop").openCardId, "t1", "the escalated card is still the one to open")
@@ -429,6 +451,7 @@ TestCase {
       t1: [amNote("run-x-escl0002", "t1", "escalated", ["reason: tests red"], "2026-10-04T17:45:00Z")],
       M3: [amNote("run-x-escl0002", "M3", "run-end", ["next: relaunch"], "2026-10-04T17:46:00Z")] }
     var both = "Open this run's project to open its card · Open this run's project to relaunch it"
+    s.runs.detailsShown = true
     compare(stop(s).visible, true)
     compare(part(s, "stopNoteHeading").visible, false, "no note from another project")
     compare(part(s, "stopOpenCard").visible, true)
@@ -527,6 +550,7 @@ TestCase {
     r.lease.heartbeat_at = new Date(Date.now() - 150000).toISOString()
     var s = make([r], "run-x-dead0005"); if (!s) return
     compare(part(s, "stopHeadline").text, RG.glyphOf("dead") + " The run's process died · #t1 · at implement")
+    s.runs.detailsShown = true
     compare(part(s, "stopHeartbeat").visible, true)
     compare(part(s, "stopHeartbeat").text, "Last heartbeat 2m ago")
     var bad = run("run-x-dead0005", "started", false, { tree: tree })
@@ -538,31 +562,36 @@ TestCase {
   // 21
   function test_the_heading_for_attempt_0_says_newest() {
     var s = make(detail(), undefined, sel("t1", "verify", 0)); if (!s) return
-    compare(H.find(s.screen, "runOutputHeading").text, "Output · t1 verify (newest)")
+    compare(H.find(s.screen, "runOutputHeading").text, "Output · test (newest)")
     s.runs.selectedAttempt = sel("t1", "implement", 2)
-    compare(H.find(s.screen, "runOutputHeading").text, "Output · t1 implement.2")
+    compare(H.find(s.screen, "runOutputHeading").text, "Output · build, try 2")
   }
 
   // ---- tree
 
-  function test_story_and_subtask_rows_carry_glyph_title_status_and_phase() {
+  function test_story_and_card_rows_carry_a_mark_the_title_and_the_count() {
     var s = make(detail()); if (!s) return
-    compare(H.find(s.screen, "runStory0").text, RG.glyphOf("running") + " Runs screens · started")
-    compare(H.find(s.screen, "runSubtaskLabel0_0").text, RG.glyphOf("running") + " RunDetailScreen · started · implement.2")
-    compare(H.find(s.screen, "runSubtaskLabel0_1").text, RG.glyphOf("done") + " Old work · done · spec.1")
-    compare(H.find(s.screen, "runStory1").text, RG.glyphOf("cancelled") + " Dropped story · cancelled")
-    compare(H.find(s.screen, "runSubtaskLabel1_0").text, "Shelved", "no status, no phase: just the card")
+    compare(H.find(s.screen, "runStoryTitle0").text, "Runs screens")
+    compare(H.find(s.screen, "runStoryCount0").text, "1 of 2")
+    compare(rowText(s, "0_0"), "● RunDetailScreen")
+    compare(H.find(s.screen, "runCardNote0_0").text, "2 tries")
+    compare(rowText(s, "0_1"), "✓ Old work")
+    compare(H.find(s.screen, "runCardNote0_1").visible, false)
+    compare(H.find(s.screen, "runStoryTitle1").text, "Dropped story")
+    compare(H.find(s.screen, "runStoryCount1").text, "0 of 1")
+    compare(rowText(s, "1_0"), "○ Shelved")
+    compare(H.find(s.screen, "runCardTime1_0").text, "waits")
   }
 
-  function test_terminal_brd_cards_are_dimmed_not_hidden() {
-    var s = make(detail()); if (!s) return
-    compare(H.find(s.screen, "runSubtask0_0").opacity, 1)
+  function test_cards_the_board_has_closed_are_listed_and_say_so_when_open() {
+    var s = make(detail(), undefined, sel("t2", "spec", 1)); if (!s) return
     compare(H.find(s.screen, "runSubtask0_1").visible, true, "merged is listed")
-    compare(H.find(s.screen, "runSubtask0_1").opacity, 0.5)
+    compare(H.find(s.screen, "runSubtask0_1").opacity, 1, "a run's own work is not faded")
+    compare(H.find(s.screen, "runCardId0_1").visible, true)
+    compare(H.find(s.screen, "runCardId0_1").text, "Old work · t2 · merged")
     compare(H.find(s.screen, "runStory1").visible, true, "canceled is listed")
-    compare(H.find(s.screen, "runStory1").opacity, 0.5)
-    compare(H.find(s.screen, "runSubtask1_0").opacity, 0.5, "archived too")
-    compare(H.find(s.screen, "runStory0").opacity, 1)
+    s.runs.selectedAttempt = sel("t1", "implement", 2)
+    compare(H.find(s.screen, "runCardId0_0").text, "RunDetailScreen · t1", "an open card's status is not repeated")
   }
 
   // A run of /home/u/b with the open board's ids.
@@ -583,41 +612,39 @@ TestCase {
       "/home/u/a": { M3: "Alpha milestone", s1: "Alpha story", t1: "Alpha sub" },
       "/home/u/b": { M3: "Beta milestone", s1: "Beta story", t1: "Beta sub", t2: "Beta old", s2: "Beta dropped", t3: "Beta shelved" } }
     compare(H.find(s.screen, "runDetailTitle").text, "Beta milestone")
-    compare(H.find(s.screen, "runStory0").text, RG.glyphOf("running") + " Beta story · started")
-    compare(H.find(s.screen, "runSubtaskLabel0_0").text, RG.glyphOf("running") + " Beta sub · started · implement.2")
+    compare(H.find(s.screen, "runStoryTitle0").text, "Beta story")
+    compare(rowText(s, "0_0"), "● Beta sub")
     compare(H.find(s.screen, "runSubtaskLabel1_0").text, "Beta shelved")
   }
 
   function test_cards_of_a_project_that_is_not_open_and_not_on_the_board() {
     var s = make(betaOnly()); if (!s) return
     s.titles.titlesByRoot = { "/home/u/b": { "s-beta-00000001": "Beta story", "t-beta-00000002": "Beta sub" } }
-    compare(H.find(s.screen, "runStory0").text, RG.glyphOf("running") + " Beta story · started")
-    compare(H.find(s.screen, "runSubtaskLabel0_0").text, RG.glyphOf("running") + " Beta sub · started")
-    compare(H.find(s.screen, "runStory0").opacity, 1)
-    compare(H.find(s.screen, "runSubtask0_0").opacity, 1)
-  }
+    compare(H.find(s.screen, "runStoryTitle0").text, "Beta story")
+    compare(rowText(s, "0_0"), "● Beta sub")
+      }
 
   function test_a_card_without_a_title_shows_its_short_id() {
     var s = make(betaOnly()); if (!s) return
-    compare(H.find(s.screen, "runStory0").text, RG.glyphOf("running") + " …00000001 · started")
-    compare(H.find(s.screen, "runSubtaskLabel0_0").text, RG.glyphOf("running") + " …00000002 · started")
+    compare(H.find(s.screen, "runStoryTitle0").text, "…00000001")
+    compare(rowText(s, "0_0"), "● …00000002")
     s.runs.runs = betaOnly("unlit story")
-    compare(H.find(s.screen, "runStory0").text, RG.glyphOf("running") + " unlit story · started", "unlit's own story title")
-    compare(H.find(s.screen, "runSubtaskLabel0_0").text, RG.glyphOf("running") + " …00000002 · started", "unlit has no subtask titles")
+    compare(H.find(s.screen, "runStoryTitle0").text, "unlit story", "unlit's own story title")
+    compare(rowText(s, "0_0"), "● …00000002", "unlit has no subtask titles")
     s.runs.runs = betaOnly()
     s.app.runTitles = null
-    compare(H.find(s.screen, "runStory0").text, RG.glyphOf("running") + " …00000001 · started")
-    compare(H.find(s.screen, "runSubtaskLabel0_0").text, RG.glyphOf("running") + " …00000002 · started")
+    compare(H.find(s.screen, "runStoryTitle0").text, "…00000001")
+    compare(rowText(s, "0_0"), "● …00000002")
     compare(H.find(s.screen, "runDetailTitle").text, "milestone …M3")
   }
 
   function test_titles_follow_the_map() {
     var s = make(betaOnly()); if (!s) return
-    compare(H.find(s.screen, "runStory0").text, RG.glyphOf("running") + " …00000001 · started")
+    compare(H.find(s.screen, "runStoryTitle0").text, "…00000001")
     s.titles.titlesByRoot = { "/home/u/b": { M3: "Beta milestone", "s-beta-00000001": "Beta story", "t-beta-00000002": "Beta sub" } }
     compare(H.find(s.screen, "runDetailTitle").text, "Beta milestone")
-    compare(H.find(s.screen, "runStory0").text, RG.glyphOf("running") + " Beta story · started")
-    compare(H.find(s.screen, "runSubtaskLabel0_0").text, RG.glyphOf("running") + " Beta sub · started")
+    compare(H.find(s.screen, "runStoryTitle0").text, "Beta story")
+    compare(rowText(s, "0_0"), "● Beta sub")
   }
 
   // app.runTitles set after the screen exists is read.
@@ -625,55 +652,51 @@ TestCase {
     var s = make(betaOnly()); if (!s) return
     var store = s.app.runTitles
     s.app.runTitles = null
-    compare(H.find(s.screen, "runStory0").text, RG.glyphOf("running") + " …00000001 · started")
+    compare(H.find(s.screen, "runStoryTitle0").text, "…00000001")
     store.titlesByRoot = { "/home/u/b": { "s-beta-00000001": "Beta story" } }
     s.app.runTitles = store
-    compare(H.find(s.screen, "runStory0").text, RG.glyphOf("running") + " Beta story · started")
+    compare(H.find(s.screen, "runStoryTitle0").text, "Beta story")
   }
 
   function test_a_run_with_no_project_uses_no_map() {
     var s = make([run("run-20261004-19efcddc", "started", true, { root: "", tree: detailTree() })]); if (!s) return
     s.titles.titlesByRoot = { "/home/u/a": { M3: "Alpha milestone", s1: "Runs screens", t1: "RunDetailScreen" }, "": { s1: "Rootless" } }
     compare(H.find(s.screen, "runDetailTitle").text, "milestone …M3")
-    compare(H.find(s.screen, "runStory0").text, RG.glyphOf("running") + " …s1 · started")
-    compare(H.find(s.screen, "runSubtaskLabel0_0").text, RG.glyphOf("running") + " …t1 · started · implement.2")
+    compare(H.find(s.screen, "runStoryTitle0").text, "…s1")
+    compare(rowText(s, "0_0"), "● …t1")
   }
 
-  function test_dimming_reads_the_open_board_only() {
-    var s = make(detail()); if (!s) return
-    compare(H.find(s.screen, "runSubtask0_1").opacity, 0.5)
-    compare(H.find(s.screen, "runStory1").opacity, 0.5)
-    compare(H.find(s.screen, "runSubtask1_0").opacity, 0.5)
-    compare(H.find(s.screen, "runStory0").opacity, 1)
-    compare(H.find(s.screen, "runSubtask0_0").opacity, 1)
+  function test_the_closed_word_reads_the_open_board_only() {
     var tree = detailTree()
     tree.stories[0].subtasks.push("t-beta-00000002")
-    tree.subtasks.push({ card_id: "t-beta-00000002", status: "started", phases: [] })
-    s.runs.runs = [run("run-20261004-19efcddc", "started", true, { root: "/home/u/b", tree: tree })]
+    tree.subtasks.push({ card_id: "t-beta-00000002", status: "started", phases: [
+      { name: "implement", status: "started", attempts: [{ n: 1, status: "started" }] }] })
+    var s = make([run("run-20261004-19efcddc", "started", true, { root: "/home/u/b", tree: tree })], undefined,
+                 sel("t2", "spec", 1)); if (!s) return
     s.titles.titlesByRoot = { "/home/u/b": { t2: "Beta open", "t-beta-00000002": "Beta sub" } }
-    compare(H.find(s.screen, "runSubtaskLabel0_1").text, RG.glyphOf("done") + " Beta open · done · spec.1")
-    compare(H.find(s.screen, "runSubtask0_1").opacity, 0.5, "the open board has t2 merged")
-    compare(H.find(s.screen, "runSubtaskLabel0_2").text, RG.glyphOf("running") + " Beta sub · started")
-    compare(H.find(s.screen, "runSubtask0_2").opacity, 1, "an id the board lacks is never dimmed")
+    compare(H.find(s.screen, "runCardId0_1").text, "Beta open · t2 · merged", "the open board has t2 merged")
+    s.runs.selectedAttempt = sel("t-beta-00000002", "implement", 1)
+    compare(H.find(s.screen, "runCardId0_2").text, "Beta sub · t-beta-00000002", "an id the board lacks")
   }
 
-  // A card title of any length elides; the status and phase stay on the row.
-  function test_a_long_card_title_never_pushes_the_status_or_phase_off_the_row() {
+  // A card title of any length elides; what follows it stays on the row.
+  function test_a_long_card_title_never_pushes_the_note_the_bar_or_the_time_off_the_row() {
     var s = make(detail()); if (!s) return
     var long = "Long"
     for (var i = 0; i < 40; i++) long += " a very long card title"
     s.titles.titlesByRoot = { "/home/u/a": { s1: long, t1: long } }
-    var rows = [["runStory0", "started"], ["runSubtaskLabel0_0", "started · implement.2"]]
-    for (var j = 0; j < rows.length; j++) {
-      var line = H.find(s.screen, rows[j][0])
-      compare(line.text, RG.glyphOf("running") + " " + long + " · " + rows[j][1])
-      var lead = H.find(s.screen, rows[j][0] + "Lead")
-      verify(lead.width < lead.implicitWidth, rows[j][0] + "'s title is elided")
-      var tail = H.find(s.screen, rows[j][0] + "Tail")
-      compare(tail.text, "· " + rows[j][1])
-      var right = tail.mapToItem(line, 0, 0).x + tail.width
-      verify(right <= line.width, rows[j][0] + "'s status stays on the row: right edge " + right + " of " + line.width)
-    }
+    var title = H.find(s.screen, "runSubtaskLabel0_0")
+    compare(title.text, long)
+    verify(title.width < title.implicitWidth, "the title is elided")
+    var note = H.find(s.screen, "runCardNote0_0"), bar = H.find(s.screen, "runCardBar0_0")
+    var time = H.find(s.screen, "runCardTime0_0")
+    verify(note.x >= title.x + title.width, "the note follows the title")
+    verify(note.x + note.width <= bar.x, "and ends before the bar")
+    verify(bar.x + bar.width <= time.x, "which ends before the time")
+    verify(time.x + time.width <= time.parent.width)
+    var story = H.find(s.screen, "runStoryTitle0"), count = H.find(s.screen, "runStoryCount0")
+    verify(story.width < story.implicitWidth)
+    verify(story.x + story.width <= count.x)
   }
 
   // Own keys only: an id named like a prototype member has no title.
@@ -681,46 +704,41 @@ TestCase {
     var tree = { stories: [{ card_id: "__proto__", status: "started", subtasks: ["constructor"] }],
                  subtasks: [{ card_id: "constructor", status: "started", phases: [] }] }
     var s = make([run("run-20261004-19efcddc", "started", true, { tree: tree })]); if (!s) return
-    compare(H.find(s.screen, "runStory0").text, RG.glyphOf("running") + " …_proto__ · started")
-    compare(H.find(s.screen, "runSubtaskLabel0_0").text, RG.glyphOf("running") + " …structor · started")
+    compare(H.find(s.screen, "runStoryTitle0").text, "…_proto__")
+    compare(rowText(s, "0_0"), "● …structor")
   }
 
-  // A new map renames; the selected attempt, its timeline and output stay.
+  // A new map renames; the selected attempt and its output stay.
   function test_a_new_map_keeps_the_selected_attempt_and_its_output() {
     var s = make(detail(), undefined, sel("t1", "implement", 2)); if (!s) return
     s.runs.logsText = "3 passed"
     s.runs.logsFetchedMs = Date.now() - 14000
     s.titles.titlesByRoot = { "/home/u/a": { t1: "Renamed" } }
-    compare(H.find(s.screen, "runSubtaskLabel0_0").text, RG.glyphOf("running") + " Renamed · started · implement.2")
+    compare(rowText(s, "0_0"), "● Renamed")
     compare(s.runs.selectedAttempt, sel("t1", "implement", 2))
-    compare(H.find(s.screen, "runTimeline0_0").visible, true)
-    compare(H.find(s.screen, "runAttemptLabel0_0_2").text, "› " + RG.glyphOf("running") + " implement.2 started")
-    compare(H.find(s.screen, "runOutputHeading").text, "Output · t1 implement.2")
+    compare(H.find(s.screen, "runAttemptLabel0_0_2").text, "› build, try 2 · running")
+    compare(H.find(s.screen, "runOutputHeading").text, "Output · build, try 2")
     compare(H.find(s.screen, "runOutputText").text, "3 passed")
   }
 
-  function test_the_timeline_and_attempts_show_under_the_selected_subtask_only() {
+  function test_the_steps_show_under_the_open_card_only() {
     var s = make(detail(), undefined, sel("t1", "implement", 2)); if (!s) return
-    var tl = H.find(s.screen, "runTimeline0_0")
-    compare(tl.visible, true)
-    compare(tl.text, "spec" + RG.GLYPHS.done + " → implement" + RG.GLYPHS.running)
-    compare(H.find(s.screen, "runTimeline0_1").visible, false)
-    compare(H.find(s.screen, "runAttemptLabel0_0_0").text, "  " + RG.glyphOf("done") + " spec.1 done")
-    compare(H.find(s.screen, "runAttemptLabel0_0_1").text, "  " + RG.glyphOf("dead") + " implement.1 failed")
+    compare(H.find(s.screen, "runAttemptLabel0_0_0").text, "  spec · done")
+    compare(H.find(s.screen, "runAttemptLabel0_0_1").text, "  build, try 1 · failed")
     var chosen = H.find(s.screen, "runAttemptLabel0_0_2")
-    compare(chosen.text, "› " + RG.glyphOf("running") + " implement.2 started", "a marker, not colour alone")
+    compare(chosen.text, "› build, try 2 · running", "a marker, not colour alone")
     compare(chosen.font.bold, true)
     compare(H.find(s.screen, "runAttemptLabel0_0_1").font.bold, false)
     compare(H.find(s.screen, "runAttempt0_1_0"), null, "another subtask's attempts stay folded")
   }
 
-  function test_no_selection_shows_no_attempt_rows() {
+  function test_with_no_card_open_the_page_is_the_overview() {
     var s = make(detail()); if (!s) return
     compare(H.find(s.screen, "runAttempt0_0_0"), null)
-    compare(H.find(s.screen, "runTimeline0_0").visible, false)
-    compare(H.find(s.screen, "runOutputNone").visible, true)
-    compare(H.find(s.screen, "runOutputNone").text, "No attempt selected")
-    compare(H.find(s.screen, "runOutputRefresh").visible, false)
+    compare(shown(s, "runOutputPane"), false)
+    compare(H.find(s.screen, "runTaboutput"), null, "no output to offer")
+    compare(shown(s, "runTabevents"), true, "the run's events are")
+    compare(H.find(s.screen, "runCardId0_0").visible, false)
   }
 
   function test_clicking_an_attempt_selects_it() {
@@ -732,15 +750,14 @@ TestCase {
   }
 
   // Review Focus 4.
-  function test_clicking_a_subtask_selects_its_current_attempt() {
+  function test_clicking_a_card_asks_the_store_to_open_or_close_it() {
     var s = make(detail(), undefined, sel("t1", "implement", 2)); if (!s) return
     tap(H.find(s.screen, "runSubtask0_1"))
-    compare(s.runs.selected.join("|"), "t2|spec|1|false")
-    verify(H.find(s.screen, "runAttempt0_1_0"), "its attempts unfold")
-    compare(H.find(s.screen, "runAttempt0_0_0"), null, "the other subtask folds")
-    s.runs.selected = null
-    tap(H.find(s.screen, "runSubtask1_0"))
-    compare(s.runs.selected, null, "a subtask with no attempt selects nothing")
+    compare(s.runs.toggled.join(","), "t2")
+    s.runs.selectedAttempt = sel("t2", "spec", 1)
+    verify(H.find(s.screen, "runAttempt0_1_0"), "its steps unfold")
+    compare(H.find(s.screen, "runAttempt0_0_0"), null, "the other card folds")
+    compare(H.find(s.screen, "runSubtask1_0").hoverCursorShape, Qt.ArrowCursor, "a card that has not started opens nothing")
   }
 
   function test_failed_and_escalated_tree_rows_are_drawn_urgent() {
@@ -753,7 +770,7 @@ TestCase {
     var s = make([run("run-20261004-19efcddc", "started", true, { tree: tree })], undefined, sel("t1", "implement", 2)); if (!s) return
     var urgent = s.screen.theme.urgent, fg = s.screen.theme.foreground
     verify(!Qt.colorEqual(urgent, fg), "the theme tells the two apart")
-    verify(Qt.colorEqual(H.find(s.screen, "runStory0").color, urgent), "an escalated story")
+    verify(Qt.colorEqual(H.find(s.screen, "runStoryTitle0").color, urgent), "an escalated story")
     verify(Qt.colorEqual(H.find(s.screen, "runSubtaskLabel0_0").color, urgent), "a failed subtask")
     verify(Qt.colorEqual(H.find(s.screen, "runSubtaskLabel0_1").color, fg), "a done subtask is not urgent")
     verify(Qt.colorEqual(H.find(s.screen, "runAttemptLabel0_0_0").color, urgent), "a failed attempt")
@@ -772,27 +789,33 @@ TestCase {
       for (var ti = 0; ti < stories[si].subtasks.length; ti++) {
         var t = stories[si].subtasks[ti]
         if (t.card_id !== card) continue
+        var shown = 0
         for (var ai = 0; ai < t.attempts.length; ai++) {
-          if (t.attempts[ai].phase === "review" && t.attempts[ai].attempt === 1) key = si + "_" + ti + "_" + ai
+          if (t.attempts[ai].phase === "review" && t.attempts[ai].attempt === 1) key = si + "_" + ti + "_" + shown
+          // The page lists a card's steps without the ones that keep the books.
+          if (["worktree", "mark_in_progress", "docs_commit", "mark_done"].indexOf(t.attempts[ai].phase) < 0) shown += 1
         }
       }
     }
-    compare(key, "1_0_11", "where the capture puts review.1 of " + card)
+    verify(key !== "", "the capture has review.1 of " + card)
     var s = make([run], run.id, sel(card, "review", 1)); if (!s) return
     var failed = H.find(s.screen, "runAttemptLabel" + key)
-    compare(failed.text, "› " + RG.glyphOf("dead") + " review.1 gate_failed")
+    compare(failed.text, "› review · did not pass its check" + minutes(failed))
     verify(Qt.colorEqual(failed.color, s.screen.theme.urgent), "a gate_failed attempt is urgent")
-    var ok = H.find(s.screen, "runAttemptLabel1_0_1")
-    compare(ok.text, "  " + RG.glyphOf("done") + " explore.1 ok")
+    var ok = H.find(s.screen, "runAttemptLabel1_0_0")
+    compare(ok.text, "  explore · done" + minutes(ok))
     verify(Qt.colorEqual(ok.color, s.screen.theme.foreground), "an ok attempt is not urgent")
   }
+
+  // The time at the end of a step's line, when it has one.
+  function minutes(label) { var m = / · (?:under )?\d+ .*min$/.exec(label.text); return m ? m[0] : "" }
 
   // Review Focus 3.
   function test_an_unnumbered_attempt_is_listed_but_not_clickable() {
     var tree = { stories: [], subtasks: [{ card_id: "t1", phases: [
       { name: "implement", status: "started", attempts: [{ status: "started" }, { n: 1, status: "failed" }] }] }] }
     var s = make([run("run-20261004-19efcddc", "started", true, { tree: tree })], undefined, sel("t1", "implement", 1)); if (!s) return
-    compare(H.find(s.screen, "runAttemptLabel0_0_0").text, "  " + RG.glyphOf("running") + " implement.? started")
+    compare(H.find(s.screen, "runAttemptLabel0_0_0").text, "  build, try ? · running")
     s.runs.selected = null
     tap(H.find(s.screen, "runAttempt0_0_0"))
     compare(s.runs.selected, null)
@@ -802,8 +825,8 @@ TestCase {
 
   function test_a_step_row_reads_its_phase_without_a_number() {
     var s = make(stepRun(), undefined, sel("t1", "implement", 1)); if (!s) return
-    compare(H.find(s.screen, "runAttemptLabel0_0_0").text, "› " + RG.glyphOf("done") + " implement.1 done")
-    compare(H.find(s.screen, "runAttemptLabel0_0_1").text, "  " + RG.glyphOf("running") + " verify started")
+    compare(H.find(s.screen, "runAttemptLabel0_0_0").text, "› build · done")
+    compare(H.find(s.screen, "runAttemptLabel0_0_1").text, "  test · running")
   }
 
   function test_clicking_a_step_row_selects_the_step() {
@@ -811,18 +834,18 @@ TestCase {
     compare(H.find(s.screen, "runAttempt0_0_1").hoverCursorShape, Qt.PointingHandCursor)
     tap(H.find(s.screen, "runAttempt0_0_1"))
     compare(JSON.stringify(s.runs.selected), JSON.stringify(["t1", "verify", 0, true]))
-    compare(H.find(s.screen, "runAttemptLabel0_0_1").text, "› " + RG.glyphOf("running") + " verify started")
+    compare(H.find(s.screen, "runAttemptLabel0_0_1").text, "› test · running")
     compare(H.find(s.screen, "runAttemptLabel0_0_1").font.bold, true)
-    compare(H.find(s.screen, "runAttemptLabel0_0_0").text, "  " + RG.glyphOf("done") + " implement.1 done")
+    compare(H.find(s.screen, "runAttemptLabel0_0_0").text, "  build · done")
     tap(H.find(s.screen, "runAttempt0_0_0"))
     compare(s.runs.selected.join("|"), "t1|implement|1|false", "a numbered attempt still selects itself")
   }
 
   function test_a_step_selection_heading_has_no_number() {
     var s = make(stepRun(), undefined, stepSel("t1", "verify")); if (!s) return
-    compare(H.find(s.screen, "runOutputHeading").text, "Output · t1 verify")
+    compare(H.find(s.screen, "runOutputHeading").text, "Output · test")
     s.runs.selectedAttempt = sel("t1", "implement", 1)
-    compare(H.find(s.screen, "runOutputHeading").text, "Output · t1 implement.1")
+    compare(H.find(s.screen, "runOutputHeading").text, "Output · build, try 1")
     s.runs.selectedAttempt = null
     compare(H.find(s.screen, "runOutputHeading").text, "Output")
   }
@@ -834,8 +857,8 @@ TestCase {
     var s = make([run("run-20261004-19efcddc", "started", true, { tree: tree })], undefined, stepSel("t1", "verify")); if (!s) return
     var step = H.find(s.screen, "runAttemptLabel0_0_1")
     var unnumbered = H.find(s.screen, "runAttemptLabel0_0_2")
-    compare(step.text, "› " + RG.glyphOf("running") + " verify started")
-    compare(unnumbered.text, "  " + RG.glyphOf("running") + " verify.? started", "the step selection is not the attempt's")
+    compare(step.text, "› test · running")
+    compare(unnumbered.text, "  test, try ? · running", "the step selection is not the attempt's")
     s.runs.selectedAttempt = sel("t1", "verify", 0)
     compare(step.text.indexOf("  "), 0, "an attempt-shaped selection never marks the step")
     compare(unnumbered.text.indexOf("› "), 0)
@@ -861,7 +884,7 @@ TestCase {
     s.runs.logsFetchedMs = Date.now() - 14000
     var heading = H.find(s.screen, "runOutputHeading")
     var age = H.find(s.screen, "runOutputAge")
-    compare(heading.text, "Output · t1 implement.2")
+    compare(heading.text, "Output · build, try 2")
     compare(age.text, "snapshot 14s ago")
     compare(H.find(s.screen, "runOutputText").text, "collecting...\n3 passed")
     s.runs.logsTruncated = true
@@ -1033,6 +1056,7 @@ TestCase {
   // Review Focus 1.
   function test_no_selection_ignores_a_live_run_output() {
     var s = make(detail()); if (!s) return
+    s.runs.openCardId = "t1"
     s.runs.logsNote = "This step records no output"
     setLive(s, { followStatus: "error", followError: "Live output stopped" })
     compare(H.find(s.screen, "runOutputNone").visible, true)
@@ -1180,6 +1204,7 @@ TestCase {
   // Review Focus 1.
   function test_no_selection_shows_no_live_list() {
     var s = make(detail()); if (!s) return
+    s.runs.openCardId = "t1"
     setLive(s, { followStatus: "following", hasOutput: true, liveText: "a\n" })
     compare(liveModel(s), "[]")
     compare(H.find(s.screen, "runOutputTail").visible, false)
@@ -1238,9 +1263,8 @@ TestCase {
                 tree: { stories: "x", subtasks: [null, 5, { card_id: 7 }, { card_id: "t9", phases: "x" }] } }
     var s = make([odd]); if (!s) return
     compare(H.find(s.screen, "runDetailMissing").visible, false)
-    compare(H.find(s.screen, "runStory0").text, "Other")
+    compare(H.find(s.screen, "runStoryTitle0").text, "Other")
     compare(H.find(s.screen, "runSubtaskLabel0_0").text, "…t9", "an id shorter than 8 is shown whole")
-    compare(H.find(s.screen, "runOutputNone").visible, true)
   }
 
   function test_the_screen_is_hidden_outside_the_run_view() {
@@ -1407,8 +1431,8 @@ TestCase {
   function shown(s, name) { return H.find(s.screen, name).visible }
 
   // 6
-  function test_run_detail_opens_on_the_output_tab() {
-    var s = make(detail()); if (!s) return
+  function test_an_open_card_shows_the_output_tab() {
+    var s = make(detail(), undefined, sel("t1", "implement", 2)); if (!s) return
     var output = H.find(s.screen, "runTaboutput")
     verify(output, "the Output chip")
     compare(output.text, "Output")
@@ -1435,7 +1459,7 @@ TestCase {
 
   // 8
   function test_the_chips_switch_the_tabs() {
-    var s = make(detail()); if (!s) return
+    var s = make(detail(), undefined, sel("t1", "implement", 2)); if (!s) return
     tap(H.find(s.screen, "runTabevents"))
     compare(s.runs.tabCalls.join(","), "events")
     compare(shown(s, "eventsPane"), true)
@@ -1496,7 +1520,7 @@ TestCase {
     compare(s.runs.detailTab, "output")
     compare(shown(s, "runOutputPane"), true)
     compare(shown(s, "eventsPane"), false)
-    compare(H.find(s.screen, "runOutputHeading").text, "Output · t1 implement.1")
+    compare(H.find(s.screen, "runOutputHeading").text, "Output · build, try 1")
   }
 
   // 12
@@ -1556,10 +1580,96 @@ TestCase {
     s.runs.eventsFilter = "Failures"
     tap(H.find(s.screen, "runTabevents"))
     tap(H.find(s.screen, "runTaboutput"))
-    compare(H.find(s.screen, "runOutputHeading").text, "Output · t1 implement.2")
+    compare(H.find(s.screen, "runOutputHeading").text, "Output · build, try 2")
     compare(H.find(s.screen, "runOutputText").text, "3 passed")
     compare(s.runs.selected, null, "no attempt was selected")
     compare(s.runs.refreshed, 0, "nothing was fetched")
     compare(s.runs.eventsFilter, "Failures")
+  }
+
+  // ---- the overview
+
+  function at(minutes) { return new Date(Date.now() - minutes * 60000).toISOString() }
+  // Two done cards of 30 and 10 minutes, one testing for 5, one still to come.
+  function halfway() {
+    function done(id, minutes) {
+      return { card_id: id, status: "done", phases: [
+        { name: "worktree", kind: "deterministic", status: "done", attempts: [] },
+        { name: "plan", kind: "agent", status: "done", attempts: [{ n: 1, status: "ok", duration: minutes * 60 }] }] }
+    }
+    var r = run("run-20261004-19efcddc", "started", true, { tree: {
+      stories: [{ card_id: "s1", status: "started", subtasks: ["t1", "t2", "t3", "t4"] }],
+      subtasks: [done("t1", 30), done("t2", 10),
+        { card_id: "t3", status: "started", phases: [
+          { name: "implement", kind: "agent", status: "done", attempts: [{ n: 1, status: "ok", duration: 600 }] },
+          { name: "verify", kind: "deterministic", status: "started", started_at: at(5), attempts: [] }] },
+        { card_id: "t4", status: "pending", phases: [] }] } })
+    r.started_at = at(60)
+    return r
+  }
+
+  function test_the_overview_says_how_far_what_now_and_how_long() {
+    var s = make([halfway()]); if (!s) return
+    s.app.nowTextOf = function(step) { return step.phase === "verify" ? "... [ 9%]\n12 passed in 3s\n" : "" }
+    compare(H.find(s.screen, "runProgressText").text, "2 of 4 cards done")
+    compare(H.find(s.screen, "runClockText").text, "1 h 00 min so far, about 40 min left")
+    verify(Qt.colorEqual(H.find(s.screen, "runProgress0").color, s.screen.theme.accent))
+    verify(Qt.colorEqual(H.find(s.screen, "runProgress2").color, s.screen.theme.levelStory))
+    compare(H.find(s.screen, "runNowTitle0").text, "Now: Shelved")
+    compare(H.find(s.screen, "runNowRight0").text, "testing, 5 min")
+    compare(H.find(s.screen, "runNowOutput0").text, "12 passed in 3s")
+    compare(H.find(s.screen, "runCardTime0_0").text, "30 min")
+    compare(H.find(s.screen, "runCardTime0_3").text, "waits")
+    var long = H.find(s.screen, "runCardBar0_0plan").width, short = H.find(s.screen, "runCardBar0_1plan").width
+    fuzzyCompare(long / short, 3, 0.1, "one scale for all rows")
+    compare(H.find(s.screen, "runCardBar0_0test").visible, false, "no time, no piece")
+  }
+
+  function test_a_finished_run_says_what_took_two_tries_and_what_to_merge() {
+    var r = halfway()
+    r.status = "done"; r.lease = null
+    r.tree.subtasks = r.tree.subtasks.slice(0, 2)
+    r.tree.subtasks[1].phases[1].attempts.push({ n: 2, status: "ok", duration: 60 })
+    r.tree.stories.push({ card_id: "integrate", status: "done", tip_branch: "m3-integrate", subtasks: [], steps: [] })
+    var s = make([r]); if (!s) return
+    s.runs.runEndedAt = at(15)
+    compare(H.find(s.screen, "runDetailState").text, "✓ finished")
+    compare(H.find(s.screen, "runClockText").text, "45 min in all")
+    compare(H.find(s.screen, "runNowTitle0").text, "Finished")
+    compare(H.find(s.screen, "runSummary0").text, "More than one try: Old work (plan, 2 tries)")
+    compare(H.find(s.screen, "runSummary1").text, "Branch to merge: m3-integrate")
+    compare(H.find(s.screen, "runSubtaskLabelIntegrate").text, "Join all cards into one branch")
+  }
+
+  function test_the_tabs_move_under_the_open_card_and_back() {
+    var s = make(detail()); if (!s) return
+    function topOf(name) { return H.find(s.screen, name).mapToItem(s.screen, 0, 0).y }
+    verify(topOf("runTabs") > topOf("runSubtask1_0"), "at the end of the page")
+    s.runs.selectedAttempt = sel("t1", "implement", 2)
+    wait(20)
+    verify(topOf("runTabs") > topOf("runAttempt0_0_2"), "under the open card's steps")
+    verify(topOf("runTabs") < topOf("runSubtask0_1"), "and before the next card")
+    s.runs.selectedAttempt = null
+    wait(20)
+    verify(topOf("runTabs") > topOf("runSubtask1_0"))
+  }
+
+  function test_the_keyboard_cursor_marks_cards_and_the_open_cards_steps() {
+    var s = make(detail(), undefined, sel("t1", "implement", 2)); if (!s) return
+    compare(H.find(s.screen, "runSubtask0_0").hasCursor, true)
+    s.nav.cursorIndex = 2
+    compare(H.find(s.screen, "runAttempt0_0_1").hasCursor, true, "card, step, step")
+    s.nav.cursorIndex = 4
+    compare(H.find(s.screen, "runSubtask0_1").hasCursor, true, "then the next card")
+  }
+
+  function test_show_its_steps_opens_the_card_that_needs_the_user() {
+    var s = make([escalatedRun()], "run-x-escl0002"); if (!s) return
+    var button = part(s, "stopShowSteps")
+    compare(button.visible, true)
+    compare(H.find(s.screen, "runNowShow0").visible, false, "one button, not two")
+    tap(button)
+    compare(s.runs.toggled.join(","), "t1")
+    compare(s.nav.cursorIndex, 0)
   }
 }

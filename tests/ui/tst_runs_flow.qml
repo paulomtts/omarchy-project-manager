@@ -115,7 +115,7 @@ TestCase {
     p.shortcuts.handleSearchKey(key(Qt.Key_Return))
     compare(p.app.nav.viewMode, "run")
     compare(p.app.runs.selectedRunId, "run-0000000000c3")
-    compare(labels(p.navigator.crumbs), "Runs > …000000c3")
+    compare(labels(p.navigator.crumbs), "Runs > milestone …gamma")
     compare(p.focusItem.objectName, "keyCatcher", "Escape in a run must reach the key catcher")
     compare(H.find(p, "runsView").visible, false)
     compare(field.visible, false)
@@ -295,16 +295,65 @@ TestCase {
     compare(view.visible, true)
     compare(H.find(p, "runsView").visible, false)
     compare(H.find(p, "runDetailTitle").text, "milestone …alpha", "the open board has no card alpha")
-    compare(H.find(p, "runDetailId").text, "…000000e5")
     var proc = p.app.runs.logsRunner.current
     verify(proc, "the default attempt's logs were asked for")
     verify(String(proc.command[1]).indexOf("core/backend/runs/runs-logs.py") > 0, String(proc.command[1]))
     compare(proc.command.slice(2).join("|"), "/home/u/a|run-0000000000e5|t1|implement|2")
     proc.outText = logsOk("3 passed\n")
     proc.exited(0)
-    compare(H.find(p, "runOutputHeading").text, "Output · t1 implement.2")
+    compare(H.find(p, "runOutputHeading").text, "Output · build, try 2")
     compare(H.find(p, "runOutputText").text, "3 passed")
-    compare(p.navigator.currentList().length, 0, "no keyboard list in the run view")
+    compare(p.app.runs.openCardId, "", "the run opens on its overview")
+    compare(H.find(p, "runOutputPane").visible, false)
+  }
+
+  function test_the_keyboard_opens_a_card_walks_its_steps_and_closes_it() {
+    var p = openDetail(); if (!p) return
+    compare(p.app.nav.cursorIndex, 0)
+    p.shortcuts.handleActivate()
+    compare(p.app.runs.openCardId, "t1")
+    wait(20)
+    compare(H.find(p, "runOutputPane").visible, true)
+    compare(p.app.runs.selectedAttempt.phase + "." + p.app.runs.selectedAttempt.attempt, "implement.2", "on the step at work")
+    p.shortcuts.handleMove(0, 1)
+    var row = p.navigator.currentList()[p.app.nav.cursorIndex]
+    compare(row.section, "step")
+    p.app.runs.setDetailTab("events")
+    p.shortcuts.handleActivate()
+    compare(p.app.runs.selectedAttempt.phase, row.phase)
+    compare(p.app.runs.detailTab, "output", "a step shows its output")
+    p.shortcuts.handleMove(0, -1)
+    p.shortcuts.handleMove(1, 0)
+    compare(p.app.runs.openCardId, "", "the open card's row closes it")
+    compare(p.navigator.currentList()[p.app.nav.cursorIndex].id, "t1")
+    p.shortcuts.handleMove(-1, 0)
+    compare(p.app.nav.viewMode, "runs", "Left still goes back")
+  }
+
+  function test_i_shows_and_hides_the_details() {
+    var p = openDetail(); if (!p) return
+    H.find(p, "keyCatcher").forceActiveFocus()
+    compare(H.find(p, "runDetailMeta").visible, false)
+    keyClick("i")
+    compare(H.find(p, "runDetailMeta").visible, true)
+    keyClick("i")
+    compare(H.find(p, "runDetailMeta").visible, false)
+  }
+
+  // The selection follows its own output; the box needs a follower only for
+  // the step at work that is not it.
+  function test_the_now_box_keeps_its_output_while_another_step_is_open() {
+    var p = openDetail(); if (!p) return
+    compare(JSON.stringify(p.app.nowSteps), JSON.stringify([{ card_id: "t1", phase: "implement", attempt: 2 }]))
+    compare(p.app.nowOutput0.followKey, null, "the selection's own follower reads it")
+    p.app.runs.selectAttempt("t1", "implement", 1)
+    verify(p.app.nowOutput0.followKey, "another step is open")
+    compare(p.app.nowOutput0.followKey.attempt, 2)
+    p.app.nowOutput0.liveText = "12 passed"
+    compare(p.app.nowTextOf(p.app.nowSteps[0]), "12 passed")
+    p.shortcuts.closeRequested()
+    compare(p.app.nowSteps.length, 0, "leaving the page ends it")
+    compare(p.app.nowOutput0.followProc, null)
   }
 
   function test_escape_returns_to_runs_and_clears_the_logs() {
@@ -809,7 +858,7 @@ TestCase {
     p.shortcuts.handleSearchKey(key(Qt.Key_Return))
     compare(p.app.nav.viewMode, "run")
     compare(p.app.runs.selectedRunId, id)
-    compare(labels(p.navigator.crumbs), "Runs > " + Runs.shortId({ id: id }))
+    compare(labels(p.navigator.crumbs), "Runs > milestone …beta")
     compare(p.navigator.crumbs[0].clickable, true)
     compare(p.navigator.crumbs[1].clickable, false)
     wait(50)
@@ -1764,6 +1813,7 @@ TestCase {
     wait(50)
     var block = H.find(p, "runDetailStop")
     compare(block.visible, true)
+    p.app.runs.toggleDetails()
     compare(H.find(block, "stopHeadline").text, RG.glyphOf("cancelled") + " " + Runs.stopReport(r).headline)
     var relaunch = H.find(block, "stopRelaunch")
     compare(relaunch.visible, true)
@@ -1800,6 +1850,7 @@ TestCase {
   // 19
   function test_e_switches_run_detail_to_events_and_back() {
     var p = openDetail(); if (!p) return
+    p.app.runs.toggleCard("t1")
     H.find(p, "keyCatcher").forceActiveFocus()
     keyClick("e")
     compare(p.app.runs.detailTab, "events")
@@ -1839,7 +1890,7 @@ TestCase {
     compare(JSON.stringify(p.app.runs.selectedAttempt), JSON.stringify({ card_id: "t1", phase: "implement", attempt: 1 }))
     compare(p.app.runs.detailTab, "output")
     compare(H.find(p, "runOutputPane").visible, true)
-    compare(H.find(p, "runOutputHeading").text, "Output · t1 implement.1")
+    compare(H.find(p, "runOutputHeading").text, "Output · build, try 1")
   }
 
   // 22. The events fetch is left in flight: leaving must stop it.
@@ -1863,7 +1914,7 @@ TestCase {
     compare(p.app.runs.detailTab, "output")
     p.navigator.openRun("run-0000000000e5")
     wait(50)
-    compare(H.find(p, "runOutputPane").visible, true)
+    compare(p.app.runs.openCardId, "")
     compare(H.find(p, "eventsPane").visible, false)
   }
 

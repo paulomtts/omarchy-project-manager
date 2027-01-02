@@ -5285,4 +5285,50 @@ TestCase {
     store.runsNudged(["r1"])
     compare(store.detailTab, "events", "rows and a nudge")
   }
+
+  // ---- Run detail's open card, details and end
+
+  function test_a_run_opens_on_its_overview_unless_it_stopped_at_a_card() {
+    var store = openOn(treeEntry("r1", "started")); if (!store) return
+    verify(store.selectedAttempt, "the step at work is selected, for its output")
+    compare(store.openCardId, "")
+    var stopped = openOn(escEntry("r1")); if (!stopped) return
+    compare(stopped.openCardId, tc.escCard)
+  }
+
+  function test_toggle_card_opens_on_a_step_and_closes() {
+    var store = openOn(treeEntry("r1", "started")); if (!store) return
+    store.toggleCard(tc.openCard)
+    compare(store.openCardId, tc.openCard)
+    compare(store.selectedAttempt.phase, "explore")
+    store.toggleCard(tc.openCard)
+    compare(store.openCardId, "")
+    verify(store.selectedAttempt, "closing keeps the selection")
+    store.toggleCard(tc.doneCard)
+    compare(store.openCardId, tc.doneCard)
+    compare(store.selectedAttempt.card_id, tc.doneCard)
+    store.toggleCard("nope")
+    compare(store.openCardId, tc.doneCard, "a card that is not there changes nothing")
+    store.toggleDetails()
+    compare(store.detailsShown, true)
+    store.selectedRunId = ""
+    compare(store.openCardId, "")
+    compare(store.detailsShown, false)
+  }
+
+  function test_the_end_comes_from_the_runs_last_event() {
+    var store = make(); if (!store) return
+    function upsert(seq, status, ts) {
+      return { seq: seq, gseq: seq, ts: ts, run_id: "r1", event: "run_upsert", story: null, card: null, phase: null, attempt: null, payload: { status: status } }
+    }
+    store.selectedRunId = "r1"
+    compare(store.runEndedAt, "")
+    store.applyEvents(eventsReply([upsert(1, "started", "2026-10-08T14:00:00Z"), upsert(2, "escalated", "2026-10-08T15:00:00Z")], 2, 2), 0, "r1")
+    compare(store.runEndedAt, "2026-10-08T15:00:00Z")
+    store.applyEvents(eventsReply([upsert(3, "started", "2026-10-08T16:00:00Z")], 3, 3), 0, "r1")
+    compare(store.runEndedAt, "", "a resumed run has no end")
+    store.applyEvents(eventsReply([upsert(4, "done", "2026-10-08T17:00:00Z")], 4, 4), 0, "r1")
+    store.selectedRunId = "r2"
+    compare(store.runEndedAt, "", "another run")
+  }
 }

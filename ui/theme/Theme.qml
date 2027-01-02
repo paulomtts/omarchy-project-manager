@@ -29,4 +29,10 @@ QtObject {
   property color closeTone: theme.dark ? "#ff9442" : "#c4560a"
   property color warn: theme.dark ? "#f2b84b" : "#a86b00"
   property color accent: theme.dark ? "#7fb069" : "#2f7d32"
+  // The four parts of a card's time on Run detail. Chosen to stay apart for
+  // colour-blind readers in this order; the bars keep a gap and a key as well.
+  property color stepPlan: theme.dark ? "#3987e5" : "#2a78d6"
+  property color stepBuild: theme.dark ? "#d95926" : "#eb6834"
+  property color stepReview: theme.dark ? "#199e70" : "#1baf7a"
+  property color stepTest: theme.dark ? "#c98500" : "#eda100"
 }

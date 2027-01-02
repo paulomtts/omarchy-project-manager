@@ -2,39 +2,41 @@ import QtQuick
 import qs.Commons
 import "../../core/domain/board.js" as Board
 import "../../core/domain/runs.js" as Runs
+import "../../core/domain/runPage.js" as RunPage
 import "../components/runGlyphs.js" as RunGlyphs
 import "../components/runControlFacts.js" as ControlFacts
 import "../components" as UI
 import "../theme" as T
 import "../../core/domain/compat.js" as Compat
 
-// One unlit run (the "run" view): a header with its state, milestone, branch
-// prefix and base and lease; for a stopped run, Why it stopped
-// (StopReasonBlock: Runs.stopReport, unlit's note from the open project's
-// comments, Open card and Relaunch); its story > subtask > phase > attempt
-// tree (a step row reads its phase and selects the step), with the
-// orchestrator's own Integrate / Bases / Base rows when it has them; and a
-// bottom area of two tabs, app.runs.detailTab, chosen by the Output / Events
-// chips. Output shows ONE selected attempt or step. While app.runOutput's
-// followStatus is connecting, following, ended or error it is live:
-// app.runOutput's text in a TailScroll under a live / ended label, closed by
-// an end line once ended, and no Refresh. Otherwise (idle, unsupported, or no
-// app.runOutput) it is the selection's `unlit logs` snapshot labelled with its
-// age, with Refresh. Events is the run's event timeline (EventsPane over
-// app.runs.events); its filter chips set app.runs.eventsFilter, and a row
-// naming an attempt selects that attempt and shows Output. The Events chip
-// counts the rows held plus app.runs.eventsDropped. Run state always comes
-// from unlit (the run store), never from an unlit status. Titles come from the
-// run's own project map in app.runTitles: the header reads the run's title,
-// then its short id in dim; each tree card its title, else its short card
-// id. unlit's board only dims the cards it has closed and holds the card
-// Relaunch opens. It reads the run store, app.runControl and app.runOutput,
-// asks the run store to show another attempt or tab or fetch again, run
-// control to pause or resume and the dispatch (app.runDispatch) to open a
-// relaunch; it owns no state of its own. A run outside the open project shows
-// no note, and its Open card and Relaunch are disabled with the reason. Ages
-// are read against the clock when a logs reply lands or a snapshot replaces
-// the runs: no timer.
+// One unlit run (the "run" view), for three questions: how far is it, what
+// happens now, does anything need me. All of it is RunPage's reading of the
+// run's `unlit status` and events, never of an unlit card's status.
+//
+// Top to bottom: the run's title and state, with Details (app.runs.detailsShown)
+// for its ids, branches and lease; one progress bar with a piece per card, the
+// count and the time; the "Now" box (RunPage.now), which says the steps at work
+// with their last lines of output, or why the run stopped, and holds
+// StopReasonBlock: its buttons always, its full text under Details; the run's
+// controls; then the cards by story, a row each, all bars on one scale, and the
+// integrate step last. Bases and Base rows follow when unlit has them.
+//
+// app.runs.openCardId is the one open card: its steps and the two tabs
+// (app.runs.detailTab) sit right under its row. Output shows ONE selected
+// attempt or step. While app.runOutput's followStatus is connecting, following,
+// ended or error it is live: app.runOutput's text in a TailScroll under a live /
+// ended label, closed by an end line once ended, and no Refresh. Otherwise it
+// is the selection's `unlit logs` snapshot labelled with its age, with Refresh.
+// Events is the run's whole timeline, so with no card open it is still offered,
+// at the end of the page. Steps that only keep the books show when they fail.
+//
+// Titles come from the run's own project map in app.runTitles, without their
+// codes; the code and the id show in the open card. unlit's board only
+// says which cards it has closed and holds the card Relaunch opens. The screen owns no
+// state; a run outside the open project shows no note, and its Open card and
+// Relaunch are disabled with the reason. Times are read against the clock when
+// a logs reply lands or a snapshot replaces the runs (every few seconds while a
+// run is running): no timer.
 Column {
   id: screen
   objectName: "runDetailView"
@@ -55,6 +57,13 @@ Column {
   readonly property var run: screen.runById(screen.app.runs.runs, screen.app.runs.selectedRunId)
   readonly property var tree: Runs.runTree(screen.run)
   readonly property string runState: Runs.runState(screen.run)
+  readonly property var page: RunPage.model(screen.run, screen.nowMs)
+  readonly property var nowEntries: screen.run ? RunPage.now(screen.run, screen.page, screen.titleOf) : []
+  readonly property string openCardId: screen.app.runs.openCardId
+  // The rows the keyboard walks, and where its cursor is.
+  readonly property var rows: RunPage.rows(screen.run, screen.openCardId)
+  // Where the open card keeps its tabs; null while no card is open.
+  property Item openSlot: null
   // The run's project titles map (titlesOfRun); {} without app.runTitles.
   readonly property var titles: Runs.titlesOfRun(screen.run, screen.app.runTitles ? screen.app.runTitles.titlesByRoot : null)
   readonly property var selection: screen.app.runs.selectedAttempt
@@ -88,11 +97,12 @@ Column {
     return null
   }
 
-  // "Milestone M3 · prefix m3 · base master · lease pid 4121 live"; empty parts
+  // "Run <id> · Milestone M3 · prefix m3 · base master · lease pid 4121 live"; empty parts
   // are left out, and a run without a lease says so.
   function metaText(run) {
     if (!run) return ""
     var parts = []
+    if (typeof run.id === "string" && run.id !== "") parts.push("Run " + run.id)
     if (typeof run.milestone_id === "string" && run.milestone_id !== "") parts.push("Milestone " + run.milestone_id)
     if (typeof run.branch_prefix === "string" && run.branch_prefix !== "") parts.push("prefix " + run.branch_prefix)
     if (typeof run.base_branch === "string" && run.base_branch !== "") parts.push("base " + run.base_branch)
@@ -122,52 +132,63 @@ Column {
     return typeof id === "string" && id !== "" ? "…" + id.slice(-8) : ""
   }
 
-  // unlit has closed this card: it is listed dimmed, never hidden.
-  function isClosed(id) {
+  // " · merged" for a card the open board has closed since; "" otherwise.
+  function closedText(id) {
     var card = screen.cardOf(id)
-    return !!card && Board.isClosedStatus(card.status)
+    return card && Board.isClosedStatus(card.status) ? " · " + card.status : ""
   }
 
-  function glyphOf(status) { return RunGlyphs.glyphOf(Runs.glyphStateOf(status)) }
+  // Opens a card from the "Now" box and brings its steps into view.
+  function showCard(id) {
+    if (screen.openCardId !== id) screen.app.runs.toggleCard(id)
+    screen.app.nav.scrollOnCursor = true
+    screen.app.nav.cursorIndex = screen.indexOfRow("card", id)
+    Qt.callLater(function() { if (screen.openSlot) screen.revealRequested(screen.openSlot.parent) })
+  }
+
+  // A card's title without its code; the integrate step's own words.
+  function titleOf(id) {
+    return id === RunPage.INTEGRATE ? RunPage.INTEGRATE_TITLE : RunPage.plainTitle(screen.nameOf(id))
+  }
+
+  function colorOf(state) {
+    return state === "escalated" || state === "dead" ? screen.theme.urgent
+      : state === "done" ? screen.theme.accent
+      : state === "running" ? screen.theme.levelStory
+      : state === "parked" ? screen.theme.warn : screen.theme.dim
+  }
 
   function isUrgent(status) {
     var s = Runs.glyphStateOf(status)
     return s === "escalated" || s === "dead"
   }
 
-  // "<glyph> <name>", each part only when it has something.
-  function leadOf(id, status) {
-    var parts = []
-    var glyph = screen.glyphOf(status)
-    if (glyph !== "") parts.push(glyph)
-    var name = screen.nameOf(id)
-    if (name !== "") parts.push(name)
-    return parts.join(" ")
+  // A card's mark: a full circle at work, an empty one still to come. Done and
+  // paused have marks of their own here: the shared glyphs for them come from a
+  // colour font, which would not take the theme's colours.
+  function markOf(state) {
+    return state === "running" ? "●" : state === "waiting" ? "○" : state === "done" ? "✓"
+      : state === "parked" ? "\uF04C" : RunGlyphs.glyphOf(state)
   }
 
-  // "<status> · <phase>", each part only when it has something.
-  function tailOf(status, phase) {
-    var parts = []
-    if (status !== "") parts.push(status)
-    if (phase !== "") parts.push(phase)
+  // What stands at the right end of a card's row.
+  function timeOf(card) {
+    if (card.ms > 0) return RunPage.timeText(card.ms)
+    return card.state !== "waiting" ? "" : screen.runState === "running" ? "waits" : "not started"
+  }
+
+  // "build, try 2 · stopped without a result · 30 min"
+  function stepText(step) {
+    var parts = [RunPage.stepWord(step.phase) + (!step.step && (step.of > 1 || step.attempt < 1)
+      ? ", try " + (step.attempt > 0 ? step.attempt : "?") : "")]
+    if (step.status !== "") parts.push(RunPage.tryWord(step.status))
+    var time = step.ms > 0 ? RunPage.timeText(step.ms) : ""
+    if (time !== "") parts.push(time)
     return parts.join(" · ")
   }
 
-  function phaseText(subtask) {
-    if (subtask.currentPhase === "") return ""
-    return subtask.currentAttempt > 0 ? subtask.currentPhase + "." + subtask.currentAttempt : subtask.currentPhase
-  }
-
-  // "<glyph> <phase>.<n> <status>"; a step reads its phase alone, an
-  // unnumbered attempt "<phase>.?".
-  function attemptText(a) {
-    var glyph = screen.glyphOf(a.status)
-    var label = a.step === true ? a.phase : a.phase + "." + (a.attempt > 0 ? a.attempt : "?")
-    return (glyph !== "" ? glyph + " " : "") + label + (a.status !== "" ? " " + a.status : "")
-  }
-
   function syntheticText(entry) {
-    var glyph = screen.glyphOf(entry.status)
+    var glyph = RunGlyphs.glyphOf(Runs.glyphStateOf(entry.status))
     return (glyph !== "" ? glyph + " " : "") + entry.label + " " + (entry.status !== "" ? entry.status : "not started")
   }
 
@@ -177,6 +198,32 @@ Column {
     var s = screen.selection
     if (!s || s.card_id !== cardId || s.phase !== phase) return false
     return step === true ? s.step === true : s.step !== true && s.attempt === attempt
+  }
+
+  function indexOfRow(section, id) {
+    for (var i = 0; i < screen.rows.length; i++)
+      if (screen.rows[i].section === section && screen.rows[i].id === id) return i
+    return -1
+  }
+
+  // The last lines a step at work has written. An agent writes only when it
+  // ends, which the line says rather than leaving the box looking stuck.
+  function outputOf(entry) {
+    if (!entry || entry.step === null || !screen.app.nowTextOf) return ""
+    var lines = RunPage.usefulLines(screen.app.nowTextOf(entry.step), 2)
+    if (lines.length > 0) return lines.join("\n")
+    return entry.step.step ? "No output yet" : "No output yet: this step writes when it ends"
+  }
+
+  // The finished run's summary, one line each; [] for any other.
+  function summary() {
+    if (screen.runState !== "done") return []
+    var out = []
+    var again = RunPage.retries(screen.page, screen.titleOf)
+    out.push(again.length === 0 ? "Every card went well on its first try." : "More than one try: " + again.join("; "))
+    var branch = RunPage.branchToMerge(screen.run)
+    if (branch !== "") out.push("Branch to merge: " + branch)
+    return out
   }
 
   // The snapshot's label: its age (and "last 200 lines" when cut),
@@ -190,6 +237,14 @@ Column {
       return store.logsTruncated ? line + " · last 200 lines" : line
     }
     return store.logsLoading ? "loading…" : ""
+  }
+
+  // "Output · build, try 2"; the open card's row above says whose it is.
+  function outputHeading() {
+    var s = screen.selection
+    if (!s) return "Output"
+    return "Output · " + RunPage.stepWord(s.phase)
+      + (s.step === true ? "" : s.attempt > 0 ? ", try " + s.attempt : " (newest)")
   }
 
   // A string field of ro; "" without ro or when it is not a string.
@@ -247,19 +302,15 @@ Column {
   }
 
   // Safe reads by position: a Repeater may still bind a delegate once while
-  // the tree it came from shrinks under it.
-  function storyAt(i) {
-    return screen.tree.stories[i] || ({ card_id: "", label: "", status: "", other: false, subtasks: [] })
-  }
-  function subtaskAt(i, j) {
-    return screen.storyAt(i).subtasks[j] || ({ card_id: "", status: "", phases: [], attempts: [], currentPhase: "", currentAttempt: 0 })
-  }
-  function attemptAt(subtask, k) {
-    return subtask.attempts[k] || ({ phase: "", attempt: 0, status: "" })
-  }
-  function syntheticAt(k) {
-    return screen.tree.synthetic[k] || ({ id: "", label: "", status: "" })
-  }
+  // the page it came from shrinks under it.
+  readonly property var noCard: ({ id: "", state: "waiting", parts: { plan: 0, build: 0, review: 0, test: 0 },
+                                   ms: 0, tries: 1, steps: [], opens: null })
+  function storyAt(i) { return screen.page.stories[i] || ({ id: "", other: false, state: "waiting", done: 0, cards: [] }) }
+  function syntheticAt(k) { return screen.otherWork[k] || ({ id: "", label: "", status: "" }) }
+  // The orchestrator's rows but Integrate, which is the cards' last row.
+  readonly property var otherWork: screen.tree.synthetic.filter(function(e) {
+    return e.id !== RunPage.INTEGRATE || screen.page.integrate === null
+  })
 
   // A control button, by its UI name: pause and resume go straight to the
   // store, cancel and close only ask the owner (cancelRequested,
@@ -340,30 +391,21 @@ Column {
   Column {
     objectName: "runDetailBody"
     width: parent.width
-    spacing: Style.space(6)
+    spacing: Style.space(10)
     visible: !!screen.run
 
     Row {
       width: parent.width
-      spacing: Style.space(8)
+      spacing: Style.space(10)
 
       // Takes the width the others leave and elides, so they stay on the row.
       UI.ThemedText {
         objectName: "runDetailTitle"
         variant: "heading"
         theme: screen.theme
-        width: Math.max(0, Math.min(implicitWidth, parent.width - detailId.width - detailState.width - parent.spacing * 2))
+        width: Math.max(0, parent.width - detailState.width - detailsButton.width - parent.spacing * 2)
         text: Runs.runTitle(screen.run, screen.titles)
         elide: Text.ElideRight
-      }
-
-      UI.ThemedText {
-        id: detailId
-        objectName: "runDetailId"
-        variant: "caption"
-        theme: screen.theme
-        text: Runs.runSubtitle(screen.run)
-        color: screen.theme.dim
       }
 
       UI.ThemedText {
@@ -371,8 +413,17 @@ Column {
         objectName: "runDetailState"
         variant: "heading"
         theme: screen.theme
-        text: (RunGlyphs.glyphOf(screen.runState) !== "" ? RunGlyphs.glyphOf(screen.runState) + " " : "") + screen.runState
-        color: screen.runState === "escalated" || screen.runState === "dead" ? screen.theme.urgent : screen.theme.foreground
+        text: (screen.markOf(screen.runState) !== "" ? screen.markOf(screen.runState) + " " : "") + RunPage.stateWord(screen.runState)
+        color: screen.colorOf(screen.runState)
+      }
+
+      UI.ActionButton {
+        id: detailsButton
+        objectName: "runDetailsButton"
+        theme: screen.theme
+        text: screen.app.runs.detailsShown ? "Hide details" : "Details"
+        tooltipText: screen.metaText(screen.run)
+        onClicked: screen.app.runs.toggleDetails()
       }
     }
 
@@ -381,24 +432,118 @@ Column {
       variant: "caption"
       theme: screen.theme
       width: parent.width
-      visible: text !== ""
+      visible: screen.app.runs.detailsShown && text !== ""
       text: screen.metaText(screen.run)
       wrapMode: Text.WordWrap
     }
 
-    UI.StopReasonBlock {
-      objectName: "runDetailStop"
+    // One piece per card, in the order of the rows below.
+    Row {
+      id: progress
+      objectName: "runProgress"
       width: parent.width
-      theme: screen.theme
-      report: screen.stopReport
-      note: screen.stopNote
-      heartbeatAge: screen.heartbeatAgeOf(screen.stopReport)
-      openCardId: screen.stopReport && screen.stopReport.cardId !== "" ? screen.stopReport.cardId : screen.stopNoteCardId
-      openCardReason: screen.inOpenProject ? "" : "Open this run's project to open its card"
-      relaunchOffered: screen.offersRelaunch(screen.run, screen.stopReport)
-      relaunchReason: screen.inOpenProject ? "" : "Open this run's project to relaunch it"
-      onOpenCardRequested: function(id) { if (screen.navigator) screen.navigator.openCard(id) }
-      onRelaunchRequested: screen.relaunch()
+      spacing: Style.space(3)
+      visible: screen.page.total > 0
+
+      Repeater {
+        model: screen.page.cards.length
+        delegate: Rectangle {
+          required property int index
+          readonly property var card: screen.page.cards[index] || screen.noCard
+          readonly property string state: card.state
+          objectName: "runProgress" + index
+          width: Math.max(1, (progress.width - (screen.page.total - 1) * progress.spacing) / screen.page.total)
+          height: Style.space(8)
+          radius: Style.space(2)
+          color: state === "waiting" || state === "cancelled" ? Qt.alpha(screen.theme.foreground, 0.15) : screen.colorOf(state)
+          opacity: state === "running" ? pulse.level : 1
+        }
+      }
+    }
+
+    Item {
+      width: parent.width
+      height: progressText.height
+      visible: screen.page.total > 0
+
+      UI.ThemedText {
+        id: progressText
+        objectName: "runProgressText"
+        variant: "small"
+        theme: screen.theme
+        text: RunPage.doneText(screen.page)
+      }
+
+      UI.ThemedText {
+        objectName: "runClockText"
+        variant: "small"
+        theme: screen.theme
+        anchors.right: parent.right
+        width: Math.min(implicitWidth, parent.width - progressText.width - Style.space(12))
+        text: RunPage.clockText(screen.run, screen.page, screen.nowMs, screen.app.runs.runEndedAt)
+        color: screen.theme.dim
+        elide: Text.ElideRight
+      }
+    }
+
+    // What happens now, or what needs the user.
+    Rectangle {
+      id: nowBox
+      objectName: "runNow"
+      readonly property bool urgent: screen.nowEntries.some(function(e) { return e.urgent })
+      width: parent.width
+      height: nowColumn.height + Style.space(20)
+      radius: Style.cornerRadius
+      color: urgent ? Qt.alpha(screen.theme.urgent, 0.08) : "transparent"
+      border.width: 1
+      border.color: urgent ? screen.theme.urgent : screen.colorOf(screen.runState)
+
+      Column {
+        id: nowColumn
+        x: Style.space(12)
+        y: Style.space(10)
+        width: parent.width - 2 * x
+        spacing: Style.space(10)
+
+        Repeater {
+          model: screen.nowEntries.length
+          delegate: NowEntry {}
+        }
+
+        Repeater {
+          model: screen.summary()
+          delegate: UI.ThemedText {
+            required property string modelData
+            required property int index
+            objectName: "runSummary" + index
+            theme: screen.theme
+            width: nowColumn.width
+            text: modelData
+            wrapMode: Text.WordWrap
+          }
+        }
+
+        UI.StopReasonBlock {
+          objectName: "runDetailStop"
+          width: parent.width
+          theme: screen.theme
+          folded: !screen.app.runs.detailsShown
+          // Folded and with no button it has nothing to show, and no room to take.
+          visible: hasReport && (!folded || stepsShown || openShown || relaunchOffered)
+          stepsShown: stepsOf !== ""
+          readonly property string stepsOf: screen.nowEntries.length > 0 && screen.nowEntries[0].urgent ? screen.nowEntries[0].cardId : ""
+          onStepsRequested: screen.showCard(stepsOf)
+          report: screen.stopReport
+          note: screen.stopNote
+          heartbeatAge: screen.heartbeatAgeOf(screen.stopReport)
+          openCardId: screen.stopReport && screen.stopReport.cardId !== "" ? screen.stopReport.cardId : screen.stopNoteCardId
+          openCardReason: screen.inOpenProject ? "" : "Open this run's project to open its card"
+          relaunchOffered: screen.offersRelaunch(screen.run, screen.stopReport)
+          relaunchReason: screen.inOpenProject ? "" : "Open this run's project to relaunch it"
+          onOpenCardRequested: function(id) { if (screen.navigator) screen.navigator.openCard(id) }
+          onRelaunchRequested: screen.relaunch()
+        }
+      }
     }
 
     UI.RunControls {
@@ -417,156 +562,212 @@ Column {
       onActionRequested: function(action) { screen.requestControl(action) }
     }
 
+    // The key of the bars.
+    Flow {
+      objectName: "runBarKey"
+      width: parent.width
+      spacing: Style.space(16)
+      visible: screen.page.scaleMs > 0
+
+      Repeater {
+        model: RunPage.PARTS
+        delegate: Row {
+          required property string modelData
+          spacing: Style.space(6)
+          Rectangle {
+            width: Style.space(10); height: width; radius: Style.space(2)
+            anchors.verticalCenter: parent.verticalCenter
+            color: screen.partColor(parent.modelData)
+          }
+          UI.ThemedText { variant: "caption"; theme: screen.theme; text: parent.modelData }
+        }
+      }
+
+      UI.ThemedText { variant: "caption"; theme: screen.theme; text: "longer bar = more time" }
+    }
+
     Repeater {
-      model: screen.tree.stories.length
+      model: screen.page.stories.length
       delegate: StoryBlock {}
     }
 
+    Loader {
+      active: screen.page.integrate !== null
+      visible: active
+      width: parent.width
+      sourceComponent: CardBlock { card: screen.page.integrate || screen.noCard; key: "Integrate" }
+    }
+
     Repeater {
-      model: screen.tree.synthetic.length
+      model: screen.otherWork.length
       delegate: SyntheticRow {}
     }
 
-    UI.ChipRow {
-      objectName: "runTabs"
+    // Home of the tabs while no card is open.
+    Item {
+      id: pageSlot
       width: parent.width
-      theme: screen.theme
-      chipPrefix: "runTab"
-      active: screen.app.runs.detailTab
-      model: [{ id: "output", label: "Output" },
-              { id: "events", label: "Events", count: screen.eventsHeld + screen.app.runs.eventsDropped }]
-      onChosen: function(id) { screen.app.runs.setDetailTab(id) }
+      height: screen.openSlot === null ? tabs.height : 0
+      visible: height > 0
     }
 
+    // The tabs are one item that moves to the open card, so the output keeps
+    // its scroll place while rows around it come and go.
     Column {
-      objectName: "runOutputPane"
-      width: parent.width
-      spacing: Style.space(4)
-      visible: screen.app.runs.detailTab === "output"
+      id: tabs
+      objectName: "runTabsArea"
+      parent: screen.openSlot || pageSlot
+      width: parent ? parent.width : 0
+      spacing: Style.space(6)
 
-      Row {
+      UI.ChipRow {
+        objectName: "runTabs"
         width: parent.width
-        spacing: Style.space(10)
+        theme: screen.theme
+        chipPrefix: "runTab"
+        active: screen.openCardId === "" && screen.app.runs.detailTab === "output" ? "" : screen.app.runs.detailTab
+        // With no card open there is no output to offer, and Events again closes it.
+        model: (screen.openCardId === "" ? [] : [{ id: "output", label: "Output" }])
+          .concat([{ id: "events", label: "Events", count: screen.eventsHeld + screen.app.runs.eventsDropped }])
+        onChosen: function(id) {
+          screen.app.runs.setDetailTab(id === "events" && screen.openCardId === "" && screen.app.runs.detailTab === "events" ? "output" : id)
+        }
+      }
 
-        UI.ThemedText {
-          id: outputHeading
-          objectName: "runOutputHeading"
-          theme: screen.theme
-          text: !screen.selection ? "Output"
-            : screen.selection.step === true
-              ? "Output · " + screen.selection.card_id + " " + screen.selection.phase
-            : screen.selection.attempt > 0
-              ? "Output · " + screen.selection.card_id + " " + screen.selection.phase + "." + screen.selection.attempt
-              : "Output · " + screen.selection.card_id + " " + screen.selection.phase + " (newest)"
+      Column {
+        objectName: "runOutputPane"
+        width: parent.width
+        spacing: Style.space(4)
+        visible: screen.app.runs.detailTab === "output" && screen.openCardId !== ""
+
+        Row {
+          width: parent.width
+          spacing: Style.space(10)
+
+          UI.ThemedText {
+            id: outputHeading
+            objectName: "runOutputHeading"
+            theme: screen.theme
+            text: screen.outputHeading()
+          }
+
+          UI.ThemedText {
+            objectName: "runOutputAge"
+            variant: "caption"
+            theme: screen.theme
+            // Wraps within the room the heading and Refresh leave, so Refresh stays on screen.
+            width: Math.min(implicitWidth, Math.max(Style.space(80), parent.width - outputHeading.width - outputRefresh.width - 2 * parent.spacing))
+            wrapMode: Text.WordWrap
+            visible: text !== ""
+            text: screen.statusLabel()
+            color: screen.statusUrgent() ? screen.theme.urgent : screen.theme.dim
+          }
+
+          UI.ActionButton {
+            id: outputRefresh
+            objectName: "runOutputRefresh"
+            theme: screen.theme
+            visible: !!screen.selection && !screen.live
+            text: "Refresh"
+            tooltipText: "Fetch this attempt's output again"
+            onClicked: screen.app.runs.refreshLogs()
+          }
         }
 
         UI.ThemedText {
-          objectName: "runOutputAge"
+          objectName: "runOutputNone"
+          variant: "dim"
+          theme: screen.theme
+          visible: !screen.selection
+          text: "No attempt selected"
+        }
+
+        // The snapshot's fetch error, or in live mode the follow's error.
+        UI.ThemedText {
+          objectName: "runOutputError"
           variant: "caption"
           theme: screen.theme
-          // Wraps within the room the heading and Refresh leave, so Refresh stays on screen.
-          width: Math.min(implicitWidth, Math.max(Style.space(80), parent.width - outputHeading.width - outputRefresh.width - 2 * parent.spacing))
-          wrapMode: Text.WordWrap
+          width: parent.width
           visible: text !== ""
-          text: screen.statusLabel()
-          color: screen.statusUrgent() ? screen.theme.urgent : screen.theme.dim
+          text: !screen.selection ? ""
+            : !screen.live ? screen.app.runs.logsError
+            : screen.followStatus === "error" ? screen.roText("followError") : ""
+          color: screen.theme.urgent
+          wrapMode: Text.WordWrap
         }
 
-        UI.ActionButton {
-          id: outputRefresh
-          objectName: "runOutputRefresh"
+        // The snapshot's neutral note (a step that records no output), never urgent.
+        UI.ThemedText {
+          objectName: "runOutputNote"
+          variant: "dim"
           theme: screen.theme
-          visible: !!screen.selection && !screen.live
-          text: "Refresh"
-          tooltipText: "Fetch this attempt's output again"
-          onClicked: screen.app.runs.refreshLogs()
+          width: parent.width
+          visible: text !== ""
+          text: !!screen.selection && !screen.live && typeof screen.app.runs.logsNote === "string" ? screen.app.runs.logsNote : ""
+          wrapMode: Text.WordWrap
         }
-      }
 
-      UI.ThemedText {
-        objectName: "runOutputNone"
-        variant: "dim"
-        theme: screen.theme
-        visible: !screen.selection
-        text: "No attempt selected"
-      }
+        UI.ThemedText {
+          objectName: "runOutputEmpty"
+          variant: "dim"
+          theme: screen.theme
+          visible: !!screen.selection && !screen.live && screen.app.runs.logsFetchedMs > 0
+            && screen.app.runs.logsText === "" && !screen.app.runs.logsNote && screen.app.runs.logsError === ""
+          text: "This step wrote no output"
+        }
 
-      // The snapshot's fetch error, or in live mode the follow's error.
-      UI.ThemedText {
-        objectName: "runOutputError"
-        variant: "caption"
-        theme: screen.theme
-        width: parent.width
-        visible: text !== ""
-        text: !screen.selection ? ""
-          : !screen.live ? screen.app.runs.logsError
-          : screen.followStatus === "error" ? screen.roText("followError") : ""
-        color: screen.theme.urgent
-        wrapMode: Text.WordWrap
-      }
-
-      // The snapshot's neutral note (a step that records no output), never urgent.
-      UI.ThemedText {
-        objectName: "runOutputNote"
-        variant: "dim"
-        theme: screen.theme
-        width: parent.width
-        visible: text !== ""
-        text: !!screen.selection && !screen.live && typeof screen.app.runs.logsNote === "string" ? screen.app.runs.logsNote : ""
-        wrapMode: Text.WordWrap
-      }
-
-      // The snapshot. Read-only by nature: a Text, in the theme's font, never an editor.
-      UI.ThemedText {
-        objectName: "runOutputText"
-        variant: "small"
-        theme: screen.theme
-        width: parent.width
-        visible: !!screen.selection && !screen.live && text !== ""
-        text: screen.app.runs.logsText
-        textFormat: Text.PlainText
-        wrapMode: Text.WrapAnywhere
-      }
-
-      // Live mode's text, one row per line, following its bottom; outside
-      // live mode it has no rows and takes no room.
-      UI.TailScroll {
-        objectName: "runOutputTail"
-        width: parent.width
-        theme: screen.theme
-        model: screen.liveRows()
-        listName: "runOutputList"
-        jumpName: "runOutputJump"
-
-        rowDelegate: UI.ThemedText {
-          id: outputRow
-          required property var modelData
-          required property int index
-
-          objectName: "runOutputRow" + outputRow.index
-          width: outputRow.ListView.view ? outputRow.ListView.view.width : 0
+        // The snapshot. Read-only by nature: a Text, in the theme's font, never an editor.
+        UI.ThemedText {
+          objectName: "runOutputText"
           variant: "small"
           theme: screen.theme
-          text: outputRow.modelData
+          width: parent.width
+          visible: !!screen.selection && !screen.live && text !== ""
+          text: screen.app.runs.logsText
           textFormat: Text.PlainText
           wrapMode: Text.WrapAnywhere
         }
-      }
-    }
 
-    UI.EventsPane {
-      width: parent.width
-      visible: screen.app.runs.detailTab === "events"
-      theme: screen.theme
-      rows: screen.app.runs.events
-      filter: screen.app.runs.eventsFilter
-      dropped: screen.app.runs.eventsDropped
-      status: screen.app.runs.eventsStatus
-      errorMessage: screen.app.runs.eventsError
-      onFilterRequested: function(f) { screen.app.runs.eventsFilter = f }
-      onAttemptRequested: function(card, phase, attempt) {
-        screen.app.runs.selectAttempt(card, phase, attempt)
-        screen.app.runs.setDetailTab("output")
+        // Live mode's text, one row per line, following its bottom; outside
+        // live mode it has no rows and takes no room.
+        UI.TailScroll {
+          objectName: "runOutputTail"
+          width: parent.width
+          theme: screen.theme
+          model: screen.liveRows()
+          listName: "runOutputList"
+          jumpName: "runOutputJump"
+
+          rowDelegate: UI.ThemedText {
+            id: outputRow
+            required property var modelData
+            required property int index
+
+            objectName: "runOutputRow" + outputRow.index
+            width: outputRow.ListView.view ? outputRow.ListView.view.width : 0
+            variant: "small"
+            theme: screen.theme
+            text: outputRow.modelData
+            textFormat: Text.PlainText
+            wrapMode: Text.WrapAnywhere
+          }
+        }
+      }
+
+      UI.EventsPane {
+        width: parent.width
+        visible: screen.app.runs.detailTab === "events"
+        theme: screen.theme
+        rows: screen.app.runs.events
+        filter: screen.app.runs.eventsFilter
+        dropped: screen.app.runs.eventsDropped
+        status: screen.app.runs.eventsStatus
+        errorMessage: screen.app.runs.eventsError
+        onFilterRequested: function(f) { screen.app.runs.eventsFilter = f }
+        onAttemptRequested: function(card, phase, attempt) {
+          screen.app.runs.selectAttempt(card, phase, attempt)
+          screen.app.runs.setDetailTab("output")
+        }
       }
     }
 
@@ -582,134 +783,299 @@ Column {
     }
   }
 
+  function partColor(part) {
+    return part === "plan" ? screen.theme.stepPlan : part === "build" ? screen.theme.stepBuild
+      : part === "review" ? screen.theme.stepReview : screen.theme.stepTest
+  }
+
+  // The one animation of the page: what is at work breathes.
+  UI.Pulse { id: pulse; running: screen.visible && screen.runState === "running" }
+
+  component NowEntry: Column {
+    id: nowEntry
+    required property int index
+    readonly property var entry: screen.nowEntries[nowEntry.index]
+      || ({ cardId: "", title: "", right: "", sentence: "", urgent: false, step: null })
+    readonly property string output: screen.outputOf(nowEntry.entry)
+
+    width: nowColumn.width
+    spacing: Style.space(4)
+
+    Item {
+      width: parent.width
+      height: nowTitle.height
+
+      UI.ThemedText {
+        id: nowTitle
+        objectName: "runNowTitle" + nowEntry.index
+        theme: screen.theme
+        width: Math.max(0, Math.min(implicitWidth, parent.width - nowRight.width - Style.space(12)))
+        text: (nowEntry.entry.cardId !== "" && !nowEntry.entry.urgent ? "Now: " : "") + nowEntry.entry.title
+        font.bold: true
+        elide: Text.ElideRight
+      }
+
+      UI.ThemedText {
+        id: nowRight
+        objectName: "runNowRight" + nowEntry.index
+        theme: screen.theme
+        anchors.right: parent.right
+        text: nowEntry.entry.right
+        color: nowEntry.entry.urgent ? screen.theme.urgent : screen.theme.levelStory
+      }
+    }
+
+    UI.ThemedText {
+      objectName: "runNowSentence" + nowEntry.index
+      theme: screen.theme
+      width: parent.width
+      visible: text !== ""
+      text: nowEntry.entry.sentence
+      color: nowEntry.entry.urgent ? screen.theme.urgent : screen.theme.foreground
+      wrapMode: Text.WordWrap
+    }
+
+    UI.ActionButton {
+      objectName: "runNowShow" + nowEntry.index
+      theme: screen.theme
+      // A stopped run has it beside its other buttons, in the block below.
+      visible: nowEntry.entry.urgent && nowEntry.entry.cardId !== "" && (screen.stopReport === null || nowEntry.index > 0)
+      text: "Show its steps"
+      onClicked: screen.showCard(nowEntry.entry.cardId)
+    }
+
+    UI.ThemedText {
+      objectName: "runNowOutput" + nowEntry.index
+      variant: "small"
+      theme: screen.theme
+      width: parent.width
+      visible: text !== ""
+      text: nowEntry.output
+      textFormat: Text.PlainText
+      color: screen.theme.dim
+      elide: Text.ElideRight
+    }
+  }
+
   component StoryBlock: Column {
     id: storyBlock
     required property int index
     readonly property var story: screen.storyAt(storyBlock.index)
 
     width: screen.width
-    spacing: Style.space(2)
+    topPadding: Style.space(6)
 
-    CardLine {
+    Item {
       objectName: "runStory" + storyBlock.index
       width: parent.width
-      opacity: !storyBlock.story.other && screen.isClosed(storyBlock.story.card_id) ? 0.5 : 1
-      lead: storyBlock.story.other ? storyBlock.story.label : screen.leadOf(storyBlock.story.card_id, storyBlock.story.status)
-      tail: storyBlock.story.other ? "" : screen.tailOf(storyBlock.story.status, "")
-      color: screen.isUrgent(storyBlock.story.status) ? screen.theme.urgent : screen.theme.foreground
+      height: storyTitle.height + Style.space(4)
+
+      UI.ThemedText {
+        id: storyTitle
+        objectName: "runStoryTitle" + storyBlock.index
+        variant: "small"
+        theme: screen.theme
+        width: Math.max(0, parent.width - storyCount.width - Style.space(22))
+        text: storyBlock.story.other ? "Other" : screen.titleOf(storyBlock.story.id)
+        color: storyBlock.story.state === "escalated" ? screen.theme.urgent : screen.theme.dim
+        elide: Text.ElideRight
+      }
+
+      UI.ThemedText {
+        id: storyCount
+        objectName: "runStoryCount" + storyBlock.index
+        variant: "small"
+        theme: screen.theme
+        anchors.right: parent.right
+        anchors.rightMargin: Style.space(10)
+        text: storyBlock.story.done + " of " + storyBlock.story.cards.length
+        color: screen.theme.dim
+      }
     }
 
     Repeater {
-      model: storyBlock.story.subtasks.length
-      delegate: SubtaskBlock { storyIndex: storyBlock.index }
+      model: storyBlock.story.cards.length
+      delegate: CardBlock {
+        required property int index
+        card: storyBlock.story.cards[index] || screen.noCard
+        key: storyBlock.index + "_" + index
+      }
     }
   }
 
-  component SubtaskBlock: Column {
-    id: subBlock
-    required property int index
-    property int storyIndex: -1
-    readonly property var subtask: screen.subtaskAt(subBlock.storyIndex, subBlock.index)
-    readonly property bool expanded: !!screen.selection && screen.selection.card_id === subBlock.subtask.card_id
-    readonly property string key: subBlock.storyIndex + "_" + subBlock.index
+  // One card's row and, while it is the open one, its steps and the tabs.
+  component CardBlock: Column {
+    id: block
+    property var card: screen.noCard
+    property string key: ""
+    readonly property bool expanded: block.card.id !== "" && screen.openCardId === block.card.id
 
     width: screen.width
-    spacing: Style.space(2)
+
+    function takeTabs() {
+      if (block.expanded) screen.openSlot = slot
+      else if (screen.openSlot === slot) screen.openSlot = null
+    }
+    onExpandedChanged: block.takeTabs()
+    Component.onCompleted: block.takeTabs()
+    Component.onDestruction: if (screen.openSlot === slot) screen.openSlot = null
 
     UI.ListRow {
-      objectName: "runSubtask" + subBlock.key
+      objectName: "runSubtask" + block.key
       width: parent.width
       theme: screen.theme
-      contentMargin: Style.space(22)
-      opacity: screen.isClosed(subBlock.subtask.card_id) ? 0.5 : 1
-      onActivated: {
-        if (subBlock.subtask.currentAttempt > 0)
-          screen.app.runs.selectAttempt(subBlock.subtask.card_id, subBlock.subtask.currentPhase, subBlock.subtask.currentAttempt)
-      }
+      index: screen.indexOfRow("card", block.card.id)
+      cursorIndex: screen.app.nav.cursorIndex
+      scrollOnCursor: screen.app.nav.scrollOnCursor
+      hoverCursorShape: block.card.opens !== null ? Qt.PointingHandCursor : Qt.ArrowCursor
+      onHovered: function(index) { if (screen.navigator) screen.navigator.hoverCursor(index) }
+      onRevealRequested: function(item) { screen.revealRequested(item) }
+      onActivated: screen.app.runs.toggleCard(block.card.id)
 
-      CardLine {
-        objectName: "runSubtaskLabel" + subBlock.key
+      Item {
+        id: line
         width: parent.width
-        lead: screen.leadOf(subBlock.subtask.card_id, subBlock.subtask.status)
-        tail: screen.tailOf(subBlock.subtask.status, screen.phaseText(subBlock.subtask))
-        color: screen.isUrgent(subBlock.subtask.status) ? screen.theme.urgent : screen.theme.foreground
+        height: Math.max(cardTitle.height, mark.height)
+
+        UI.ThemedText {
+          id: mark
+          objectName: "runCardMark" + block.key
+          theme: screen.theme
+          width: Style.space(20)
+          text: screen.markOf(block.card.state)
+          color: screen.colorOf(block.card.state)
+          opacity: block.card.state === "running" ? pulse.level : 1
+        }
+
+        UI.ThemedText {
+          id: cardTitle
+          objectName: "runSubtaskLabel" + block.key
+          theme: screen.theme
+          anchors.left: mark.right
+          width: Math.max(0, Math.min(implicitWidth, bar.x - x - Style.space(12) - (note.visible ? note.width + Style.space(8) : 0)))
+          text: screen.titleOf(block.card.id)
+          font.bold: block.expanded
+          color: block.card.state === "escalated" ? screen.theme.urgent
+            : block.card.state === "waiting" ? screen.theme.dim : screen.theme.foreground
+          elide: Text.ElideRight
+        }
+
+        UI.ThemedText {
+          id: note
+          objectName: "runCardNote" + block.key
+          variant: "caption"
+          theme: screen.theme
+          anchors.left: cardTitle.right
+          anchors.leftMargin: Style.space(8)
+          anchors.verticalCenter: cardTitle.verticalCenter
+          visible: text !== ""
+          text: block.card.state === "escalated" ? "needs you" : block.card.tries > 1 ? block.card.tries + " tries" : ""
+          color: block.card.state === "escalated" ? screen.theme.urgent : screen.theme.warn
+        }
+
+        // The card's time in its four parts, on the run's one scale.
+        Row {
+          id: bar
+          objectName: "runCardBar" + block.key
+          readonly property real full: Math.min(Style.space(420), line.width * 0.3)
+          x: line.width - time.width - Style.space(12) - full
+          width: full
+          anchors.verticalCenter: parent.verticalCenter
+          spacing: Style.space(2)
+
+          Repeater {
+            model: RunPage.PARTS
+            delegate: Rectangle {
+              required property string modelData
+              readonly property real ms: block.card.parts[modelData] || 0
+              objectName: "runCardBar" + block.key + modelData
+              visible: ms > 0
+              width: screen.page.scaleMs > 0 ? Math.max(Style.space(2), (bar.full - 3 * bar.spacing) * ms / screen.page.scaleMs) : 0
+              height: Style.space(10)
+              radius: Style.space(2)
+              color: screen.partColor(modelData)
+              opacity: block.card.current && RunPage.partOf(block.card.current.phase) === modelData
+                && block.card.state === "running" ? pulse.level : 1
+            }
+          }
+        }
+
+        UI.ThemedText {
+          id: time
+          objectName: "runCardTime" + block.key
+          variant: "small"
+          theme: screen.theme
+          anchors.right: parent.right
+          anchors.verticalCenter: cardTitle.verticalCenter
+          width: Style.space(90)
+          horizontalAlignment: Text.AlignRight
+          text: screen.timeOf(block.card)
+          color: screen.theme.dim
+        }
       }
     }
 
-    UI.PhaseTimeline {
-      objectName: "runTimeline" + subBlock.key
-      x: Style.space(32)
-      theme: screen.theme
-      visible: subBlock.expanded && text !== ""
-      phases: subBlock.subtask.phases
-    }
-
-    Repeater {
-      model: subBlock.expanded ? subBlock.subtask.attempts.length : 0
-      delegate: AttemptRow { storyIndex: subBlock.storyIndex; subtaskIndex: subBlock.index }
-    }
-  }
-
-  // A card's line, `text` "<lead> · <tail>" (just the one that is not ""):
-  // the lead elides so the tail stays on the row.
-  component CardLine: Row {
-    id: cardLine
-    property string lead: ""
-    property string tail: ""
-    property color color: screen.theme.foreground
-    readonly property string text: cardLine.lead === "" || cardLine.tail === ""
-      ? cardLine.lead + cardLine.tail : cardLine.lead + " · " + cardLine.tail
-
-    spacing: Style.space(4)
-
+    // The title as the board has it, code and all, then the id.
     UI.ThemedText {
-      objectName: cardLine.objectName + "Lead"
+      objectName: "runCardId" + block.key
+      variant: "caption"
       theme: screen.theme
-      width: Math.max(0, Math.min(implicitWidth, cardLine.width - (lineTail.visible ? lineTail.width + cardLine.spacing : 0)))
-      text: cardLine.lead
-      color: cardLine.color
+      x: Style.space(30)
+      width: parent.width - x
+      visible: block.expanded && block.card.id !== RunPage.INTEGRATE
+      text: screen.nameOf(block.card.id) + " · " + block.card.id + screen.closedText(block.card.id)
       elide: Text.ElideRight
     }
 
-    UI.ThemedText {
-      id: lineTail
-      objectName: cardLine.objectName + "Tail"
-      theme: screen.theme
-      visible: cardLine.tail !== ""
-      text: cardLine.lead !== "" ? "· " + cardLine.tail : cardLine.tail
-      color: cardLine.color
+    Repeater {
+      model: block.expanded ? block.card.steps.length : 0
+      delegate: StepRow { card: block.card; cardKey: block.key }
+    }
+
+    Item {
+      id: slot
+      x: Style.space(30)
+      width: parent.width - x
+      height: screen.openSlot === slot ? tabs.height + Style.space(8) : 0
+      visible: height > 0
     }
   }
 
-  component AttemptRow: UI.ListRow {
-    id: attemptRow
-    required index
-    property int storyIndex: -1
-    property int subtaskIndex: -1
-    readonly property var subtask: screen.subtaskAt(attemptRow.storyIndex, attemptRow.subtaskIndex)
-    readonly property var attempt: screen.attemptAt(attemptRow.subtask, attemptRow.index)
-    readonly property bool isStep: attemptRow.attempt.step === true
-    readonly property bool selected: screen.isSelected(attemptRow.subtask.card_id, attemptRow.attempt.phase, attemptRow.attempt.attempt, attemptRow.isStep)
-    readonly property string key: attemptRow.storyIndex + "_" + attemptRow.subtaskIndex + "_" + attemptRow.index
+  component StepRow: UI.ListRow {
+    id: stepRow
+    // The step's place in its card; `index` is its place in the page's rows.
+    required property int modelData
+    property var card: screen.noCard
+    property string cardKey: ""
+    readonly property int at: stepRow.modelData
+    readonly property var step: stepRow.card.steps[stepRow.at] || ({ card_id: "", phase: "", attempt: 0, step: false, status: "", ms: 0, of: 1 })
+    readonly property bool opens: stepRow.step.step || stepRow.step.attempt > 0
+    readonly property bool selected: screen.isSelected(stepRow.step.card_id, stepRow.step.phase, stepRow.step.attempt, stepRow.step.step)
 
-    objectName: "runAttempt" + attemptRow.key
+    objectName: "runAttempt" + stepRow.cardKey + "_" + stepRow.at
     width: screen.width
     theme: screen.theme
-    contentMargin: Style.space(32)
-    hoverCursorShape: attemptRow.isStep || attemptRow.attempt.attempt > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
+    contentMargin: Style.space(30)
+    index: screen.indexOfRow("step", RunPage.stepKey(stepRow.step))
+    cursorIndex: screen.app.nav.cursorIndex
+    scrollOnCursor: screen.app.nav.scrollOnCursor
+    onHovered: function(index) { if (screen.navigator) screen.navigator.hoverCursor(index) }
+    onRevealRequested: function(item) { screen.revealRequested(item) }
+    hoverCursorShape: stepRow.opens ? Qt.PointingHandCursor : Qt.ArrowCursor
     onActivated: {
-      if (attemptRow.isStep)
-        screen.app.runs.selectAttempt(attemptRow.subtask.card_id, attemptRow.attempt.phase, 0, true)
-      else if (attemptRow.attempt.attempt > 0)
-        screen.app.runs.selectAttempt(attemptRow.subtask.card_id, attemptRow.attempt.phase, attemptRow.attempt.attempt)
+      if (!stepRow.opens) return
+      screen.app.runs.selectAttempt(stepRow.step.card_id, stepRow.step.phase, stepRow.step.attempt, stepRow.step.step)
+      screen.app.runs.setDetailTab("output")
     }
 
     UI.ThemedText {
-      objectName: "runAttemptLabel" + attemptRow.key
+      objectName: "runAttemptLabel" + stepRow.cardKey + "_" + stepRow.at
       theme: screen.theme
-      text: (attemptRow.selected ? "› " : "  ") + screen.attemptText(attemptRow.attempt)
-      font.bold: attemptRow.selected
-      color: screen.isUrgent(attemptRow.attempt.status) ? screen.theme.urgent : screen.theme.foreground
+      width: parent.width
+      text: (stepRow.selected ? "› " : "  ") + screen.stepText(stepRow.step)
+      font.bold: stepRow.selected
+      color: screen.isUrgent(stepRow.step.status) ? screen.theme.urgent : screen.theme.foreground
+      elide: Text.ElideRight
     }
   }
 

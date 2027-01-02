@@ -34,6 +34,8 @@
 // never supplies it, and the run's repo_dir is independent of it.
 // tree.stories: every object story in unlit's order, the synthetic `integrate` and
 // `bases` included; its `subtasks` is the card_id strings of its subtasks.
+// The `integrate` story also keeps its subtasks whole, as `steps`: what the
+// orchestrator itself ran to join the stories, each under a story's card id.
 // tree.subtasks: the subtasks of every other story, flattened in unlit's order,
 // each with `story_id`, its story's card_id.
 // rows: { story_id, card_id, phase, attempt, status } from unlit's story, subtask,
@@ -109,6 +111,7 @@ function normalizeRun(raw) {
     }
     var storyCopy = _copyOf(story)
     storyCopy.subtasks = ids
+    if (story.card_id === "integrate") storyCopy.steps = amSubtasks.filter(isObject).map(_copyOf)
     stories.push(storyCopy)
   }
 
@@ -969,6 +972,15 @@ function _newestAttempt(phase) {
   return best
 }
 
+// The real subtask with this id, else the integrate step's own work under it
+// (a story's id, so the two never meet), else null.
+function _findWork(run, cardId) {
+  var own = _findByCardId(_subtasksOf(run), cardId)
+  if (own !== null) return own
+  var joined = _findByCardId(_treeOf(run).stories, "integrate")
+  return joined === null ? null : _findByCardId(joined.steps, cardId)
+}
+
 // The subtask's first phase with this name, or null.
 function _findPhase(subtask, name) {
   if (!_isObject(subtask) || typeof name !== "string" || name === "") return null
@@ -1126,7 +1138,7 @@ function defaultAttempt(run) {
 // One attempt's status from the run's tree; "" when it is not there.
 function attemptStatus(run, cardId, phase, attempt) {
   if (!_isCardId(cardId) || !_isFiniteNumber(attempt) || attempt <= 0) return ""
-  var p = _findPhase(_findByCardId(_subtasksOf(run), cardId), phase)
+  var p = _findPhase(_findWork(run, cardId), phase)
   var tries = _isObject(p) ? _arrayOr(p.attempts) : []
   for (var i = tries.length - 1; i >= 0; i--) {
     if (_attemptNumber(tries[i]) === attempt) return _stringOr(tries[i].status)
@@ -1138,7 +1150,7 @@ function attemptStatus(run, cardId, phase, attempt) {
 // there is none or its status is not a string.
 function phaseStatus(run, cardId, phase) {
   if (!_isCardId(cardId)) return ""
-  var p = _findPhase(_findByCardId(_subtasksOf(run), cardId), phase)
+  var p = _findPhase(_findWork(run, cardId), phase)
   return _isObject(p) ? _stringOr(p.status) : ""
 }
 
@@ -1150,7 +1162,7 @@ function isLiveSelection(run, sel) {
   if (runState(run) !== "running" || !_isObject(sel)) return false
   if (!_isCardId(sel.card_id) || typeof sel.phase !== "string" || sel.phase === "") return false
   if (sel.step === true) {
-    var p = _findPhase(_findByCardId(_subtasksOf(run), sel.card_id), sel.phase)
+    var p = _findPhase(_findWork(run, sel.card_id), sel.phase)
     return p !== null && p.status === "started"
   }
   return attemptStatus(run, sel.card_id, sel.phase, sel.attempt) === "started"
@@ -1462,7 +1474,20 @@ function _escalatedSubject(run, subtasks) {
   }
   var node = _escalatedNodeOf(run)
   if (node === null) return _noSubject()
-  return { cardId: "", storyId: node.id, storyTitle: _syntheticLabel(node.id), phase: node.phase, detail: "", attempt: null }
+  var subject = { cardId: "", storyId: node.id, storyTitle: _syntheticLabel(node.id), phase: node.phase, detail: "", attempt: null }
+  // The integrate step's own failed work, when unlit's tree carries it.
+  var story = _findByCardId(_treeOf(run).stories, node.id)
+  var work = story === null ? [] : _arrayOr(story.steps)
+  for (var w = 0; w < work.length; w++) {
+    var at = _failedPhaseOf(work[w])
+    if (at === null) continue
+    subject.phase = at.name
+    subject.detail = _phaseDetailOf(at)
+    subject.attempt = { card_id: work[w].card_id, phase: at.name, attempt: _newestAttempt(at) }
+    if (_isStepPhase(at)) subject.attempt.step = true
+    break
+  }
+  return subject
 }
 
 // What a dead run names: the first real subtask with a `started` phase whose

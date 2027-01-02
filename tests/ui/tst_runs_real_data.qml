@@ -139,7 +139,9 @@ TestCase {
     var label = String(H.find(p, "runSubtaskLabel0_0").text)
     compare(label.indexOf("7442d674-e0d4-4048-96ee-cd27b5ba34f8"), -1, "never the full id: " + label)
     verify(label.indexOf("…b5ba34f8") >= 0, "no board titles it: its short id: " + label)
-    verify(label.endsWith("· review.1"), label)
+    compare(H.find(p, "runCardMark0_0").text, "✓")
+    compare(H.find(p, "runStoryCount0").text, "2 of 2")
+    compare(H.find(p, "runProgressText").text, "10 of 10 cards done")
   }
 
   // A finished run has no started phase; its default attempt is its newest row.
@@ -168,7 +170,7 @@ TestCase {
     compare(argv(proc), tc.pA.root_path + "|" + doneRun + "|7442d674-e0d4-4048-96ee-cd27b5ba34f8|review|1")
     reply(proc, logsReply(), 0)
     wait(50)
-    compare(H.find(p, "runOutputHeading").text, "Output · 7442d674-e0d4-4048-96ee-cd27b5ba34f8 review.1")
+    compare(H.find(p, "runOutputHeading").text, "Output · review, try 1")
     var stdout = F.load("logs-attempt.json").data.artifacts.stdout.text
     compare(H.find(p, "runOutputText").text, stdout.slice(0, stdout.length - 1))
     compare(H.find(p, "runOutputError").visible, false)

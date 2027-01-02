@@ -22,8 +22,10 @@ import "../../core/domain/compat.js" as Compat
 // emits openCardRequested(openCardId) or relaunchRequested(). Visible exactly
 // when `report` is an object; a missing field of it reads as "" or [].
 //
+// `folded` leaves only the buttons and why one of them is disabled.
+//
 // objectNames: stopTitle, stopHeadline, stopDetail, stopHeartbeat,
-// stopNoteHeading, stopNoteField<i>, stopParked, stopActions, stopOpenCard,
+// stopNoteHeading, stopNoteField<i>, stopParked, stopActions, stopShowSteps, stopOpenCard,
 // stopRelaunch, stopActionReason.
 Column {
   id: block
@@ -43,7 +45,12 @@ Column {
   property bool relaunchOffered: false
   // Why Relaunch is disabled; "" when it is enabled.
   property string relaunchReason: ""
+  // Only the buttons show: the owner says the reason in its own words.
+  property bool folded: false
+  // A "Show its steps" button, first in the row.
+  property bool stepsShown: false
 
+  signal stepsRequested()
   signal openCardRequested(string id)
   signal relaunchRequested()
 
@@ -118,6 +125,7 @@ Column {
   UI.ThemedText {
     objectName: "stopTitle"
     theme: block.theme
+    visible: !block.folded
     text: "Why it stopped"
     font.bold: true
   }
@@ -126,6 +134,7 @@ Column {
     objectName: "stopHeadline"
     theme: block.theme
     width: parent.width
+    visible: !block.folded
     text: block.headlineOf(block.report)
     color: block.colorOf(block.urgent)
     wrapMode: Text.WordWrap
@@ -136,7 +145,7 @@ Column {
     variant: "small"
     theme: block.theme
     width: parent.width
-    visible: block.detailText.trim() !== ""
+    visible: !block.folded && block.detailText.trim() !== ""
     text: block.detailText
     color: block.colorOf(block.urgent)
     wrapMode: Text.WordWrap
@@ -146,7 +155,7 @@ Column {
     objectName: "stopHeartbeat"
     variant: "caption"
     theme: block.theme
-    visible: block.stopState === "dead" && block.heartbeatAge !== ""
+    visible: !block.folded && block.stopState === "dead" && block.heartbeatAge !== ""
     text: "Last heartbeat " + block.heartbeatAge + " ago"
   }
 
@@ -154,12 +163,12 @@ Column {
     objectName: "stopNoteHeading"
     variant: "caption"
     theme: block.theme
-    visible: block.hasNote
+    visible: !block.folded && block.hasNote
     text: block.noteHeadingOf(block.note)
   }
 
   Repeater {
-    model: block.noteFields.length
+    model: block.folded ? 0 : block.noteFields.length
     delegate: UI.ThemedText {
       required property int index
       objectName: "stopNoteField" + index
@@ -177,15 +186,23 @@ Column {
     variant: "small"
     theme: block.theme
     width: parent.width
-    visible: block.parkedText !== ""
+    visible: !block.folded && block.parkedText !== ""
     text: block.parkedText
     wrapMode: Text.WordWrap
   }
 
   Row {
     objectName: "stopActions"
-    visible: block.openShown || block.relaunchOffered
+    visible: block.stepsShown || block.openShown || block.relaunchOffered
     spacing: Style.space(6)
+
+    UI.ActionButton {
+      objectName: "stopShowSteps"
+      theme: block.theme
+      visible: block.stepsShown
+      text: "Show its steps"
+      onClicked: block.stepsRequested()
+    }
 
     UI.ActionButton {
       id: openButton
