@@ -222,20 +222,25 @@ def take_back(memory, data):
 
 def put_index(memory, data, folder):
     """MEMORY.md as it was before the writing in `pending`, with what somebody else wrote
-    in it since. What it was and will be is noted first: when this is cut off too, the
-    next try must not put the same lines back twice."""
+    in it since. Whether that writing, or an earlier try of this one, got as far as
+    MEMORY.md is read from its lines: a mark saved beside it can be a moment too early,
+    and hours may pass, and others write in it, before the next try."""
     known = data["pending"]["index"]
     now = folder.read(INDEX)
     now = None if now is None else now.decode("utf-8", "surrogateescape")
-    if "back" not in known:
-        if now == known["old"]:
+    if now is not None:
+        if now == known["old"] or tidy.comes_from(now, known["old"], known["written"]):
             return
-        known.update(seen=now, back=tidy.merge_index(known["old"], known["written"], now))
-        if now is not None and now != known["written"]:
-            lib.make_backup(memory, [(INDEX, folder.path(INDEX))])
-        state.save(memory, data)
-    if now == known["seen"] and now != known["back"]:
-        folder.put(INDEX, None if known["back"] is None else known["back"].encode("utf-8", "surrogateescape"))
+        if "back" in known and (now == known["back"] or tidy.comes_from(now, known["back"], known["seen"])):
+            return
+    gone = {n for n, (before, _) in data["pending"]["files"].items() if before is None}
+    back = tidy.merge_index(known["old"], known["written"], now, gone, known["old"])
+    if now is not None and now != known["written"]:
+        lib.make_backup(memory, [(INDEX, folder.path(INDEX))])
+    known.update(seen=now, back=back)
+    state.save(memory, data)
+    if now != back:
+        folder.put(INDEX, None if back is None else back.encode("utf-8", "surrogateescape"))
 
 
 def current(memory, wanted=None):
@@ -351,7 +356,7 @@ def restore(memory, wanted):
         after[name] = None if old is None else old.decode("utf-8")
     gone = {n for n in files if after[n] is None}
     after[INDEX] = tidy.merge_index(undo["index"]["old"], undo["index"]["written"], index, gone,
-                                    undo["index"]["first"])
+                                    undo["index"].get("first"))
     change(memory, data, dict({n: notes.get(n) for n in files}, **{INDEX: index}), after,
            lambda _: state.forget(memory))
 

@@ -478,6 +478,14 @@ def merge_index(old, written, now, gone=(), first=None):
     return "\n".join(l.raw for l in out if l in keep or (lib.index_link(l) or ("", ""))[1] not in gone)
 
 
+def comes_from(now, one, other):
+    """True when `now`, perhaps edited by somebody, is nearer to `one` than to `other`:
+    it has more of the lines only `one` has, and fewer of those only `other` has."""
+    now, one, other = (Counter(_lines(t)) for t in (now, one, other))
+    ours, theirs = one - other, other - one
+    return ((ours - now) + (theirs & now)).total() < ((theirs - now) + (ours & now)).total()
+
+
 def check(notes, index, names=()):
     """What is not in order: notes the index does not list, links in the index to no
     file, and links between notes to nothing."""

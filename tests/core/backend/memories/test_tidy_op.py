@@ -376,6 +376,64 @@ op.state.save = once
     assert shop.notes() == dict(NOTES, **{"MEMORY.md": last + "Mine.\n"})
 
 
+FULL = """
+save = op.state.save
+def once(memory, data):
+    if "pending" not in data: raise OSError(28, "No space left on device")
+    save(memory, data)
+op.state.save = once
+"""
+NO_INDEX = """
+real_put = op.Folder.put
+def no_index(self, name, content):
+    if name == "MEMORY.md": raise OSError(28, "No space left on device")
+    real_put(self, name, content)
+op.Folder.put = no_index
+"""
+
+
+@pytest.mark.parametrize("where", ["top", "end", "middle"])
+@pytest.mark.parametrize("first, second", [
+    # the disk is full just before MEMORY.md is written, and then for the list too
+    (NO_INDEX + FULL, None),
+    # written, and then the way back is cut at MEMORY.md
+    ("op.tidy.check = lambda *a: os.kill(os.getpid(), 9)", NO_INDEX),
+    ("op.tidy.check = lambda *a: os.kill(os.getpid(), 9)", FULL),
+])
+def test_an_edit_long_after_trouble_with_the_index(shop, first, second, where):
+    import subprocess
+    import sys
+    from bakery import BACKEND
+    index = shop.memory / "MEMORY.md"
+
+    def edit(word):
+        lines = index.read_text().split("\n")
+        lines.insert({"top": 0, "end": len(lines) - 1, "middle": 5}[where], word)
+        index.write_text("\n".join(lines))
+    cut(shop, "write", 99, {"p1": YES, "p3": YES}, more=first)
+    words = ["Mine."]
+    if second:
+        subprocess.run([sys.executable, "-c", PAUSE % (BACKEND, 99, second), "load", str(shop.root)], env=shop.env, capture_output=True)
+    edit("Mine.")
+    shop.op("load")
+    now = shop.notes()
+    assert {n: now[n] for n in NOTES} == NOTES
+    lines = now["MEMORY.md"].split("\n")
+    assert [l for l in lines if l not in words] == INDEX.split("\n")
+    assert lines.count("Mine.") == 1
+
+
+def test_a_cut_leaves_no_line_for_a_note_that_goes(tmp_path):
+    shop = Shop(tmp_path)
+    shop.claude([dict(MERGE, target="release.md")])
+    shop.run()
+    cut(shop, "write", 99, {"p1": YES}, more="op.tidy.check = lambda *a: os.kill(os.getpid(), 9)")
+    index = shop.memory / "MEMORY.md"
+    index.write_text(index.read_text().replace("How and when to release", "edited"))
+    shop.op("load")
+    assert shop.notes() == dict(NOTES, **{"MEMORY.md": INDEX})
+
+
 def test_a_decision_taken_back_does_not_return_with_a_writing(shop):
     shop.op("decide", {"p2": YES})
     found = shop.op("write", {"p2": None, "p3": YES})["list"]
