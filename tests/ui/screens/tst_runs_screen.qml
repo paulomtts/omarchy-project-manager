@@ -387,9 +387,9 @@ TestCase {
   }
 
   // Spec 3. sample(): 0 running, 1 escalated, 2 dead, 3 parked, 4 cancelled, 5 done.
-  function test_the_state_badge_shows_for_running_and_escalated_only() {
+  function test_the_state_badge_shows_for_running_escalated_and_paused_only() {
     var s = make(sample()); if (!s) return
-    var want = ["RUNNING", "ESCALATED", "", "", "", ""]
+    var want = ["RUNNING", "ESCALATED", "", "PAUSED", "", ""]
     for (var i = 0; i < 6; i++) {
       var badge = H.find(s.screen, "runRowStateBadge" + i)
       verify(badge, "row " + i)
@@ -407,8 +407,8 @@ TestCase {
     compare(live.text, "3/8 · explore · 2h")
     compare(String(live.color), String(s.screen.theme.dim))
     var parked = H.find(s.screen, "runRowMeta1")
-    compare(parked.text, "0/11 · parked · " + Runs.runAgeText(s.runs.filteredRuns[1], s.screen.nowMs))
-    compare(parked.text, "0/11 · parked · 5d")
+    compare(parked.text, "0/11 · paused · " + Runs.runAgeText(s.runs.filteredRuns[1], s.screen.nowMs))
+    compare(parked.text, "0/11 · paused · 5d")
     var line = H.find(s.screen, "runRowLine0")
     compare(Math.round(live.mapToItem(s.screen, 0, 0).x + live.width),
             Math.round(line.mapToItem(s.screen, 0, 0).x + line.width), "right-aligned on the first line")
@@ -422,7 +422,7 @@ TestCase {
     compare(H.find(s.screen, "runRowMeta1").text, "0/1", "escalated: no started phase, no start")
     compare(H.find(s.screen, "runRowMeta2").text, "dead - lease lost 7m ago")
     verify(Qt.colorEqual(H.find(s.screen, "runRowMeta2").color, s.screen.theme.urgent), "the dead line is urgent")
-    compare(H.find(s.screen, "runRowMeta3").text, "parked · 2h")
+    compare(H.find(s.screen, "runRowMeta3").text, "paused · 2h")
     compare(String(H.find(s.screen, "runRowMeta3").color), String(s.screen.theme.dim), "every other meta is dim")
     compare(H.find(s.screen, "runRowMeta4").visible, false, "no subtasks, no phase, no start: hidden")
     compare(H.find(s.screen, "runRowMeta5").visible, false)
@@ -630,7 +630,7 @@ TestCase {
     var s = make([run("run-x-dead0001", "started", null, {}), run("run-x-park0002", "stopped", null, {}),
                   run("run-x-just0003", "started", false, { heartbeat_at: ago(10000) })]); if (!s) return
     compare(H.find(s.screen, "runRowMeta0").text, "dead - lease lost")
-    compare(H.find(s.screen, "runRowMeta1").text, "parked")
+    compare(H.find(s.screen, "runRowMeta1").text, "paused")
     compare(H.find(s.screen, "runRowMeta2").text, "dead - lease lost just now", "never \"just now ago\"")
     compare(s.screen.stateText("parked", "2h"), "", "stateText names dead runs only")
     compare(s.screen.stateText("running", "2h"), "")
@@ -662,7 +662,7 @@ TestCase {
     var s = make(sample()); if (!s) return
     compare(H.find(s.screen, "runChipattention").text, "Needs attention 2")
     compare(H.find(s.screen, "runChiplive").text, "Live 1")
-    compare(H.find(s.screen, "runChipparked").text, "Parked 1")
+    compare(H.find(s.screen, "runChipparked").text, "Paused 1")
     compare(H.find(s.screen, "runChipfinished").text, "Finished 3")
     compare(H.find(s.screen, "runChipall").text, "All")
     compare(H.find(s.screen, "runChipall").active, true, "All is active with no filter")
@@ -675,7 +675,7 @@ TestCase {
     s.runs.countsOverride = { attention: 7, live: 8, parked: 9, finished: 11, all: 50 }
     compare(H.find(s.screen, "runChipattention").text, "Needs attention 7")
     compare(H.find(s.screen, "runChiplive").text, "Live 8")
-    compare(H.find(s.screen, "runChipparked").text, "Parked 9")
+    compare(H.find(s.screen, "runChipparked").text, "Paused 9")
     compare(H.find(s.screen, "runChipfinished").text, "Finished 11", "the store's count, not the snapshot's 3")
     compare(H.find(s.screen, "runChipall").text, "All")
   }
@@ -858,7 +858,7 @@ TestCase {
     s.runs.toggleRunFilter("parked")
     wait(20)
     compare(H.find(s.screen, "runRow0"), null)
-    compare(H.find(s.screen, "runsMessage").text, "No Parked runs.")
+    compare(H.find(s.screen, "runsMessage").text, "No Paused runs.")
     verify(H.find(s.screen, "runsShowOlder0"), "still offered with no row")
     verify(topOf(s, "runsMessage") < topOf(s, "runsShowOlder0"), "under the status line")
   }
@@ -1071,7 +1071,7 @@ TestCase {
     compare(H.find(s.screen, "runGroupCounts0").text, "1 live · 1 needs attention")
     compare(H.find(s.screen, "runGroupCounts0").visible, true)
     compare(H.find(s.screen, "runGroupName1").text, "beta")
-    compare(H.find(s.screen, "runGroupCounts1").text, "1 live · 1 parked")
+    compare(H.find(s.screen, "runGroupCounts1").text, "1 live · 1 paused")
     verify(topOf(s, "runGroup0") < topOf(s, "runRow0"), "alpha's header above alpha's first run")
     verify(topOf(s, "runRow1") < topOf(s, "runGroup1"), "beta's header after alpha's runs")
     verify(topOf(s, "runGroup1") < topOf(s, "runRow2"), "beta's header above beta's first run")
@@ -1083,7 +1083,7 @@ TestCase {
                   tagged(run("run-g-canc0002", "cancelled", null, {}), "/home/u/g", "gamma"),
                   tagged(run("run-d-park0003", "stopped", null, {}), "/home/u/d", "delta")]); if (!s) return
     compare(H.find(s.screen, "runGroupName0").text, "delta")
-    compare(H.find(s.screen, "runGroupCounts0").text, "1 parked")
+    compare(H.find(s.screen, "runGroupCounts0").text, "1 paused")
     compare(H.find(s.screen, "runGroupName1").text, "gamma")
     compare(H.find(s.screen, "runGroupCounts1").text, "")
     compare(H.find(s.screen, "runGroupCounts1").visible, false)
@@ -1235,7 +1235,7 @@ TestCase {
                    tagged(run("run-b-live0002", "started", true, {}), "/home/u/b", "beta")]
     s.runs.toggleRunFilter("parked")
     compare(s.runs.filteredRuns.length, 0)
-    compare(H.find(s.screen, "runsMessage").text, "No Parked runs.")
+    compare(H.find(s.screen, "runsMessage").text, "No Paused runs.")
     compare(H.find(s.screen, "runGroupName0").text, "beta", "beta's runs are all filtered out; its error still shows")
     compare(H.find(s.screen, "runGroupError0").text, "UnlitFailed: boom")
     compare(H.find(s.screen, "runGroup1"), null, "alpha did not fail")
@@ -1574,7 +1574,7 @@ TestCase {
     compare(H.find(s.screen, "runRowMeta1").visible, false)
     compare(H.find(s.screen, "runRowId2").text, "good0007")
     compare(H.find(s.screen, "runRowId3").text, "objm0008", "a non-string milestone id falls back to the run id")
-    compare(H.find(s.screen, "runRowMeta3").text, "parked")
+    compare(H.find(s.screen, "runRowMeta3").text, "paused")
     compare(H.find(s.screen, "runChipall").text, "All")
   }
 
@@ -2127,7 +2127,7 @@ TestCase {
     s.runs.toggleProjectFilter("/home/u/b")
     compare(H.find(s.screen, "runChipattention").text, "Needs attention 0")
     compare(H.find(s.screen, "runChiplive").text, "Live 1")
-    compare(H.find(s.screen, "runChipparked").text, "Parked 0")
+    compare(H.find(s.screen, "runChipparked").text, "Paused 0")
     s.runs.toggleProjectFilter("/home/u/a")
     compare(H.find(s.screen, "runChipattention").text, "Needs attention 2")
     compare(H.find(s.screen, "runChiplive").text, "Live 0")
@@ -2165,10 +2165,10 @@ TestCase {
     compare(projectChipIds(s), "all,/home/u/a,/home/u/b", "untagged runs get no chip")
     compare(H.find(s.screen, "runChipattention").text, "Needs attention 4")
     compare(H.find(s.screen, "runChiplive").text, "Live 2")
-    compare(H.find(s.screen, "runChipparked").text, "Parked 1")
+    compare(H.find(s.screen, "runChipparked").text, "Paused 1")
     s.runs.toggleProjectFilter("/home/u/a")
     compare(H.find(s.screen, "runChipattention").text, "Needs attention 2")
     compare(H.find(s.screen, "runChiplive").text, "Live 0")
-    compare(H.find(s.screen, "runChipparked").text, "Parked 0")
+    compare(H.find(s.screen, "runChipparked").text, "Paused 0")
   }
 }

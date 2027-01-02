@@ -78,10 +78,17 @@ TestCase {
     verify(Qt.colorEqual(make({ theme: plainTheme, state: "escalated" }).tint, "#f0b54a"), "the fallback amber")
   }
 
+  function test_paused() {
+    var badge = make({ theme: null, state: "parked" })
+    var own = createTemporaryObject(themeC, tc)
+    compare(textOf(badge), "PAUSED")
+    verify(Qt.colorEqual(badge.tint, own.paused), "the colour a paused node has on the Graph")
+    verify(Qt.colorEqual(make({ theme: plainTheme, state: "parked" }).tint, "#ffe14d"), "the fallback yellow")
+  }
+
   // 3
   function test_hidden_states_data() {
     return [
-      { tag: "parked", state: "parked" },
       { tag: "dead", state: "dead" },
       { tag: "done", state: "done" },
       { tag: "cancelled", state: "cancelled" },
@@ -99,7 +106,7 @@ TestCase {
 
   // 4
   function test_no_glyphs() {
-    var states = ["running", "escalated"]
+    var states = ["running", "parked", "escalated"]
     var glyphs = ["⟳", "⚠", "⏸"]
     for (var i = 0; i < states.length; i++) {
       var text = textOf(make({ theme: tokenTheme, state: states[i] }))
@@ -113,6 +120,9 @@ TestCase {
     var badge = make({ theme: tokenTheme, state: "running" })
     compare(badge.visible, true)
     badge.state = "parked"
+    compare(badge.visible, true)
+    compare(textOf(badge), "PAUSED")
+    badge.state = "done"
     compare(badge.visible, false)
     compare(textOf(badge), "")
     badge.state = "escalated"

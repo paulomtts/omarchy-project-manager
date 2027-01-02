@@ -107,14 +107,14 @@ Column {
 
   function fieldText(f) { return block.isObject(f) ? block.textOf(f.key) + "  " + block.textOf(f.value) : "" }
 
-  // "Parked: #<first 8>, …" over the non-empty string ids; "" when none.
+  // "Paused cards: #<first 8>, …" over the non-empty string ids; "" when none.
   function parkedLine(ids) {
     if (!block.isList(ids)) return ""
     var out = []
     for (var i = 0; i < ids.length; i++) {
       if (typeof ids[i] === "string" && ids[i] !== "") out.push(block.shortCard(ids[i]))
     }
-    return out.length > 0 ? "Parked: " + out.join(", ") : ""
+    return out.length > 0 ? "Paused cards: " + out.join(", ") : ""
   }
 
   function colorOf(isUrgent) {

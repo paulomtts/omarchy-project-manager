@@ -280,6 +280,36 @@ function cardRunState(runs, cardId) {
   return result
 }
 
+// What unlit does with one card now, for a colour: "running" | "paused" |
+// "escalated" | "dead", or "" when its board status says it all. The winning
+// run decides (_winningRun), and it alone can say "paused": a run is `stopped`
+// only after `unlit pause`, while a story or a card also reads `stopped` in a
+// cancelled run and in a lane an escalated run held back. A milestone has its
+// run's state. A story or card has one only when it is itself at work, held or
+// in trouble, so the cards still to come keep their own colour.
+function nodeRunState(runs, cardId) {
+  var win = _winningRun(runs, cardId)
+  if (win === null) return ""
+  var s = runState(win.run)
+  if (s !== "running" && s !== "parked" && s !== "escalated" && s !== "dead") return ""
+  var named = s === "parked" ? "paused" : s
+  if (win.run.milestone_id === cardId) return named
+  var tree = _treeOf(win.run)
+  var own = _findByCardId(tree.subtasks, cardId)
+  var story = own === null ? _findByCardId(tree.stories, cardId) : null
+  var buckets = [_bucketOf((own !== null ? own : story).status)]
+  if (story !== null) {
+    _arrayOr(tree.subtasks).forEach(function(t) {
+      if (_isObject(t) && _storyHas(story, t, cardId)) buckets.push(_bucketOf(t.status))
+    })
+  }
+  function some(bucket) { return buckets.indexOf(bucket) >= 0 }
+  if ((s === "running" || s === "escalated") && some("escalated")) return "escalated"
+  if (s === "escalated") return ""
+  if (s === "parked") return some("running") || some("parked") ? "paused" : ""
+  return some("running") ? named : ""
+}
+
 // Every run that touches a card (through its milestone, a story or a subtask --
 // never through rows alone), as the same objects in input order: unlit's order,
 // newest first. [] for anything that is not a real card id, or for garbage runs.
@@ -879,7 +909,8 @@ function titlesOfRun(run, titlesByRoot) {
 }
 
 // Case-insensitive substring match on the id, title (runTitle with the run's
-// map in titlesByRoot, see titlesOfRun), current phase and state name. An empty
+// map in titlesByRoot, see titlesOfRun), current phase and state name (a parked
+// run answers to "paused", the word the screens show, too). An empty
 // (or all-space) query returns the input itself.
 function searchRuns(runs, q, titlesByRoot) {
   var list = _arrayOr(runs)
@@ -889,7 +920,8 @@ function searchRuns(runs, q, titlesByRoot) {
   for (var i = 0; i < list.length; i++) {
     var run = list[i]
     if (!_isObject(run)) continue
-    var hay = [_stringOr(run.id), runTitle(run, titlesOfRun(run, titlesByRoot)), currentPhase(run), runState(run)].join("\n").toLowerCase()
+    var hay = [_stringOr(run.id), runTitle(run, titlesOfRun(run, titlesByRoot)), currentPhase(run), runState(run),
+               runState(run) === "parked" ? "paused" : ""].join("\n").toLowerCase()
     if (hay.indexOf(needle) >= 0) out.push(run)
   }
   return out

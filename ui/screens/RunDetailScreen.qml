@@ -154,8 +154,8 @@ Column {
   function colorOf(state) {
     return state === "escalated" || state === "dead" ? screen.theme.urgent
       : state === "done" ? screen.theme.accent
-      : state === "running" ? screen.theme.levelStory
-      : state === "parked" ? screen.theme.warn : screen.theme.dim
+      : state === "running" ? screen.theme.running
+      : state === "parked" ? screen.theme.paused : screen.theme.dim
   }
 
   function isUrgent(status) {
@@ -821,7 +821,7 @@ Column {
         theme: screen.theme
         anchors.right: parent.right
         text: nowEntry.entry.right
-        color: nowEntry.entry.urgent ? screen.theme.urgent : screen.theme.levelStory
+        color: nowEntry.entry.urgent ? screen.theme.urgent : screen.theme.running
       }
     }
 

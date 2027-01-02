@@ -169,7 +169,9 @@ Panel {
       scrollBy: root.scrollBy,
       switchPanel: function(direction) { root.switchPanel(direction) },
       searchAtEnd: function() { return searchField.cursorPosition === searchField.text.length },
-      openDispatch: function(target) { root.openDispatch(target) }
+      openDispatch: function(target) { root.openDispatch(target) },
+      selectRunning: function() { if (graphScreen.graphView) graphScreen.graphView.selectRunning() },
+      clearGraphFocus: function() { return !!graphScreen.graphView && graphScreen.graphView.clearFocus() }
     })
   }
   readonly property var shortcuts: sc
@@ -400,12 +402,12 @@ Panel {
     // The Ctrl chords, then the run keys (p / r / c on the Runs list and Run
     // detail), then d (the dispatch: on the board list and a card for a card,
     // on the Runs list at the project step), then e (Output / Events on Run
-    // detail). An accepted key is not typed into the search field.
+    // detail), then r on the Graph (select the running nodes). An accepted key is not typed into the search field.
     Item {
       id: globalKeys
       Keys.onPressed: function(event) {
         if (sc.handleGlobalKey(event) || sc.handleRunKey(event) || sc.handleDispatchKey(event)
-            || sc.handleEventsKey(event)) event.accepted = true
+            || sc.handleEventsKey(event) || sc.handleGraphKey(event)) event.accepted = true
       }
     }
 

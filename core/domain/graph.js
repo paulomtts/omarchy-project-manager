@@ -586,6 +586,19 @@ function branchOf(edges, id) {
   return out
 }
 
+// The branches of several nodes as one: whatever is in any of them. null for
+// no node, which inBranch reads as "everything".
+function branchesOf(edges, ids) {
+  var out = null
+  ;(ids || []).forEach(function(id) {
+    var one = branchOf(edges, id)
+    if (out === null) { out = one; return }
+    Object.keys(one.nodes).forEach(function(key) { out.nodes[key] = true })
+    Object.keys(one.edges).forEach(function(key) { out.edges[key] = true })
+  })
+  return out
+}
+
 // The same branch as the story view's boxes read it: a box is in it when it
 // holds a story of the branch, and a box edge when an edge of the branch
 // crosses between its two boxes. Same shape as branchOf.

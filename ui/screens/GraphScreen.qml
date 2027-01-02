@@ -38,26 +38,34 @@ Item {
     return Board.isClosedStatus(status)
   }
 
-  // { marks: id -> Runs.cardRunState, rollups: id -> Runs.rollup, ringed: [pip id] }.
+  // { marks: id -> Runs.cardRunState, rollups: id -> Runs.rollup, states: id ->
+  // Runs.nodeRunState, ringed: [pip id], paused: [pip id] }. A story the board
+  // has done is done, whatever an older stop said about it; a milestone keeps its
+  // run's word, since joining its done stories is the run's work too.
   // A pip is ringed when its run is live and running AND its own subtask status is in the
   // running bucket: the subtask unlit is working on now, not every subtask of the run.
   function buildRunMarks(nodes, runs, amStatus) {
     var marks = Object.create(null)
     var rollups = Object.create(null)
     var ringed = []
-    var out = { marks: marks, rollups: rollups, ringed: ringed }
+    var states = Object.create(null)
+    var paused = []
+    var out = { marks: marks, rollups: rollups, ringed: ringed, states: states, paused: paused }
     if (amStatus === "missing" || !Compat.isArray(nodes)) return out
     for (var i = 0; i < nodes.length; i++) {
       var node = nodes[i]
       if (!node || typeof node.id !== "string" || graphScreen.hidesRunMarks(node.status)) continue
       marks[node.id] = Runs.cardRunState(runs, node.id)
       rollups[node.id] = Runs.rollup(runs, { id: node.id })
+      var state = Runs.nodeRunState(runs, node.id)
+      states[node.id] = node.status === "done" && node.milestoneId !== undefined && state !== "running" ? "" : state
       var pips = Compat.isArray(node.pips) ? node.pips : []
       for (var j = 0; j < pips.length; j++) {
         var pip = pips[j]
         if (!pip || typeof pip.id !== "string" || graphScreen.hidesRunMarks(pip.status)) continue
         if (Runs.cardRunState(runs, pip.id).state === "running" && Runs.rollup(runs, { id: pip.id }).running > 0)
           ringed.push(pip.id)
+        else if (pip.status !== "done" && Runs.nodeRunState(runs, pip.id) === "paused") paused.push(pip.id)
       }
     }
     return out
@@ -85,6 +93,10 @@ Item {
     runMarks: graphScreen.runMarkData.marks
     runRollups: graphScreen.runMarkData.rollups
     runRinged: graphScreen.runMarkData.ringed
+    runStates: graphScreen.runMarkData.states
+    runPaused: graphScreen.runMarkData.paused
+    // The keyboard goes on from the first of them.
+    onRunningSelected: function(ids) { graphScreen.app.graph.graphCursor = ids[0] }
     runStale: graphScreen.app.runs.stale
     // A click selects the node (the view focuses its branch); its eye opens it.
     onNodeClicked: function(id) { graphScreen.app.graph.graphCursor = id }

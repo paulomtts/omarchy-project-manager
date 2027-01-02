@@ -29,6 +29,12 @@ QtObject {
   property color closeTone: theme.dark ? "#ff9442" : "#c4560a"
   property color warn: theme.dark ? "#f2b84b" : "#a86b00"
   property color accent: theme.dark ? "#7fb069" : "#2f7d32"
+  // What a run does to its cards, wherever that is said in colour: the Graph's
+  // nodes, the Runs list and the run page. Measured apart from every card status
+  // (Board.statusColor) and from `urgent`, which is a run that needs the user.
+  property color running: theme.dark ? "#00e5ff" : "#007f99"
+  property color paused: theme.dark ? "#ffe14d" : "#927c00"
+
   // The four parts of a card's time on Run detail. Chosen to stay apart for
   // colour-blind readers in this order; the bars keep a gap and a key as well.
   property color stepPlan: theme.dark ? "#3987e5" : "#2a78d6"

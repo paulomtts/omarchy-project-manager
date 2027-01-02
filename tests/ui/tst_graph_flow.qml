@@ -258,7 +258,7 @@ TestCase {
              rows: rows || [], tree: tree || { stories: [], subtasks: [] } }
   }
 
-  function test_a_story_node_shows_the_run_badge_the_rollup_and_the_ringed_pip() {
+  function test_a_story_node_shows_its_run_the_rollup_and_the_ringed_pip() {
     var p = make(); if (!p) return
     p.app.runs.snapshotRunner.cancel()
     p.app.board.applyTreeData([card("m1", "in_progress",
@@ -275,12 +275,30 @@ TestCase {
     compare(gv.runRinged.join(","), "t1", "only the subtask unlit is working on is ringed")
     var node = H.find(p, "graphNodes1")
     verify(node, "the story node is drawn")
-    compare(H.find(node, "runMark").visible, true)
-    compare(H.find(node, "runBadge").text, "⟳ 1")
+    compare(H.find(node, "runMark").visible, false)
+    compare(H.find(node, "runRollupState").text, "running")
     var bar = H.find(node, "runRollupBar")
     compare(bar.visible, true)
     compare(H.find(bar, "runRollupPending").text, "1 pending")
     compare(H.find(node, "statusPipt1").ringed, true)
     compare(H.find(node, "statusPipt2").ringed, false)
+  }
+
+  function test_r_selects_the_running_nodes_and_escape_ends_the_selection_first() {
+    var p = make(); if (!p) return
+    p.app.runs.snapshotRunner.cancel()
+    p.app.runs.runs = [mkRun("run-0000000000a1", "started", true, "m2"), mkRun("run-0000000000b2", "started", true, "m3")]
+    p.navigator.showSection("graph")
+    wait(50)
+    var gv = H.find(p, "graphView")
+    H.find(p, "keyCatcher").forceActiveFocus()
+    keyClick("r")
+    compare(gv.focusedIds.join(","), "m2,m3")
+    compare(p.app.graph.graphCursor, "m2")
+    p.shortcuts.closeRequested()
+    compare(gv.focusedIds.length, 0)
+    compare(p.opened, true, "the panel stays open")
+    p.shortcuts.closeRequested()
+    compare(p.opened, false, "the next Escape closes it, as before")
   }
 }

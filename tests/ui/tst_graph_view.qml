@@ -595,20 +595,22 @@ TestCase {
 
   function runMark(state, dimmed) { return { state: state, runId: "r1", dimmed: dimmed === true, phase: "", attempt: 0 } }
 
-  function test_run_marks_draw_a_badge_and_a_rollup_bar_on_a_milestone_node() {
+  function test_a_running_milestone_is_coloured_and_says_so_in_words() {
     var v = createTemporaryObject(viewC, tc)
     v.nodes = nodes
     v.edges = edges
     v.runMarks = { m1: runMark("running") }
+    v.runStates = { m1: "running" }
     v.runRollups = { m1: { running: 1, parked: 0, escalated: 0, done: 1, pending: 2, total: 4 } }
     wait(100)
     var first = find(v, "graphNodem1")
-    var mark = find(first, "runMark")
-    verify(mark, "the node carries a run mark")
-    compare(mark.visible, true)
-    compare(find(first, "runBadge").text, "⟳ 1 ✔ 1")
+    verify(Qt.colorEqual(first.tint, v.theme.running), "the running colour, not the card's")
+    compare(find(first, "runMark").visible, false, "no icon says it again")
     var bar = find(first, "runRollupBar")
     compare(bar.visible, true)
+    compare(find(bar, "runRollupState").text, "running")
+    compare(find(bar, "runRollupRunning").visible, false)
+    compare(find(bar, "runRollupDone").text, "1 done")
     compare(find(bar, "runRollupPending").text, "2 pending")
     compare(find(first, "graphNodeTitle").text, "First", "the title stays")
     compare(find(first, "graphNodeProgress").text, "1/2 done", "and so does the unlit progress")
@@ -632,16 +634,18 @@ TestCase {
   function test_run_marks_draw_on_story_nodes_and_ring_the_running_pip() {
     var v = story()
     v.runMarks = { s1: runMark("escalated", true) }
+    v.runStates = { s1: "escalated" }
     v.runRollups = { s1: { running: 0, parked: 0, escalated: 1, done: 0, pending: 0, total: 1 } }
     v.runRinged = ["t2"]
     wait(50)
     var first = find(v, "graphNodes1")
     var mark = find(first, "runMark")
     compare(mark.visible, true)
-    compare(find(first, "runBadge").text, "‼ 1")
-    verify(mark.opacity < 1, "a dimmed winner is drawn dimmed")
-    compare(find(first, "runRollupBar").visible, true)
-    verify(find(first, "runRollupBar").opacity < 1, "and so is its bar")
+    compare(find(first, "runBadge").text, "‼")
+    verify(Qt.colorEqual(first.tint, v.theme.urgent))
+    compare(mark.opacity, 1, "it needs the user now, though its run has ended")
+    compare(find(find(first, "runRollupBar"), "runRollupState").text, "needs you")
+    compare(find(first, "runRollupBar").opacity, 1)
     var pips = find(first, "graphNodePips")
     compare(find(pips, "statusPipt2").ringed, true)
     compare(find(pips, "statusPipt1").ringed, false)
@@ -652,16 +656,15 @@ TestCase {
     var v = createTemporaryObject(viewC, tc)
     v.nodes = nodes
     v.edges = edges
-    v.runMarks = { m1: runMark("running") }
+    v.runStates = { m1: "escalated" }
     wait(100)
-    var mark = find(find(v, "graphNodem1"), "runMark")
+    var mark = find(find(v, "graphNodem1"), "runMark"), bar = find(find(v, "graphNodem1"), "runRollupBar")
     compare(mark.opacity, 1)
-    compare(find(mark, "runBadge").text, "⟳")
-    compare(find(mark, "runBadge").pulsing, true)
+    compare(bar.opacity, 1)
     v.runStale = true
     wait(30)
     compare(mark.opacity, 0.5)
-    compare(find(mark, "runBadge").pulsing, false)
+    compare(bar.opacity, 0.5)
   }
 
   function test_run_props_of_the_wrong_shape_draw_nothing() {
@@ -675,6 +678,8 @@ TestCase {
       v.runMarks = bad[i]
       v.runRollups = bad[i]
       v.runRinged = bad[i]
+      v.runStates = bad[i]
+      v.runPaused = bad[i]
       wait(20)
       compare(find(find(v, "graphNodes1"), "runMark").visible, false, "bad " + i)
       compare(find(find(v, "graphNodes1"), "statusPipt2").ringed, false, "bad " + i)
@@ -925,7 +930,7 @@ TestCase {
   function test_the_eye_sits_beside_the_title_and_the_run_mark() {
     var v = focusView()
     v.nodes = mapNodes.map(function(n) { return Object.assign({}, n, { title: "A very long title that has to be cut short somewhere" }) })
-    v.runMarks = { b: runMark("running") }
+    v.runStates = { b: "escalated" }
     wait(80)
     var node = find(v, "graphNodeb")
     var eye = find(node, "graphNodeView")
@@ -948,7 +953,7 @@ TestCase {
     v.runMarks = { z: runMark("done", true) }
     v.clickNode("b")
     wait(50)
-    compare(find(find(v, "graphNodez"), "runMark").opacity, 0.5, "the mark keeps its own dimming")
+    compare(find(find(v, "graphNodez"), "runRollupBar").opacity, 0.5, "the bar keeps its own dimming")
     verify(strength(v, "z") < 0.5, "inside a faded node")
   }
 
@@ -987,5 +992,145 @@ TestCase {
     strong.forEach(function(s) { inside[s.id.split("\u0000")[0]] = true })
     verify(inside["m1>m5"] && inside["m5>m6"] && inside["m5>m9"] && inside["m6>m7"] && inside["m9>m10"])
     compare(Object.keys(inside).length, 5)
+  }
+
+  // ---- What a run does is the node's colour.
+
+  function test_every_run_state_has_a_colour_of_its_own() {
+    var v = focusView()
+    v.nodes = mapNodes.map(function(n) { return Object.assign({}, n, { status: "in_progress" }) })
+    var plain = String(find(v, "graphNodea").tint)
+    v.runStates = { a: "running", b: "paused", c: "escalated", b2: "dead" }
+    v.runRollups = { b: { running: 1, parked: 0, escalated: 0, done: 2, pending: 3, total: 6 } }
+    wait(30)
+    verify(Qt.colorEqual(find(v, "graphNodea").tint, v.theme.running))
+    verify(Qt.colorEqual(find(v, "graphNodeb").tint, v.theme.paused))
+    verify(Qt.colorEqual(find(v, "graphNodec").tint, v.theme.urgent))
+    verify(Qt.colorEqual(find(v, "graphNodeb2").tint, v.theme.urgent))
+    compare(String(find(v, "graphNodez").tint), plain, "no run: the card's own status")
+    compare(find(find(v, "graphNodeb"), "runMark").visible, false, "paused is no icon")
+    var bar = find(find(v, "graphNodeb"), "runRollupBar")
+    compare(find(bar, "runRollupState").text, "paused")
+    compare(find(bar, "runRollupRunning").visible, false, "a paused run's card is not running")
+    compare(find(find(v, "graphNodec"), "runMark").visible, true, "what needs the user keeps its mark")
+    compare(find(find(find(v, "graphNodea"), "runRollupBar"), "runRollupState").visible, true, "also without counts")
+  }
+
+  function test_a_running_node_with_a_card_that_needs_the_user_keeps_the_mark() {
+    var v = focusView()
+    v.runStates = { a: "running" }
+    v.runRollups = { a: { running: 2, parked: 0, escalated: 1, done: 0, pending: 0, total: 3 } }
+    wait(30)
+    verify(Qt.colorEqual(find(v, "graphNodea").tint, v.theme.running))
+    compare(find(find(v, "graphNodea"), "runBadge").text, "‼")
+    compare(find(find(v, "graphNodea"), "runRollupState").text, "2 running")
+    compare(find(find(v, "graphNodea"), "runRollupEscalated").text, "1 needs you")
+  }
+
+  function test_the_pips_of_held_and_running_cards_take_the_same_colours() {
+    var v = story()
+    v.runRinged = ["t2"]
+    v.runPaused = ["t1"]
+    wait(30)
+    var pips = find(find(v, "graphNodes1"), "graphNodePips")
+    verify(Qt.colorEqual(find(pips, "statusPipt2").color, v.theme.running))
+    verify(Qt.colorEqual(find(pips, "statusPipt1").color, v.theme.paused))
+  }
+
+  // ---- The button that selects the running nodes.
+
+  SignalSpy { id: runningSpy; signalName: "runningSelected" }
+
+  function test_the_button_counts_the_running_nodes_and_is_off_with_none() {
+    var v = focusView()
+    var button = find(v, "graphRunningButton")
+    compare(button.text, "None running")
+    compare(button.enabled, false)
+    v.selectRunning()
+    compare(v.focusedIds.length, 0, "the key does nothing either")
+    v.runStates = { b: "running", z: "running", a: "paused" }
+    compare(button.text, "2 running")
+    compare(button.enabled, true)
+    compare(button.tooltipText, "Select the running nodes (r)")
+    verify(button.x < 20 && button.y + button.height > v.height - 20, "bottom left")
+  }
+
+  function test_the_button_selects_every_running_node_and_keeps_their_branches() {
+    var v = focusView()
+    runningSpy.target = v; runningSpy.clear()
+    v.runStates = { b: "running", z: "running" }
+    var button = find(v, "graphRunningButton")
+    mouseClick(button, button.width / 2, button.height / 2)
+    wait(30)
+    compare(v.focusedIds.join(","), "b,z")
+    compare(faded(v), "b2", "what is in either branch stays")
+    compare(drawn(v, "graphEdges"), "a>b,b>c")
+    compare(find(v, "graphNodeb").border.width, 2)
+    compare(find(v, "graphNodez").border.width, 2)
+    compare(find(v, "graphNodea").border.width, 1, "in the branch, but not selected")
+    compare(runningSpy.signalArguments[0][0].join(","), "b,z")
+  }
+
+  function test_they_pulse_for_a_moment_and_stay_selected() {
+    var v = focusView()
+    v.runStates = { b: "running" }
+    var end = find(v, "graphPulseEnd")
+    verify(end.interval >= 2000 && end.interval <= 8000, "a few seconds")
+    end.interval = 120
+    v.selectRunning()
+    compare(find(find(v, "graphNodeb"), "graphGlow").visible, true)
+    compare(find(find(v, "graphNodea"), "graphGlow").visible, false)
+    tryCompare(v, "pulsingIds", [], 1000)
+    compare(find(find(v, "graphNodeb"), "graphGlow").visible, false)
+    compare(v.focusedIds.join(","), "b")
+  }
+
+  function test_running_nodes_off_screen_are_brought_into_view() {
+    var v = focusView()
+    var canvas = find(v, "graphCanvas")
+    v.runStates = { b: "running", c: "running" }
+    function visible(id) {
+      var n = mapNodes.filter(function(x) { return x.id === id })[0], z = canvas.zoom
+      var x = n.x * z + canvas.panX, y = n.y * z + canvas.panY
+      return x >= 0 && y >= 0 && x + n.w * z <= canvas.width && y + n.h * z <= canvas.height
+    }
+    var before = [canvas.panX, canvas.panY, canvas.zoom].join()
+    verify(visible("b") && visible("c"))
+    v.selectRunning()
+    compare([canvas.panX, canvas.panY, canvas.zoom].join(), before, "all in view: the picture stays")
+    canvas.panX = -3000
+    v.selectRunning()
+    verify(visible("b") && visible("c"))
+    compare(canvas.zoom, 0.6, "moved, not zoomed in")
+    canvas.zoom = 2
+    v.selectRunning()
+    verify(visible("b") && visible("c"), "made smaller when they need the room")
+    canvas.zoom = 0.1; canvas.panX = 10; canvas.panY = 10
+    v.selectRunning()
+    verify(canvas.zoom > 0.5 && canvas.zoom <= 1, "too small to read: brought closer")
+    verify(visible("b") && visible("c"))
+  }
+
+  function test_a_selection_ends_like_a_focus_and_loses_only_the_nodes_that_go() {
+    var v = focusView()
+    v.runStates = { b: "running", z: "running" }
+    v.selectRunning()
+    reload(v, mapNodes)
+    compare(v.focusedIds.join(","), "b,z", "a reload keeps it")
+    v.runStates = { z: "running" }
+    compare(v.focusedIds.join(","), "b,z", "and so does a node that stops running")
+    reload(v, mapNodes.filter(function(n) { return n.id !== "z" }))
+    compare(v.focusedIds.join(","), "b")
+    compare(v.clearFocus(), true)
+    compare(v.clearFocus(), false, "nothing left to end")
+    reload(v, mapNodes)
+    v.runStates = { b: "running", z: "running" }
+    v.selectRunning()
+    clickNodeBody(v, "b")
+    compare(v.focusedIds.join(","), "b", "a click on one of them keeps that one")
+    v.selectRunning()
+    mouseClick(v, 300, 280)
+    wait(30)
+    compare(v.focusedIds.length, 0, "the empty canvas ends it")
   }
 }
