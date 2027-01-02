@@ -169,12 +169,35 @@ TestCase {
     reply(t.saver, F.answer(F.list()))
     compare(t.saving, null, "what goes along with the writing is not saved apart")
     reply(t.operator, '{"ok": false, "error": "No."}', 1)
+    compare(t.saver.current.command[5], '{"p1":{"do":"accept"}}', "the one on its way too: nobody knows if it arrived")
+    reply(t.saver, F.answer(F.list()))
     compare(t.saver.current.command[5], '{"p2":{"do":"skip"}}')
     reply(t.operator, F.answer(F.list({ decisions: { p1: { "do": "accept" } } })))
     compare(t.decisions.p2["do"], "skip")
     compare(t.error, "No.")
     t.accept("p3")
     compare(t.error, "", "going on ends the message")
+  }
+
+  function test_a_writing_left_behind_saves_what_it_took_along() {
+    var app = listed(), t = app.tidy
+    t.accept("p1"); t.skip("p2")
+    t.write()
+    app.projects.chooseProject(pB)
+    reply(t.saver, F.answer(F.list()))
+    var sent = []
+    for (var i = 0; i < 2; i++) { sent.push(t.saver.current.command[5]); reply(t.saver, '{"ok": false, "error": "old"}', 1) }
+    compare(sent.join(), '{"p1":{"do":"accept"}},{"p2":{"do":"skip"}}')
+    compare(t.error, "", "a refusal for another list is not shown here")
+  }
+
+  function test_a_failed_save_is_not_hidden_by_an_older_failed_load() {
+    var t = listed().tidy
+    t.fetch(); reply(t.operator, "", 1)
+    t.accept("p1")
+    reply(t.saver, '{"ok": false, "error": "No space left."}', 1)
+    reply(t.operator, F.answer(F.list()))
+    compare(t.error, "No space left.")
   }
 
   function test_a_failed_load_is_forgotten_by_the_next_good_one() {

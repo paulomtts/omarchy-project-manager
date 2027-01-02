@@ -301,7 +301,7 @@ def test_three_writings_and_two_strangers_in_the_index(shop):
     assert shop.notes()["MEMORY.md"] == INDEX + "- [one](one.md) — theirs\n- [two](two.md) — theirs\n"
 
 
-@pytest.mark.parametrize("after", range(1, 6))
+@pytest.mark.parametrize("after", range(6))
 def test_a_stranger_in_the_index_after_a_cut(shop, after):
     yes = {"p1": YES, "p2": YES, "p3": YES, "p4": YES}
     cut(shop, "write", after, yes)
@@ -310,6 +310,67 @@ def test_a_stranger_in_the_index_after_a_cut(shop, after):
         f.write("- [New](new.md) — theirs\n")
     shop.op("load")
     assert shop.notes() == dict(NOTES, **{"new.md": "x", "MEMORY.md": INDEX + "- [New](new.md) — theirs\n"})
+
+
+SORTED = ("# Mine\n\n## Release\n\n- [d](release-day.md) — mine\n- [s](release-steps.md)\n\nAsk Ana.\n\n## Shop\n\n"
+          "- [o](orders.md)\n- [o2](orders.md)\n- [f](order-form.md)\n- [d](delivery.md)\n\nAsk Ana.\n")
+
+
+@pytest.mark.parametrize("after", [0, 1])
+def test_an_index_this_writing_never_reached_is_left_alone(shop, after):
+    cut(shop, "write", after, {"p1": YES, "p2": YES, "p3": YES, "p4": YES})
+    (shop.memory / "MEMORY.md").write_text(SORTED)
+    shop.op("load")
+    assert shop.notes() == dict(NOTES, **{"MEMORY.md": SORTED})
+
+
+def test_an_index_that_changes_during_the_writing_is_left_alone(shop):
+    more = """
+save = op.state.save
+def late(memory, data):
+    save(memory, data)
+    if data.get("pending", {}).get("index", {}).get("placed"):
+        open(os.path.join(memory, "MEMORY.md"), "w").write("THEIRS\\n")
+op.state.save = late
+"""
+    proc = cut(shop, "write", 99, {"p1": YES, "p3": YES}, more=more)
+    assert "changed just now" in json.loads(proc.stdout)["error"]
+    assert shop.notes() == dict(NOTES, **{"MEMORY.md": "THEIRS\n"})
+
+
+def test_an_index_that_is_merged_is_copied_first(shop):
+    cut(shop, "write", 4, {"p1": YES, "p2": YES, "p3": YES, "p4": YES})
+    (shop.memory / "MEMORY.md").write_text(SORTED)
+    shop.op("load")
+    assert SORTED in [p.read_text() for p in (shop.tmp / "cache").rglob("MEMORY.md")]
+
+
+def test_a_backup_that_cannot_be_read_now_is_tried_again(shop):
+    cut(shop, "write", 99, {"p3": YES}, more="op.tidy.check = lambda *a: os.kill(os.getpid(), 9)")
+    [copy] = (shop.tmp / "cache").rglob("summer.md")
+    copy.chmod(0)
+    assert shop.op("load", )["ok"] is False
+    copy.chmod(0o644)
+    assert shop.op("load")["ok"] is True
+    assert shop.notes() == dict(NOTES, **{"MEMORY.md": INDEX})
+
+
+def test_a_refused_writing_keeps_its_decisions(shop):
+    (shop.memory / "summer.md").write_text("changed")
+    assert shop.op("write", {"p3": YES})["ok"] is False
+    assert shop.op("load")["list"]["decisions"] == {"p3": YES}
+
+
+def test_no_line_stays_for_a_merged_note_that_goes(tmp_path):
+    shop = Shop(tmp_path)
+    shop.claude([dict(MERGE, target="release.md"), CORRECT])
+    shop.run()
+    shop.op("write", {"p1": YES})
+    index = shop.memory / "MEMORY.md"
+    index.write_text(index.read_text().replace("How and when to release", "edited"))
+    shop.op("write", {"p2": YES})
+    shop.op("restore")
+    assert shop.notes() == dict(NOTES, **{"MEMORY.md": INDEX})
 
 
 def test_putting_back_works_without_an_index(shop):
@@ -323,7 +384,8 @@ def test_a_cut_whose_backup_is_gone_does_not_lock_the_project(shop):
     import shutil
     cut(shop, "write", 3, {"p1": YES, "p3": YES})
     shutil.rmtree(shop.tmp / "cache")
-    assert shop.op("load")["ok"] is True
+    lost = shop.op("load")["list"]["lost"]
+    assert lost["files"] and lost["backup"], "it says which notes, and where their copies were"
     assert shop.op("forget")["ok"] is True
     assert shop.run()[-1]["ok"] is True
 

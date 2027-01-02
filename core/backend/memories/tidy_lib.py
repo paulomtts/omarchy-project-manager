@@ -12,6 +12,8 @@ in place of `after` and `change`.
 """
 import hashlib
 import re
+from collections import Counter
+from difflib import SequenceMatcher
 
 import memory_lib as lib
 
@@ -363,15 +365,25 @@ def apply(notes, index, changes, gone=None, names=()):
         # Here a link is touched only when its note went in this tidy-up.
         words = _outside_code(words, lambda p: FILE_LINK_RE.sub(
             file_link, LINK_RE.sub(lambda m: link(m) if m.group(1) in moved else m.group(0), p)))
-        for e in edits:
-            if entry and entry[1] == e["file"] and "\n" not in e["new"]:
-                # The line may repeat the very words that were corrected; whole words,
-                # once, or it is something else that looks like them.
-                found = list(re.finditer(r"(?<!\w)" + re.escape(e["old"]) + r"(?!\w)", words))
-                if len(found) == 1:
-                    words = words[:found[0].start()] + e["new"] + words[found[0].end():]
+        if entry:
+            words = _corrected(words, [e for e in edits if e["file"] == entry[1]])
         lines.append(piece[:len(piece) - len(piece[at:])] + words if words or not entry else piece)
     return new, _index_of(notes, new, "\n".join(lines), set(names) - set(notes))
+
+
+def _corrected(words, edits):
+    """A line's words with the corrections of its note: each only where the very same
+    words stand there once, whole, and not as a part of a number, a path or a name."""
+    spans = []
+    for e in edits:
+        found = list(re.finditer(r"(?<!\w)(?<!\w[.,:/-])" + re.escape(e["old"]) + r"(?!\w)(?![.,:/-]\w)", words))
+        if len(found) == 1 and "\n" not in e["new"]:
+            spans.append((found[0].start(), found[0].end(), e["new"]))
+    end = len(words)
+    for start, stop, new in sorted(spans, reverse=True):
+        if stop <= end:
+            words, end = words[:start] + new + words[stop:], start
+    return words
 
 
 def _says(text):
@@ -390,24 +402,54 @@ def _index_of(old, new, index, others):
     return index
 
 
-def merge_index(old, written, now, there):
-    """MEMORY.md as it was (`old`), when it was `written` by a tidy-up and is `now`
-    something else: the old lines, with what somebody else added, changed or took out
-    since. `there` is every file name that will be there; None is a missing index."""
-    if now is None or now == written or old is None and not now:
+def _merged(old, wrote, now):
+    """One piece of MEMORY.md, as lines, that both the tidy-up (old -> wrote) and somebody
+    else (wrote -> now) may have changed."""
+    if now == wrote:
         return old
-    was, wrote, have = (old or "").split("\n"), set((written or "").split("\n")), now.split("\n")
-    merged = "\n".join(l for l in was if not l.strip() or l not in wrote or l in have)
-    for line in have:
-        if not line.strip() or line in wrote or line in was:
-            continue
-        entry = lib.index_link(line)
-        if entry and "/" not in entry[1] and entry[1].endswith(".md"):
-            if entry[1] in there:
-                merged = lib.index_with_line(merged, entry[1], line.rstrip("\r"))
+    if old == wrote or old == now:
+        return now
+    # Both did. What the tidy-up changed goes back, what the other added stays, and what
+    # the other took out of the lines the tidy-up had left alone stays out.
+    if now[:len(wrote)] == wrote:
+        return old + now[len(wrote):]
+    if now[len(now) - len(wrote):] == wrote:
+        return now[:len(now) - len(wrote)] + old
+    taken, added = Counter(wrote) - Counter(now), Counter(now) - Counter(wrote) - Counter(old)
+    kept = []
+    for line in old:
+        if taken[line] > 0:
+            taken[line] -= 1
         else:
-            merged += ("" if not merged or merged.endswith("\n") else "\n") + line + "\n"
-    return merged
+            kept.append(line)
+    for line in now:
+        if added[line] > 0:
+            added[line] -= 1
+            kept.append(line)
+    return kept
+
+
+def merge_index(old, written, now, gone=()):
+    """MEMORY.md as it was (`old`) before a tidy-up had it `written`, with everything
+    somebody else did to it since, in its place, when it is `now` something else. A line
+    for one of the files `gone` goes too. None is a missing file."""
+    if old is None and (now is None or now == written):
+        return None
+    if now is None or now == written:
+        now = written = old   # nobody else was there
+    newline = "\r\n" if "\r\n" in now else "\n"
+    was, wrote, have = ((t or "").replace("\r\n", "\n").split("\n") for t in (old, written, now))
+
+    def same(other):
+        blocks = SequenceMatcher(None, wrote, other, autojunk=False).get_matching_blocks()
+        return {b.a + k: b.b + k for b in blocks for k in range(b.size)}
+    in_was, in_have = same(was), same(have)
+    out, w, o, n = [], 0, 0, 0
+    for i in sorted(set(in_was) & set(in_have)):
+        out += _merged(was[o:in_was[i]], wrote[w:i], have[n:in_have[i]]) + [wrote[i]]
+        w, o, n = i + 1, in_was[i] + 1, in_have[i] + 1
+    out += _merged(was[o:], wrote[w:], have[n:])
+    return newline.join(l for l in out if (lib.index_link(l) or ("", ""))[1] not in gone)
 
 
 def check(notes, index, names=()):

@@ -76,6 +76,11 @@ Scope {
   function reset() {
     describer.cancel()
     operator.cancel()
+    // A writing that is left behind tells nothing any more: what it took along is saved
+    // too. If it did write, the list is another one and this is refused, unseen.
+    store.unsaved = store.withWrite.concat(store.unsaved)
+    store.withWrite = []
+    store.save()
     store.startOpen = false
     store.info = null
     store.show(null)
@@ -142,7 +147,7 @@ Scope {
   // nothing. A reload keeps the error that caused it.
   function run(op, args) {
     store.op = op
-    if (op !== "load") store.error = ""
+    if (op !== "load") { store.error = ""; store.loadFailed = false }
     operator.run([op, store.root].concat(op === "load" ? [] : [store.list.id]).concat(args || []))
   }
   function fetch() {
@@ -180,6 +185,7 @@ Scope {
       return
     }
     if (store.loadFailed) { store.error = ""; store.loadFailed = false }
+    store.withWrite = []
     if (store.op !== "load") store.goOn = false
     // A decision made while this was on its way is newer than what it read.
     else if ((store.unsaved.length > 0 || store.saving !== null) && result.list !== null && store.list !== null && result.list.id === store.list.id) result.list.decisions = store.decisions
@@ -208,6 +214,7 @@ Scope {
     Object.keys(patch).forEach(function(id) { if (patch[id] === null) delete next[id]; else next[id] = patch[id] })
     store.decisions = next
     store.error = ""
+    store.loadFailed = false
     store.reallyForget = false
     store.unsaved = store.unsaved.concat([{ root: store.root, id: store.list.id, patch: patch }])
     store.save()
@@ -268,7 +275,7 @@ Scope {
   function write() {
     if (store.busy || store.tally.yes === 0) return
     // All decisions go along. One still on its way then names a list that is no more.
-    store.withWrite = store.unsaved.filter(function(one) { return one.id === store.list.id })
+    store.withWrite = (store.saving !== null ? [store.saving] : []).concat(store.unsaved).filter(function(one) { return one.id === store.list.id })
     store.unsaved = store.unsaved.filter(function(one) { return one.id !== store.list.id })
     store.run("write", [JSON.stringify(store.decisions)])
   }
@@ -300,7 +307,8 @@ Scope {
     onFinished: function(stdout, exitCode, launchedGuard) {
       var one = store.saving
       store.saving = null
-      if (exitCode !== 0 && one !== null && one.root === store.root && !store.busy) {
+      if (exitCode !== 0 && one !== null && store.list !== null && one.id === store.list.id && !store.busy) {
+        store.loadFailed = false
         store.error = Tidy.parseList(stdout, exitCode).error
         store.fetch()
       }

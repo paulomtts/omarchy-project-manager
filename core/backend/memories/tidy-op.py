@@ -153,7 +153,7 @@ def copy_of(folder, name):
     try:
         with open(os.path.join(folder, name), "rb") as f:
             return f.read()
-    except OSError:
+    except FileNotFoundError:
         return None
 
 
@@ -175,7 +175,14 @@ def change(memory, data, before, after, finish):
         # MEMORY.md after the notes it names, and what is removed last: its text is in
         # another note by then.
         for name in sorted(files, key=lambda n: (files[n] is None, n == INDEX, n)):
+            if name == INDEX:
+                # Only a file this writing really touched is ever taken back.
+                data["pending"]["index"]["placed"] = True
+                state.save(memory, data)
             if folder.digest(name) != digest(before.get(name)):
+                if name == INDEX:
+                    del data["pending"]["index"]["placed"]
+                    state.save(memory, data)
                 raise lib.Refused(name + " changed just now, so nothing was written. Look at the list again.")
             folder.put(name, None if files[name] is None else files[name].encode("utf-8"))
         del data["pending"]
@@ -187,12 +194,13 @@ def change(memory, data, before, after, finish):
 
 def take_back(memory, data):
     """Undo a change that did not get to its end. A note that is neither as before nor as
-    it was about to be is somebody else's work by now and stays; so does one whose backup
-    was deleted meanwhile, for then there is nothing to put in its place."""
+    it was about to be is somebody else's work by now and stays. One whose backup was
+    deleted meanwhile cannot come back: `lost` in the list says so. Any other trouble ends
+    here with the note of it kept, so the next command tries again."""
     pending = (data or {}).get("pending")
     if not pending:
         return
-    folder = Folder(memory)
+    folder, lost = Folder(memory), []
     for name, (before, after) in pending["files"].items():
         now = folder.digest(name)
         if name == INDEX or now != after or now == before:
@@ -200,8 +208,12 @@ def take_back(memory, data):
         old = None if before is None else copy_of(pending["backup"], name)
         if before is None or old is not None:
             folder.put(name, old)
-    if "index" in pending:
+        else:
+            lost.append(name)
+    if pending.get("index", {}).get("placed"):
         put_index(folder, pending["index"])
+    if lost:
+        data["lost"] = {"files": lost, "backup": pending["backup"]}
     del data["pending"]
     state.save(memory, data)
 
@@ -213,8 +225,10 @@ def put_index(folder, known):
     now = None if now is None else now.decode("utf-8", "surrogateescape")
     if now == known["old"]:
         return
-    old = tidy.merge_index(known["old"], known["written"], now, state.names(folder.memory))
+    old = tidy.merge_index(known["old"], known["written"], now)
     if old != now:
+        if now is not None and now != known["written"]:
+            lib.make_backup(folder.memory, [(INDEX, folder.path(INDEX))])
         folder.put(INDEX, None if old is None else old.encode("utf-8", "surrogateescape"))
 
 
@@ -242,6 +256,9 @@ def decide(memory, wanted, decisions):
 def write(memory, wanted, decisions):
     data = current(memory, wanted)
     decided = {k: d for k, d in read_decisions(decisions, data).items() if d is not None}
+    # Kept first: whatever becomes of this writing, nobody has to decide again.
+    data["decisions"] = dict(data["decisions"], **decided)
+    state.save(memory, data)
     notes, index, names = state.read_notes(memory), state.read_index(memory), state.names(memory)
     changes, written, left = [], [], []
     for p in data["proposals"]:
@@ -279,8 +296,8 @@ def write(memory, wanted, decisions):
                 entry["backup"] = first["backup"]
             undo["files"][name] = entry
         # What somebody else wrote in MEMORY.md between two writings belongs to the old one.
-        undo["index"] = {"old": tidy.merge_index(undo["index"]["old"], undo["index"]["written"], before[INDEX],
-                                                 set(names) | set(undo["files"])), "written": after[INDEX]}
+        undo["index"] = {"old": tidy.merge_index(undo["index"]["old"], undo["index"]["written"], before[INDEX]),
+                         "written": after[INDEX]}
 
         report = data.get("report") or {"written": 0, "notesBefore": len(notes), "bytesBefore": tidy.size(notes.values()),
                                         "indexBefore": tidy.size([index]), "total": len(data["proposals"])}
@@ -300,8 +317,7 @@ def write(memory, wanted, decisions):
             if why == "open" and tidy.still_fits(p, new):
                 data["read"].update({name: tidy.digest(new[name]) for name in p["files"]})
         known = {p["id"] for p in stay}
-        kept = dict(data["decisions"], **decided)
-        data.update(stage="end", proposals=stay, decisions={k: d for k, d in kept.items() if k in known},
+        data.update(stage="end", proposals=stay, decisions={k: d for k, d in data["decisions"].items() if k in known},
                     undo=undo, gone=gone, report=report, writes=data.get("writes", 0) + 1)
         state.save(memory, data)
 
@@ -326,8 +342,8 @@ def restore(memory, wanted):
         if e["backup"] and old is None:
             raise lib.Refused("Not put back: the backup of " + name + " is gone.")
         after[name] = None if old is None else old.decode("utf-8")
-    there = (names - set(files)) | {n for n in files if after[n] is not None}
-    after[INDEX] = tidy.merge_index(undo["index"]["old"], undo["index"]["written"], index, there)
+    gone = {n for n in files if after[n] is None}
+    after[INDEX] = tidy.merge_index(undo["index"]["old"], undo["index"]["written"], index, gone)
     change(memory, data, dict({n: notes.get(n) for n in files}, **{INDEX: index}), after,
            lambda _: state.forget(memory))
 

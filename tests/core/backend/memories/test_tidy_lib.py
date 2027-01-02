@@ -83,12 +83,19 @@ def test_a_corrected_fact_is_corrected_in_its_index_line_too():
 
 
 @pytest.mark.parametrize("old, new, hook", [
-    ("5", "6", "after 15 orders"), ("v2", "v3", "twice v2 and v2"), ("order-form", "x", "the long words")])
+    ("5", "6", "after 15 orders"), ("5", "6", "since v1.5"), ("5", "6", "at 5:30"), ("v2", "v3", "twice v2 and v2"), ("order-form", "x", "the long words")])
 def test_a_correction_never_damages_an_index_line(old, new, hook):
     notes = {"v2.md": note("api", "d", "It is %s." % old)}
     index = "- [v2](v2.md) — %s\n" % hook
     _, now = tidy.apply(notes, index, [(["v2.md"], {"edits": [{"file": "v2.md", "old": old, "new": new}]}, "")])
     assert now == index
+
+
+def test_corrections_in_an_index_line_do_not_build_on_each_other():
+    notes = {"a.md": note("a", "d", "Opens Monday, closes Tuesday.")}
+    edits = [{"file": "a.md", "old": "Monday", "new": "Tuesday"}, {"file": "a.md", "old": "closes Tuesday", "new": "closes Wednesday"}]
+    _, now = tidy.apply(notes, "- [a](a.md) — Monday; closes Tuesday\n", [(["a.md"], {"edits": edits}, "")])
+    assert now == "- [a](a.md) — Tuesday; closes Wednesday\n"
 
 
 def test_the_owners_own_words_in_the_index_stay():
@@ -100,11 +107,34 @@ def test_the_owners_own_words_in_the_index_stay():
     assert tidy.check(new, now) == {"missing": [], "stray": [], "dead": []}
 
 
-def test_merge_index():
-    merge = lambda now, there=("a.md", "b.md", "c.md"): tidy.merge_index("T\n- [a](a.md) — A\n- [b](b.md) — B\n", "T\n- [a](a.md) — AB\n", now, there)
-    assert merge("T\n- [a](a.md) — AB\n") == merge(None) == "T\n- [a](a.md) — A\n- [b](b.md) — B\n"
-    assert merge("- [a](a.md) — AB\n- [c](c.md)\nX\n") == "- [a](a.md) — A\n- [b](b.md) — B\n- [c](c.md)\nX\n"
-    assert merge("T\n- [a](a.md) — theirs\n- [z](z.md)\n") == "T\n- [a](a.md) — theirs\n- [b](b.md) — B\n"
+OLD = "# Notes\n\n- [a](a.md) — A\n- [b](b.md) — B\n- [c](c.md) — C\n\nAsk Ana.\n"
+WROTE = "# Notes\n\n- [a](a.md) — AB\n- [c](c.md) — C\n\nAsk Ana.\n"
+
+
+@pytest.mark.parametrize("now, then", [
+    (WROTE, OLD), (None, OLD),
+    # added: on top, at the end, a second line for a note, a line that is there already
+    ("Top.\n\n" + WROTE, "Top.\n\n" + OLD), (WROTE + "- [d](d.md)\n", OLD + "- [d](d.md)\n"),
+    (WROTE + "- [Cee](c.md) — again\n", OLD + "- [Cee](c.md) — again\n"),
+    (WROTE + "\n## More\n\nAsk Ana.\n", OLD + "\n## More\n\nAsk Ana.\n"),
+    ("```\nx\n\ny\n```\n" + WROTE, "```\nx\n\ny\n```\n" + OLD),
+    # beside what the tidy-up changed
+    (WROTE.replace("- [a]", "## Shop\n\n- [a]"), OLD.replace("- [a]", "## Shop\n\n- [a]")),
+    (WROTE.replace("— AB\n", "— AB\n- [d](d.md)\n"), OLD.replace("— B\n", "— B\n- [d](d.md)\n")),
+    # changed, moved and taken out
+    (WROTE.replace("— C", "— mine"), OLD.replace("— C", "— mine")),
+    (WROTE.replace("Ask Ana.\n", ""), OLD.replace("Ask Ana.\n", "")),
+    (WROTE.replace("- [c](c.md) — C\n", "") + "- [c](c.md) — C\n", OLD.replace("- [c](c.md) — C\n", "") + "- [c](c.md) — C\n"),
+    # a line the tidy-up wrote, changed by somebody else: both stay
+    (WROTE.replace("AB", "mine"), OLD.replace("- [c]", "- [a](a.md) — mine\n- [c]")),
+    (WROTE.replace("\n", "\r\n"), OLD.replace("\n", "\r\n")),
+])
+def test_merge_index_puts_back_our_part_and_nothing_else(now, then):
+    assert tidy.merge_index(OLD, WROTE, now) == then
+
+
+def test_merge_index_drops_lines_of_files_that_go():
+    assert tidy.merge_index(OLD, WROTE + "- [n](n.md)\n", WROTE + "- [n](n.md) — mine\n", {"n.md"}) == OLD
 
 
 def test_a_note_is_in_one_proposal_only():
