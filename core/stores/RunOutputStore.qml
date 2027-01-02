@@ -7,8 +7,8 @@ import "../domain/compat.js" as Compat
 
 // Run detail's live output: runs-logs-follow.py for the one attempt or step
 // the pane shows while it is in flight, its stdout folded line by line
-// (LogStream.foldLine) into a bounded buffer. At most one follow process, and
-// no background tails. App hands it `backendDir`, `active` (the panel is
+// (LogStream.foldLine) into a bounded buffer. At most one follow process per
+// store; App also composes it for the steps at work (nowOutput0..2). App hands it `backendDir`, `active` (the panel is
 // open), `inRunDetail` (the view mode is "run"), `run` (the selected run,
 // normalized) and `selection` (RunStore's selectedAttempt), and routes
 // snapshotWanted() to RunStore.refreshLogs(); it never reaches for another

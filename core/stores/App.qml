@@ -1,5 +1,6 @@
 import QtQml
 import "../domain/compat.js" as Compat
+import "../domain/runPage.js" as RunPage
 
 // The panel's non-visual state, in one place, plus the wiring between stores:
 // a store never reaches for another one, App composes them and hands each
@@ -234,6 +235,41 @@ QtObject {
     run: app.runs.runById(app.runs.selectedRunId)
     selection: app.runs.selectedAttempt
     onSnapshotWanted: app.runs.refreshLogs()
+  }
+
+  // The output of the steps at work, for Run detail's "Now" box, whatever the
+  // user has opened below it: one follower per step, at most three, and none
+  // for the step `runOutput` follows already.
+  readonly property var nowSteps: app.panelOpen && app.nav.viewMode === "run"
+    ? RunPage.liveSteps(app.runs.runById(app.runs.selectedRunId), 3) : []
+  readonly property RunOutputStore nowOutput0: NowOutput { at: 0 }
+  readonly property RunOutputStore nowOutput1: NowOutput { at: 1 }
+  readonly property RunOutputStore nowOutput2: NowOutput { at: 2 }
+  component NowOutput: RunOutputStore {
+    property int at: 0
+    backendDir: app.backendDir
+    active: app.panelOpen
+    inRunDetail: app.nav.viewMode === "run"
+    run: app.runs.runById(app.runs.selectedRunId)
+    selection: {
+      var step = app.nowSteps[at] || null
+      return step !== null && app.isSelected(step) ? null : step
+    }
+  }
+  function isSelected(step) {
+    var s = app.runs.selectedAttempt
+    return !!s && s.card_id === step.card_id && s.phase === step.phase && s.attempt === step.attempt
+  }
+  // The text a step at work has written so far; "" when none follows it.
+  function nowTextOf(step) {
+    if (!step) return ""
+    if (app.isSelected(step)) return app.runOutput.liveText
+    var all = [app.nowOutput0, app.nowOutput1, app.nowOutput2]
+    for (var i = 0; i < all.length; i++) {
+      var k = all[i].followKey
+      if (k && k.card_id === step.card_id && k.phase === step.phase && k.attempt === step.attempt) return all[i].liveText
+    }
+    return ""
   }
 
   readonly property GraphStore graph: GraphStore {

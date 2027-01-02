@@ -117,10 +117,12 @@ QtObject {
   // Output and Events. Returns true when it did. Anywhere but Run detail,
   // under a modal or the open dropdown, the letter is left alone; Run detail
   // shows no search field, so no text field has the keys there.
+  // i shows or hides the run's details the same way.
   function handleEventsKey(event) {
-    if (event.modifiers !== Qt.NoModifier || event.key !== Qt.Key_E) return false
+    if (event.modifiers !== Qt.NoModifier || (event.key !== Qt.Key_E && event.key !== Qt.Key_I)) return false
     if (keys.app.nav.viewMode !== "run" || keys.modalOpen() || keys.app.nav.dropdownOpen) return false
-    keys.app.runs.toggleDetailTab()
+    if (event.key === Qt.Key_I) keys.app.runs.toggleDetails()
+    else keys.app.runs.toggleDetailTab()
     return true
   }
 
@@ -131,6 +133,12 @@ QtObject {
       return
     }
     if (dx < 0 && (keys.app.nav.viewMode === "entry" || keys.app.nav.viewMode === "memory" || keys.app.nav.viewMode === "issue" || keys.app.nav.viewMode === "run")) { keys.navigator.goBack(); return }
+    if (keys.app.nav.viewMode === "run") {
+      // The cards and the open card's steps; Right opens like Enter.
+      if (dx > 0) keys.navigator.activateCursor()
+      else if (dy !== 0) keys.navigator.moveCursor(dy)
+      return
+    }
     if (keys.app.nav.viewMode !== "entry" && keys.app.nav.viewMode !== "memory" && keys.app.nav.viewMode !== "issue") return
     if (dx > 0) { if (keys.app.nav.viewMode === "entry" || keys.app.nav.viewMode === "issue") keys.navigator.activateCursor(); return }
     if (dy === 0) return
@@ -142,7 +150,7 @@ QtObject {
   }
 
   function handleActivate() {
-    if (keys.app.nav.viewMode === "entry" || keys.app.nav.viewMode === "issue") keys.navigator.activateCursor()
+    if (keys.app.nav.viewMode === "entry" || keys.app.nav.viewMode === "issue" || keys.app.nav.viewMode === "run") keys.navigator.activateCursor()
     else if (keys.app.nav.viewMode === "graph") keys.navigator.activateGraphNode()
   }
 

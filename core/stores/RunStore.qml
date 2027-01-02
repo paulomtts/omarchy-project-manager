@@ -4,6 +4,7 @@ import Quickshell.Io
 import "../domain/results.js" as Results
 import "../domain/runs.js" as Runs
 import "../domain/runEvents.js" as RunEvents
+import "../domain/runPage.js" as RunPage
 import "../domain/compat.js" as Compat
 
 // The unlit run monitor's data. One list snapshot covers every registered
@@ -177,6 +178,17 @@ Scope {
   // Run detail's bottom area: output | events. Every selectedRunId change
   // sets it to output; only setDetailTab and toggleDetailTab change it otherwise.
   property string detailTab: "output"
+
+  // The card whose steps, Output and Events Run detail shows under its row; ""
+  // while none is open. A selection the user makes opens its card; the run's
+  // opening selection only does when the run stopped at it, so a run opens on
+  // its overview.
+  property string openCardId: ""
+  // Run detail's ids, lease and full stop reason are shown.
+  property bool detailsShown: false
+  // When the selected run last stopped or finished, unlit's ts; "" while it
+  // runs or before the events say. `unlit status` has no end time.
+  property string runEndedAt: ""
 
   // A debounce window's nudged run ids, each once, in first-nudge order,
   // known to the store or not. Never for a snapshot the store started itself.
@@ -774,8 +786,20 @@ Scope {
     }
     store.selectedAttempt = isStep ? { card_id: cardId, phase: phase, attempt: 0, step: true }
                                    : { card_id: cardId, phase: phase, attempt: attempt }
+    store.openCardId = RunPage.rowOf(store.runById(store.selectedRunId), cardId)
     store.fetchLogs()
   }
+
+  // A card's row was chosen: the open one closes; another opens on its failed
+  // step, its step at work or its last one. Nothing for a card that has not
+  // started.
+  function toggleCard(cardId) {
+    if (cardId === store.openCardId) { store.openCardId = ""; return }
+    var at = RunPage.opensOn(store.runById(store.selectedRunId), cardId)
+    if (at !== null) store.selectAttempt(at.card_id, at.phase, at.attempt, at.step)
+  }
+
+  function toggleDetails() { store.detailsShown = !store.detailsShown }
 
   // The Refresh button: the same attempt again; the text stays until the reply.
   function refreshLogs() {
@@ -815,6 +839,7 @@ Scope {
     store.logsNote = ""
     store.logsStatus = ""
     store.logsRunState = ""
+    store.openCardId = ""
   }
 
   // The selected run's opening selection: the attempt its stop report names,
@@ -825,8 +850,10 @@ Scope {
     var run = store.runById(store.selectedRunId)
     var report = Runs.stopReport(run)
     var target = report !== null && report.attempt !== null ? report.attempt : Runs.defaultAttempt(run)
+    var opens = store.openCardId !== "" || (report !== null && report.attempt !== null)
     store.logsRunState = run !== null ? Runs.runState(run) : ""
     if (target) store.selectAttempt(target.card_id, target.phase, target.attempt, target.step === true)
+    if (!opens) store.openCardId = ""
   }
 
   // After every applied snapshot, for a selected run: when the run is in the
@@ -857,6 +884,7 @@ Scope {
   // Output.
   onSelectedRunIdChanged: {
     store.clearLogs()
+    store.detailsShown = false
     if (store.selectedRunId !== "") store.openDefaultAttempt()
     store.selectEvents()
     store.detailTab = "output"
@@ -886,6 +914,7 @@ Scope {
     store.eventsDropped = 0
     store.eventsCursor = 0
     store.eventsError = ""
+    store.runEndedAt = ""
     if (store.selectedRunId === "") {
       eventsRunner.cancel()
       store.eventsStatus = "idle"
@@ -1015,6 +1044,8 @@ Scope {
       var e = list[i]
       if (e !== null && typeof e === "object" && typeof e.seq === "number" && isFinite(e.seq)
           && (lowest === null || e.seq < lowest)) lowest = e.seq
+      if (e !== null && typeof e === "object" && e.event === "run_upsert" && e.payload)
+        store.runEndedAt = e.payload.status === "started" ? "" : String(e.ts || "")
       var row = RunEvents.eventRow(e, titles, offset)
       if (row !== null) fresh.push(row)
     }
