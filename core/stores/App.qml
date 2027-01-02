@@ -90,6 +90,15 @@ QtObject {
     }
   }
 
+  // Tidying the notes never imports the memories store: App hands it the
+  // project and refetches the listing when notes were written or put back.
+  readonly property TidyStore tidy: TidyStore {
+    backendDir: app.backendDir
+    project: app.projects.selectedProject
+    shown: app.panelOpen && app.nav.section === "memories"
+    onNotesChanged: app.memories.fetchMemories()
+  }
+
   // The milestone store never imports the board store: the number of cards the
   // board knows about is handed in, and its refresh request is routed here.
   readonly property MilestoneStore milestones: MilestoneStore {

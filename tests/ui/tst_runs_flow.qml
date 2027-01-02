@@ -1604,7 +1604,7 @@ TestCase {
                                  blocked_by: [], children: [] }])
     runsCursorOn(p, "run-0000000000d4")
     var close = rowControl(p, "run-0000000000d4", "Close")
-    compare(close.visible, true)
+    tryCompare(close, "visible", true)
     compare(close.enabled, true)
     mouseClick(close)
     wait(50)

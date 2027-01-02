@@ -6,9 +6,9 @@ import QtQml
 QtObject {
   id: nav
 
-  property string viewMode: "board"   // "board" | "entry" | "graph" | "memories" | "memory" | "issues" | "issue" | "runs" | "run"
+  property string viewMode: "board"   // "board" | "entry" | "graph" | "memories" | "memory" | "tidy" | "issues" | "issue" | "runs" | "run"
 
-  readonly property string section: (viewMode === "memories" || viewMode === "memory") ? "memories"
+  readonly property string section: (viewMode === "memories" || viewMode === "memory" || viewMode === "tidy") ? "memories"
     : (viewMode === "issues" || viewMode === "issue") ? "issues"
     : (viewMode === "runs" || viewMode === "run") ? "runs"
     : viewMode === "graph" ? "graph"

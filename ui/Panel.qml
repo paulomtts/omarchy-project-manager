@@ -67,6 +67,16 @@ Panel {
     function onFocusRequested() { root.focusForView() }
   }
 
+  // The Tidy up page: its list is gone once it is thrown away or the old notes
+  // are back.
+  Connections {
+    target: appStores.tidy
+    function onClosed() { if (appStores.nav.viewMode === "tidy") navi.restoreMemoriesList() }
+    function onFocusRequested() { root.focusForView() }
+    function onStageChanged() { if (appStores.nav.viewMode === "tidy") Qt.callLater(root.scrollToTop) }
+    function onKindChanged() { appStores.nav.cursorIndex = 0 }
+  }
+
   // The open card left the board (a refetch dropped it): back to the list.
   Connections {
     target: appStores.board
@@ -129,6 +139,14 @@ Panel {
     running: appStores.milestones.jobState === "running"
     onTriggered: root.milestoneNow = Date.now()
   }
+  property real tidyNow: 0
+  Timer {
+    interval: 1000
+    repeat: true
+    triggeredOnStart: true
+    running: appStores.tidy.running
+    onTriggered: root.tidyNow = Date.now()
+  }
   readonly property string milestoneElapsed: appStores.milestones.jobState === "running"
     ? Milestones.formatElapsed(Math.max(0, root.milestoneNow - appStores.milestones.jobStartedAt))
     : ""
@@ -180,6 +198,7 @@ Panel {
     : appStores.board.archiveOpen ? archiveDialog.focusItem
     : appStores.memories.memoryDeleteOpen ? memoryConfirm.focusItem
     : appStores.memories.newMemoryOpen ? newMemoryDialog.focusItem
+    : appStores.tidy.startOpen ? tidyStartDialog.focusItem
     : appStores.milestones.dialogOpen ? newMilestoneDialog.focusItem
     : root.dispatchOpen ? dispatchDialog.focusItem
     : appStores.runControl.closeOpen ? runCloseModal.focusItem
@@ -187,7 +206,7 @@ Panel {
     : appStores.runControl.resumeRunId !== "" ? resumeDialog.focusItem
     : (appStores.nav.viewMode === "memory" && appStores.memories.memoryEditing) ? memoryNoteScreen.editorItem
     : appStores.nav.dropdownOpen ? sidebar.filterItem
-    : (appStores.nav.viewMode === "entry" || appStores.nav.viewMode === "memory" || appStores.nav.viewMode === "issue" || appStores.nav.viewMode === "run" || appStores.nav.viewMode === "graph" || (!appStores.projects.selectedProject && appStores.nav.viewMode !== "runs")) ? keyCatcher
+    : (appStores.nav.viewMode === "entry" || appStores.nav.viewMode === "memory" || appStores.nav.viewMode === "tidy" || appStores.nav.viewMode === "issue" || appStores.nav.viewMode === "run" || appStores.nav.viewMode === "graph" || (!appStores.projects.selectedProject && appStores.nav.viewMode !== "runs")) ? keyCatcher
     : searchField
 
   function focusForView() {
@@ -402,12 +421,13 @@ Panel {
     // The Ctrl chords, then the run keys (p / r / c on the Runs list and Run
     // detail), then d (the dispatch: on the board list and a card for a card,
     // on the Runs list at the project step), then e (Output / Events on Run
-    // detail), then r on the Graph (select the running nodes). An accepted key is not typed into the search field.
+    // detail), then r on the Graph (select the running nodes), then a / s on
+    // the Tidy up page. An accepted key is not typed into the search field.
     Item {
       id: globalKeys
       Keys.onPressed: function(event) {
         if (sc.handleGlobalKey(event) || sc.handleRunKey(event) || sc.handleDispatchKey(event)
-            || sc.handleEventsKey(event) || sc.handleGraphKey(event)) event.accepted = true
+            || sc.handleEventsKey(event) || sc.handleGraphKey(event) || sc.handleTidyKey(event)) event.accepted = true
       }
     }
 
@@ -515,6 +535,19 @@ Panel {
             onClicked: appStores.nav.viewMode === "memories" ? appStores.memories.fetchMemories() : appStores.board.fetchBoard()
           }
 
+          // Opens the start dialog, which says what will happen; while a list
+          // waits it opens that, for a second reading would replace it.
+          UI.ActionButton {
+            objectName: "tidyButton"
+            theme: panelTheme
+            visible: appStores.nav.viewMode === "memories" && appStores.memories.canCreateMemory
+            enabled: !appStores.tidy.running
+            text: "Tidy up"
+            tone: "accent"
+            tooltipText: appStores.tidy.running ? "The notes are being read" : "Let an AI read the notes and propose what to tidy"
+            onClicked: appStores.tidy.stage !== "" ? navi.openTidy() : appStores.tidy.openStart()
+          }
+
           UI.ActionButton {
             id: newMemoryButton
             objectName: "newMemoryButton"
@@ -595,6 +628,24 @@ Panel {
           onDismissRequested: appStores.milestones.dismissResult()
         }
 
+        UI.TidyStrip {
+          width: parent.width
+          theme: panelTheme
+          visible: appStores.nav.viewMode === "memories" && state !== ""
+          state: appStores.tidy.runVisible ? "running" : appStores.tidy.stage !== "" ? "waiting"
+            : appStores.tidy.runErrorHere !== "" ? "failed" : ""
+          label: appStores.tidy.runLabel
+          seconds: Math.max(0, root.tidyNow - appStores.tidy.startedAt) / 1000
+          tokens: appStores.tidy.tokens
+          last: appStores.tidy.runLast
+          proposals: appStores.tidy.all.length
+          ended: appStores.tidy.stage === "end"
+          error: appStores.tidy.runErrorHere
+          onStopRequested: appStores.tidy.stop()
+          onOpenRequested: navi.openTidy()
+          onDismissRequested: appStores.tidy.runError = ""
+        }
+
         TextField {
           id: searchField
           objectName: "searchField"
@@ -632,7 +683,8 @@ Panel {
         anchors.top: toolbar.bottom
         anchors.topMargin: toolbar.height > 0 ? Style.space(12) : 0
         anchors.right: parent.right
-        anchors.bottom: parent.bottom
+        anchors.bottom: tidyFooter.visible ? tidyFooter.top : parent.bottom
+        anchors.bottomMargin: tidyFooter.visible ? Style.space(12) : 0
         contentWidth: width
         contentHeight: column.implicitHeight
         clip: true
@@ -700,6 +752,14 @@ Panel {
             theme: panelTheme
           }
 
+          TidyScreen {
+            width: parent.width
+            app: appStores
+            navigator: navi
+            theme: panelTheme
+            onRevealRequested: function(item) { root.scrollItemIntoView(item) }
+          }
+
           CardDetailScreen {
             width: parent.width
             app: appStores
@@ -747,6 +807,25 @@ Panel {
             onCloseRequested: function(runId) { appStores.runControl.closeAsk(runId) }
           }
         }
+      }
+
+      // What is decided so far, and the one button that writes. Under the
+      // proposals, where it stays while they scroll.
+      UI.TidyFooter {
+        id: tidyFooter
+        anchors.left: panelFlick.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        visible: appStores.nav.viewMode === "tidy" && appStores.tidy.stage === "list"
+        theme: panelTheme
+        tally: appStores.tidy.tally
+        busy: appStores.tidy.busy
+        error: appStores.tidy.error
+        reallyForget: appStores.tidy.reallyForget
+        onWriteRequested: appStores.tidy.write()
+        onForgetRequested: appStores.tidy.forget()
+        afterWriting: !!appStores.tidy.list && appStores.tidy.list.stage === "end"
+        onBackRequested: appStores.tidy.goOn = false
       }
 
       // The run toasts (S2 4.4), bottom right over the screens. A sibling of
@@ -877,6 +956,19 @@ Panel {
         theme: panelTheme
         onCreateRequested: function(name, type, description, body) { appStores.memories.createMemory(name, type, description, body) }
         onCancelRequested: appStores.memories.cancelNewMemory()
+      }
+
+      TidyStartDialog {
+        id: tidyStartDialog
+        anchors.fill: parent
+        shown: appStores.tidy.startOpen
+        projectName: appStores.projects.selectedProject ? appStores.projects.selectedProject.name : ""
+        info: appStores.tidy.info
+        refusal: appStores.tidy.refusal
+        canStart: appStores.tidy.canStart
+        theme: panelTheme
+        onStartRequested: appStores.tidy.start()
+        onCancelRequested: appStores.tidy.cancelStart()
       }
 
       ArchiveFinishedDialog {

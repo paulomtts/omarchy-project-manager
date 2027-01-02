@@ -45,14 +45,14 @@ QtObject {
   // order; the Resume dialog after the cancel confirmation and before the
   // toasts. On the Graph a focus or a selection ends before the panel closes.
   function closeRequested() {
-    keys.app.deleter.deleteTarget ? keys.app.deleter.cancelDelete() : keys.app.board.archiveOpen ? keys.app.board.cancelArchive() : keys.app.memories.memoryDeleteOpen ? keys.app.memories.cancelMemoryDelete() : keys.app.memories.newMemoryOpen ? keys.app.memories.cancelNewMemory() : keys.app.milestones.dialogOpen ? keys.app.milestones.cancelDialog() : (keys.app.runDispatch.dispatchState !== "idle" || keys.app.runDispatch.dispatchStep !== "") ? keys.app.runDispatch.closeDispatch() : keys.app.runControl.closeOpen ? keys.app.runControl.closeKeep() : keys.app.runControl.cancelOpen ? keys.app.runControl.closeCancel() : keys.app.runControl.resumeRunId !== "" ? keys.app.runControl.resumeClose() : keys.app.runAlerts.toasts.length > 0 ? keys.app.runAlerts.dismissAllToasts() : (keys.app.nav.dropdownOpen ? keys.navigator.closeDropdown() : ((keys.app.nav.viewMode === "entry" || keys.app.nav.viewMode === "memory" || keys.app.nav.viewMode === "issue" || keys.app.nav.viewMode === "run") ? keys.navigator.goBack() : (keys.app.nav.viewMode === "graph" && keys.actions.clearGraphFocus && keys.actions.clearGraphFocus()) ? undefined : keys.actions.close()))
+    keys.app.deleter.deleteTarget ? keys.app.deleter.cancelDelete() : keys.app.board.archiveOpen ? keys.app.board.cancelArchive() : keys.app.memories.memoryDeleteOpen ? keys.app.memories.cancelMemoryDelete() : keys.app.memories.newMemoryOpen ? keys.app.memories.cancelNewMemory() : keys.app.tidy.startOpen ? keys.app.tidy.cancelStart() : keys.app.milestones.dialogOpen ? keys.app.milestones.cancelDialog() : (keys.app.runDispatch.dispatchState !== "idle" || keys.app.runDispatch.dispatchStep !== "") ? keys.app.runDispatch.closeDispatch() : keys.app.runControl.closeOpen ? keys.app.runControl.closeKeep() : keys.app.runControl.cancelOpen ? keys.app.runControl.closeCancel() : keys.app.runControl.resumeRunId !== "" ? keys.app.runControl.resumeClose() : keys.app.runAlerts.toasts.length > 0 ? keys.app.runAlerts.dismissAllToasts() : (keys.app.nav.dropdownOpen ? keys.navigator.closeDropdown() : ((keys.app.nav.viewMode === "entry" || keys.app.nav.viewMode === "memory" || keys.app.nav.viewMode === "tidy" || keys.app.nav.viewMode === "issue" || keys.app.nav.viewMode === "run") ? keys.navigator.goBack() : (keys.app.nav.viewMode === "graph" && keys.actions.clearGraphFocus && keys.actions.clearGraphFocus()) ? undefined : keys.actions.close()))
   }
 
   // A modal is open: the global shortcuts, the run keys and d do nothing under
   // it. A dispatch is one in any state but idle, and a Runs dispatch at any
   // step.
   function modalOpen() {
-    return !!(keys.app.deleter.deleteTarget || keys.app.memories.memoryDeleteOpen || keys.app.memories.newMemoryOpen
+    return !!(keys.app.deleter.deleteTarget || keys.app.memories.memoryDeleteOpen || keys.app.memories.newMemoryOpen || keys.app.tidy.startOpen
               || keys.app.milestones.dialogOpen || keys.app.board.archiveOpen || keys.app.runControl.cancelOpen
               || keys.app.runControl.closeOpen
               || keys.app.runDispatch.dispatchState !== "idle" || keys.app.runDispatch.dispatchStep !== ""
@@ -135,13 +135,33 @@ QtObject {
     return true
   }
 
+  // a accepts and s skips the proposal under the cursor on the Tidy up page; on
+  // one already decided, or out of date, they do nothing. A question is answered
+  // with its own buttons, so a leaves it alone.
+  function handleTidyKey(event) {
+    if (event.modifiers !== Qt.NoModifier || (event.key !== Qt.Key_A && event.key !== Qt.Key_S)) return false
+    if (keys.app.nav.viewMode !== "tidy" || keys.modalOpen() || keys.app.nav.dropdownOpen) return false
+    var p = keys.navigator.currentList()[keys.app.nav.cursorIndex]
+    if (!p || keys.app.tidy.stateOf(p) !== "open") return false
+    if (event.key === Qt.Key_A) keys.app.tidy.accept(p.id)
+    else keys.app.tidy.skip(p.id)
+    return true
+  }
+
   function handleMove(dx, dy) {
     if (keys.app.nav.viewMode === "graph") {
       if (dx !== 0) keys.navigator.moveGraph(dx < 0 ? "left" : "right")
       else if (dy !== 0) keys.navigator.moveGraph(dy < 0 ? "up" : "down")
       return
     }
-    if (dx < 0 && (keys.app.nav.viewMode === "entry" || keys.app.nav.viewMode === "memory" || keys.app.nav.viewMode === "issue" || keys.app.nav.viewMode === "run")) { keys.navigator.goBack(); return }
+    if (dx < 0 && (keys.app.nav.viewMode === "entry" || keys.app.nav.viewMode === "memory" || keys.app.nav.viewMode === "tidy" || keys.app.nav.viewMode === "issue" || keys.app.nav.viewMode === "run")) { keys.navigator.goBack(); return }
+    if (keys.app.nav.viewMode === "tidy") {
+      // The proposals; the end page has none, so there the arrows scroll.
+      if (dx > 0) keys.navigator.activateCursor()
+      else if (dy !== 0 && keys.navigator.currentList().length > 0) keys.navigator.moveCursor(dy)
+      else if (dy !== 0) keys.actions.scrollBy(dy * Style.space(56))
+      return
+    }
     if (keys.app.nav.viewMode === "run") {
       // The cards and the open card's steps; Right opens like Enter.
       if (dx > 0) keys.navigator.activateCursor()
@@ -159,7 +179,7 @@ QtObject {
   }
 
   function handleActivate() {
-    if (keys.app.nav.viewMode === "entry" || keys.app.nav.viewMode === "issue" || keys.app.nav.viewMode === "run") keys.navigator.activateCursor()
+    if (keys.app.nav.viewMode === "entry" || keys.app.nav.viewMode === "tidy" || keys.app.nav.viewMode === "issue" || keys.app.nav.viewMode === "run") keys.navigator.activateCursor()
     else if (keys.app.nav.viewMode === "graph") keys.navigator.activateGraphNode()
   }
 

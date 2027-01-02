@@ -25,3 +25,8 @@ runs behind a node: `curve(fromBox, toBox)` is the cubic the vendored
 every drawn piece that passes through a node other than its own two ends.
 
     import "../helpers/edgeGeometry.js" as Geo
+
+`tidyFixtures.js` is a `.pragma library` with an invented tidy-up list as
+`tidy-op.py` prints it: `proposals()`, `list(extra)`, `report(extra)` and
+`answer(list)`. Its Python twin is `tests/core/backend/memories/bakery.py`.
+Nothing in either comes from real notes, and nothing may.

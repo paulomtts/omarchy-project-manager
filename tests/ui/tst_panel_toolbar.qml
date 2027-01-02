@@ -86,6 +86,9 @@ TestCase {
 
   function test_the_new_button_is_a_bordered_button_that_opens_the_dialog() {
     var p = inMemories(); if (!p) return
+    // The stub panel is 380 wide; the real one never under 840 (Panel.qml's contentWidth).
+    H.find(p, "mainPanel").width = 840
+    wait(20)
     var newButton = H.find(p, "newMemoryButton")
     verify(newButton, "the New button")
     compare(newButton.bordered, true)

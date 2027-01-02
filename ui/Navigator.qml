@@ -21,6 +21,7 @@ QtObject {
     if (navi.app.nav.viewMode === "board") return navi.app.board.boardCards
     if (navi.app.nav.viewMode === "entry") return navi.app.board.detailLinkList
     if (navi.app.nav.viewMode === "memories") return navi.app.memories.filteredMemories
+    if (navi.app.nav.viewMode === "tidy") return navi.app.tidy.stage === "list" ? navi.app.tidy.proposals : []
     if (navi.app.nav.viewMode === "issues") return navi.app.extras.filteredIssues
     if (navi.app.nav.viewMode === "issue") return navi.app.extras.detailLinkList
     if (navi.app.nav.viewMode === "runs") return navi.app.runs.filteredRuns
@@ -96,13 +97,14 @@ QtObject {
     if (!navi.app.projects.selectedProject && mode !== "runs" && mode !== "run")
       return [{ label: "Project Manager", clickable: false }]
     var section = { label: navi.app.nav.sectionTitle,
-                    clickable: mode === "entry" || mode === "memory" || mode === "issue" || mode === "run" }
+                    clickable: mode === "entry" || mode === "memory" || mode === "tidy" || mode === "issue" || mode === "run" }
     if (mode === "run")
       return [section, { label: navi.runLabel(navi.app.runs.selectedRunId), clickable: false }]
     if (mode === "issue") {
       var issue = navi.app.extras.selectedIssue
       return [section, { label: issue ? issue.title : navi.app.extras.selectedIssueId, clickable: false }]
     }
+    if (mode === "tidy") return [section, { label: "Tidy up", clickable: false }]
     if (mode === "memory") {
       var entry = navi.app.memories.selectedMemoryEntry
       return [section, { label: entry && entry.name ? entry.name : navi.app.memories.selectedMemory, clickable: false }]
@@ -161,6 +163,7 @@ QtObject {
     var list = navi.currentList()
     if (navi.app.nav.cursorIndex < 0 || navi.app.nav.cursorIndex >= list.length) return
     if (navi.app.nav.viewMode === "memories") navi.openMemory(list[navi.app.nav.cursorIndex].file)
+    else if (navi.app.nav.viewMode === "tidy") navi.app.tidy.toggle(list[navi.app.nav.cursorIndex].id)
     else if (navi.app.nav.viewMode === "issues") navi.openIssue(list[navi.app.nav.cursorIndex].id)
     else if (navi.app.nav.viewMode === "issue") navi.openIssueLink(list[navi.app.nav.cursorIndex].id)
     else if (navi.app.nav.viewMode === "entry") navi.openBlocker(list[navi.app.nav.cursorIndex].id)
@@ -229,7 +232,7 @@ QtObject {
   // Runs is the one section that opens with no project; every other name
   // needs one. A modal or an unsaved memory edit blocks them all.
   function showSection(name) {
-    if ((!navi.app.projects.selectedProject && name !== "runs") || navi.app.deleter.deleteTarget || navi.app.memories.memoryDeleteOpen || navi.app.memories.newMemoryOpen || navi.app.milestones.dialogOpen || navi.app.board.archiveOpen) return
+    if ((!navi.app.projects.selectedProject && name !== "runs") || navi.app.deleter.deleteTarget || navi.app.memories.memoryDeleteOpen || navi.app.memories.newMemoryOpen || navi.app.tidy.startOpen || navi.app.milestones.dialogOpen || navi.app.board.archiveOpen) return
     if (navi.app.memories.memoryEditing && navi.app.memories.memoryDraft !== navi.app.memories.memoryText) return
     if (navi.app.nav.dropdownOpen) navi.app.nav.dropdownOpen = false
     navi.resetSearch()
@@ -293,6 +296,20 @@ QtObject {
     navi.app.nav.scrollOnCursor = false
     navi.app.nav.cursorIndex = navi.returnedCursor(back.cursor)
     Qt.callLater(function() { if (navi.flick) navi.actions.scrollBy(back.scrollY - navi.flick.contentY) })
+    navi.actions.focusForView()
+  }
+
+  // The list of an AI's proposals for the notes (TidyStore): a page of its own
+  // under Memories. With no list there is nothing to open.
+  function openTidy() {
+    if (navi.app.tidy.stage === "" || navi.app.nav.viewMode !== "memories") return
+    navi.pushReturn(navi.flick ? navi.flick.contentY : 0)
+    navi.app.nav.viewMode = "tidy"
+    navi.app.nav.scrollOnCursor = false
+    navi.app.nav.cursorIndex = 0
+    navi.app.tidy.goOn = false
+    navi.app.tidy.fetch()
+    Qt.callLater(navi.actions.scrollToTop)
     navi.actions.focusForView()
   }
 
@@ -446,6 +463,7 @@ QtObject {
       return
     }
     if (navi.app.nav.viewMode === "memory") { if (navi.app.memories.memoryEditing) navi.app.memories.memoryEscape(); else navi.restoreMemoriesList(); return }
+    if (navi.app.nav.viewMode === "tidy") { navi.restoreMemoriesList(); return }
     if (navi.app.nav.viewMode === "entry") { navi.restoreListView(); return }
     if (navi.app.nav.viewMode === "run") {
       if (navi.app.nav.runReturnMode === "entry") navi.restoreCardFromRun()
